@@ -10,8 +10,8 @@ Planning alone does not authorize stopped implementation to resume.
 Main owns shared integration. [Session ownership](../session-coordination.md)
 records the Windows handoff. Bounded subagents follow [AGENTS](../../AGENTS.md).
 
-The owner prioritizes remaining graphics defects, Snow Jam's missing first-ramp
-firework and localized frame drops. Uber tricks remain deferred. The 2× 4:3 build
+The owner prioritizes remaining graphics defects, Snow Jam's missing second-ramp
+firework and localized frame drops. The v0.3.3 work includes chained Über tricks. The 2× 4:3 build
 is owner-confirmed playable and trick-boost shading is correct. The latest numeric
 optimization passed production compilation and value/flag/trap qualification;
 its gameplay FPS benefit remains unmeasured.
@@ -242,7 +242,7 @@ not establish a reachable missing retail feature. Preserve the wider work below.
 | Order | Complete responsibility | Required outcome |
 | --- | --- | --- |
 | 1 | Ground seams and ramp joins (`T7g1`, `T7g`) | Identify the affected adjacent patches/objects; compare shared positions, all terrain detail-edge families, transforms, vertex snapping and raster coverage against the Original. Correct a demonstrated mismatch while preserving arithmetic and authored data. Gray ground-edge pixels and white arrow-ramp gaps remain separate observations. |
-| 2 | Snow Jam first-ramp firework (`T7g4`) | Identify the original placement and activation/timing producer. Trace course Script/WScript or actor initialization through emitter creation, enabled/lifetime state, update, visibility, texture/raster selection and Vulkan drawing. Implement missing joins with restart, streaming retirement and reuse; do not fabricate a replacement effect. |
+| 2 | Snow Jam firework at 7% (`T7g4`) | Identify the original placement and activation/timing producer. Trace course Script/WScript or actor initialization through emitter creation, enabled/lifetime state, update, visibility, texture/raster selection and Vulkan drawing. Implement missing joins with restart, streaming retirement and reuse; do not fabricate a replacement effect. |
 | 3 | Stable window resizing and exact image comparison (`T7g5`, `T7g3`) | Retain the visible window across swapchain resizing, preserve real in-flight ownership, failures and shutdown, and expose the genuine internal frame for comparison with presented output. Keep 1280×960 at 4:3 and establish actual 1:1 sampling. Attribute the whole-screen tiling independently of terrain cracks and original HUD texture blocks. |
 | 4 | Frame cost and memory use (`T7n`, `T7n1`, `T7n2`) | Measure CPU frame stages/waits, GPU frame duration, resident/peak RAM, per-process VRAM, Vulkan live/peak allocations and arena fallback together. Remove the profiled full-tree counting/allocation cost from nearby queries while preserving selected order, FP effects, bounds, reader ownership and errors. Review mesh normalization afterward. Change allocation/cache budgets only with pressure evidence; 2 GB RAM is a provisional target. |
 | 5 | Current gameplay failure (`T7k2`, `T7k1`) | Identify the actual unsupported child of Player second physics phase and implement its complete producer/consumer contract. Preserve operation/cleanup outcomes, cancellation and restart/reentry; keep the older NPC input failure distinct. |
@@ -255,8 +255,8 @@ ground seams and the firework's authored producer after qualifying the current
 connected source batch. A dependency found
 in another row takes priority until its full native contract is complete. Review
 each connected component before the minimal build/check package; keep runtime-only
-acceptance pending until an authorized run. Uber combo/release/landing work
-(`T7h12`) remains on the backlog until the owner resumes it. Broader course, actor,
+acceptance pending until an authorized run. Über combo, release and landing work
+(`T7h12`) passed for one pair at both rates. Broader course, actor,
 multiplayer, streaming and lifecycle coverage remains in the
 [port backlog](Port%20backlog.md).
 

@@ -79,7 +79,29 @@ and 11 at 90 Hz differed from the recorded Xbox values by less than
 before landing. Captures showed the grab unfolding into the riding pose.
 [Animation](../../../tests/native/player/test_player_animation_timing.c)
 and [pose](../../../tests/native/frontend/test_menu_physics_pose.c) checks
-also covered both rates. Chained Über tricks and hardware Deck play remain open.
+also covered both rates. Hardware Deck play remains open.
+
+## Chained Über tricks
+
+The original game in Xemu linked Can Opener to Late Counter Point with
+Zoë at Crow's Nest. Use Single Event, enable Start with full boost and
+leave No uber tricks off. Score on the first jump to activate the meter.
+The initial full bar alone allowed ordinary tweaks. On the second jump,
+keep the modifier down and change Indy to Mute. On the port's Default
+preset, hold X and switch B to Y. Release early enough for the board
+to return before touchdown.
+
+The original trace moved directly from the first release into the next
+entry. With boost into the second ramp, Linux at both 60 and 90 Hz
+played clips 116 and 128, reached both hold markers, returned to the
+landing animation and awarded the chain. Both shorter unboosted attempts
+entered the second trick but wiped out at touchdown. The [chain
+transition](../../../src/game/physics/air/air_frame.c) and [landing
+check](../../../src/game/physics/air/air_physics.c) use separate animation
+markers. A released button alone does not establish safe contact. The
+Xbox trace also captured a wipeout with a trick still in progress. No
+timing or controller change was needed for the successful pair. Exact
+short-jump parity, other rider combinations and Pro remain unverified.
 
 ## Motion crossings during catch-up
 

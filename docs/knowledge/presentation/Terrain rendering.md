@@ -40,25 +40,32 @@ Ordinary category changes preserve the original global-table selection behavior.
 
 ## Evidence and remaining work
 
-The owner reports that recent geometry corrections improved ground seams, but
-some views still show sparse gray pixels along adjacent ground edges. Keep this
-minor terrain-seam defect distinct from the whole-screen tiling report. Neither
-window scaling nor a particular geometry/raster mismatch is established as its
-cause. Shared edge positions, detail transitions and raster coverage remain the
-relevant production paths to inspect using the actual affected patch pair.
-The corrected right-edge indices and current sixteen collapsed-edge families
-remain in place. The shared vertex helper also snaps window coordinates to a
-1/16-pixel grid before Vulkan clip conversion; matching patch-edge coverage and
-that snap policy have not been qualified for the reported sparse-pixel defect.
-Direct retail comparison now confirms all sixteen native strip families, the
-coarse sampling, LOD-mask packing and SSE polynomial order. Authentic candidate
-adjacent edges can differ slightly under that same original arithmetic; the
-reported surface/view remains unidentified. Shared vertex shaders now declare
-position invariance so matching calculations across variants retain consistent
-output; this does not weld or alter distinct authored positions. Production-title
-compilation and static shader-invariance inspection passed; in-game seam acceptance
-remains open. Original raster subpixel rounding remains
-unproved, so no unsupported snap or coverage adjustment was made.
+Snow Jam showed isolated blue-gray dots in a line across otherwise
+continuous snow at the first orange ramp. This is separate from whole-screen
+tiling. In the lossless capture the dark pixels differed in color and
+followed a patch edge. Changing the presentation scale alone cannot account
+for these pixels in the 1280×800 source window.
+
+The sixteen strip families, collapsed edges, coarse sampling, mask packing
+and single-precision polynomial order match the original. Even with shared
+endpoints, candidate boundaries in the course data differed by up to about
+0.089 world units at interior samples. Position invariance alone cannot make
+different vertex inputs agree. The [terrain cache](../../../src/game/rendering/renderer/grid_cache.c)
+now compares all eight positions of each incoming edge in both directions.
+The 0.125 world-unit limit per coordinate covers the observed rounding
+differences while rejecting larger differences in curvature. This tolerance
+is a port choice. Only the new slot's rendered XYZ values change. An existing
+reader keeps its original bytes. Collision, UVs, normals, detail selection
+and window snapping are unchanged. Invalidated slots cannot supply edges.
+
+The grid component check covered a reversed edge, a different curve with
+matching endpoints, a borrowed neighbor, UVs and a cache reset. In a Linux
+Snow Jam capture at 60 Hz the original dotted line was visible shortly
+after takeoff. Four subsequent runs, including restarts at 60 and 90 Hz,
+showed no similar row of dark pixels in that view. The camera, competitors
+and sample counts varied. This is local visual evidence. Remaining work
+includes other terrain, unwelded boundaries, different detail levels and
+the cost of scanning occupied slots on cache misses on Deck.
 
 Original polynomial evaluation and vertex/index layouts were reviewed against the
 native implementation. Read-only analysis of thousands of authentic terrain patches

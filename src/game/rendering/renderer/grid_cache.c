@@ -318,6 +318,60 @@ void ssx3_renderer_grid_copy_normals(void *destination,
 }
 static float grid_read_float(const unsigned char *vertex,unsigned offset)
 {float value;memcpy(&value,vertex+offset,sizeof value);return value;}
+static const unsigned grid_edges[4][8]={
+ {0,1,2,3,4,5,6,7},{56,57,58,59,60,61,62,63},
+ {0,8,16,24,32,40,48,56},{7,15,23,31,39,47,55,63}
+};
+static const float grid_edge_tolerance=0.125f;
+static int grid_match_edge(unsigned char *vertices,const unsigned *edge,
+ const unsigned char *other,const unsigned *candidate,unsigned flip)
+{
+ for(unsigned i=0;i<8;i++){
+  const unsigned char *a=vertices+36u*edge[i],*b=other+36u*candidate[i^flip];
+  for(unsigned offset=0;offset<12;offset+=4){
+   float delta=grid_read_float(a,offset)-grid_read_float(b,offset);
+   if(!(delta>=-grid_edge_tolerance&&delta<=grid_edge_tolerance))return 0;
+  }
+ }
+ for(unsigned i=0;i<8;i++)
+  memcpy(vertices+36u*edge[i],other+36u*candidate[i^flip],3u*sizeof(float));
+ return 1;
+}
+static void grid_edge_bounds(struct ssx3_renderer_grid_cache_entry *entry,const unsigned char *vertices)
+{
+ for(unsigned i=0;i<4;i++){
+  float a=grid_read_float(vertices,36u*grid_edges[i][0]);
+  float b=grid_read_float(vertices,36u*grid_edges[i][7]);
+  entry->edge_min_x[i]=a<b?a:b;
+ }
+}
+static void grid_join_edges(const struct ssx3_renderer_grid_cache *cache,
+ struct ssx3_renderer_grid_cache_entry *entry,unsigned char *vertices)
+{
+ grid_edge_bounds(entry,vertices);
+ const __m128 tolerance=_mm_set1_ps(grid_edge_tolerance);
+ unsigned joined=0;
+ for(size_t slot=0;slot<cache->entry_count&&joined!=15u;slot++){
+  const struct ssx3_renderer_grid_cache_entry *neighbor=&cache->entries[slot];
+  if(neighbor==entry||neighbor->asset_key==UINT32_MAX)continue;
+  __m128 bounds=_mm_loadu_ps(neighbor->edge_min_x);
+  for(unsigned i=0;i<4;i++){
+   if(joined&(1u<<i))continue;
+   __m128 delta=_mm_sub_ps(bounds,_mm_set1_ps(entry->edge_min_x[i]));
+   unsigned matches=(unsigned)_mm_movemask_ps(_mm_cmple_ps(_mm_andnot_ps(_mm_set1_ps(-0.0f),delta),tolerance));
+   if(!matches)continue;
+   const unsigned char *other=cache->vertices.bytes+(size_t)neighbor->range.first_vertex*36u;
+   for(unsigned j=0;j<4;j++)if(matches&(1u<<j)){
+    if(grid_match_edge(vertices,grid_edges[i],other,grid_edges[j],0)||
+       grid_match_edge(vertices,grid_edges[i],other,grid_edges[j],7)){
+     joined|=1u<<i;
+     break;
+    }
+   }
+  }
+ }
+ if(joined)grid_edge_bounds(entry,vertices);
+}
 static uint16_t grid_read_short(const unsigned char *vertex,unsigned offset)
 {uint16_t value;memcpy(&value,vertex+offset,sizeof value);return value;}
 static void grid_write_float(unsigned char *vertex,unsigned offset,float value)
@@ -463,6 +517,7 @@ struct ssx3_renderer_grid_cache_entry *ssx3_renderer_grid_cache_resolve(
  cache->group.mapped=1;
  void *vertices=cache->vertices.bytes+(size_t)entry->range.first_vertex*36u;
  ssx3_renderer_grid_evaluate_positions(cache->world,vertices,patch->coefficients);
+ grid_join_edges(cache,entry,vertices);
  ssx3_renderer_grid_copy_normals(vertices,patch->normal_indices,cache->normal_table);
  ssx3_renderer_grid_generate_uv(vertices,&patch->uv);
  /* The source promotes the selected slot only after generating its bytes. */

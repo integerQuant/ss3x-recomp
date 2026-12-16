@@ -1283,7 +1283,11 @@ int ssx3_native_gameplay_activate(struct ssx3_native_gameplay_state *g,int *comp
  }
  if(g->activation.stage==9){e=ssx3_world_audio_clear_selected(g->activation.sound->process->world_audio);if(e)goto failed;g->activation.stage=10;}
  if(g->activation.stage==10){int done=0;e=ssx3_sound_gameplay_queries_start(g->activation.sound,g,&done);
-  if(e==EBUSY&&!g->activation.sound->gameplay_query_start.error)return EBUSY;
+  const struct ssx3_native_sound_context *sound=g->activation.sound;
+  if(!done&&!sound->gameplay_query_start.error&&!sound->gameplay_query_start.cleanup_error){
+   if(e==EBUSY)return EBUSY;
+   if(e==EAGAIN&&(sound->gameplay_query_start.music_pending||sound->gameplay_query_start.mode_op.music_pending))return EBUSY;
+  }
   if(e)goto failed;if(!done)return EBUSY;g->activation.stage=11;
  }
  if(g->activation.stage==11){

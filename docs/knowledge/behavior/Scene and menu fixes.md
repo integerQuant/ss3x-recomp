@@ -60,8 +60,15 @@ The owner heard the sound but saw no burst. The animated vertex
 shader used the emitter's world position as a velocity. This
 could send the burst outside the area the camera and culling code expect.
 The [particle calculation](../presentation/Render%20snapshots%20and%20scene%20costs.md#animated-particles)
-now follows the same trajectory as the bounds. Verify the first ramp
-and repeat after a restart.
+now follows the same trajectory as the bounds.
+
+The original game in Xemu showed a distinct burst between the trees
+above Snow Jam's second orange ramp at about 13 seconds and 7% progress.
+The earlier strip at about 7 seconds is a different landmark. Native
+Linux captures at 60 and 90 Hz, including restarts, did not show this
+burst. The existing shader checks cover placement and expiry in isolation.
+Trace the six authored emitters through launch, visibility and draw before
+changing the shader again. Sound synchronization remains unverified.
 
 ## Starting wall riders
 

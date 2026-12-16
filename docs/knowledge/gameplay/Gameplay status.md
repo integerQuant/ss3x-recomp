@@ -152,15 +152,15 @@ Physical feedback, disconnect/reconnect and complete normal shutdown remain open
   emitters in three groups. The zero-width preset needs a fixed lifetime
   gate of 2.25. Both particle producers now send the correct constants.
   The [animated shader](../presentation/Render%20snapshots%20and%20scene%20costs.md#animated-particles)
-  also keeps position separate from velocity. Check the burst against
-  the sound in an owner run, including after a restart.
+  also keeps position separate from velocity. The [burst at 7%](../behavior/Scene%20and%20menu%20fixes.md#audible-fireworks-without-a-visible-burst)
+  was visible in Xemu and absent from both native rates.
 - Uber animations require holding the combo by owner report. The original and
   native trick-state implementations both permit release after Uber entry and
   share the earlier held-combo entry condition. No supported latch correction
   has been found. The resolved authentic grab/Uber clips contain the expected
   entry, hold and return markers; checking selection metadata alone is insufficient
-  because clip names use a separate index. Release timing and the actual combo
-  are still needed to distinguish entry cancellation from an interrupted Uber.
+  because clip names use a separate index. The [Crow's Nest chain](../behavior/Racing%20and%20Replay%20fixes.md#chained-uber-tricks)
+  passed on Default at 60 and 90 Hz with sufficient airtime.
 - The finish receipts reach event 0, Replay 13, with Career session 0 or Single
   Event session 1. The former native result10-only guard is replaced with the
   original records → rewards → standings/challenge selection, actual score/unlock

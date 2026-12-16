@@ -26,7 +26,8 @@ moved smoothly on Linux. Check board travel at touchdown and other moving props 
 [Held punches](knowledge/behavior/Input%20and%20pause%20fixes.md#held-punches)
 survived snow contact on Default. Check Pro and handplant priority at a lip.
 [Quit during a course crossing](knowledge/behavior/Input%20and%20pause%20fixes.md#quitting-during-a-course-crossing)
-returned to Press Start without saving at 60 Hz. Check chained Über tricks
+returned to Press Start without saving at 60 Hz. The [Crow's Nest chain](knowledge/behavior/Racing%20and%20Replay%20fixes.md#chained-uber-tricks)
+passed on Default at both rates on Linux. Check Pro, short-jump timing
 and the Peak 3 camera just after the movie. Complete
 the later peaks with earned progress and check connected routes. Keep the separate
 challenge event-intro investigation open. No further launch or release is

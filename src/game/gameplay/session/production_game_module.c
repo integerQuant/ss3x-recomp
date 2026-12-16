@@ -494,6 +494,12 @@ static struct ssx3_native_game_state_result start(struct ssx3_native_game_state 
   m->gameplay.state_service.pending,m->gameplay.state_service.phase,m->gameplay.state_service.phase_present,m->gameplay.state_service.phase_pending,
   m->gameplay.course_phase.state,m->gameplay.course_phase.entry_stage,m->loader.post_menu.sound?m->loader.post_menu.sound->gameplay_query_start.stage:0,
   m->loader.post_menu.sound?m->loader.post_menu.sound->gameplay_query_start.error:0);
+ if(m->gameplay.activation.stage==10&&m->loader.post_menu.sound){
+  const struct ssx3_native_sound_context *sound=m->loader.post_menu.sound;
+  fprintf(stderr,"native sound activation: countdown=%u/%d music_stop=%u operation=%d cleanup=%d pending=%u\n",
+   sound->countdown_one.stage,sound->countdown_one.error,sound->game_audio.stop_phase,
+   sound->game_audio.stop_operation_error,sound->game_audio.stop_cleanup_error,sound->gameplay_query_start.music_pending);
+ }
  m->start_error=e?e:EIO;r.native_error=m->start_error;return r;
 }
 /* CAC00: the stream-pause virtual and the inherited fade are real predicates.

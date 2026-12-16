@@ -43,6 +43,22 @@ Peak 3 drop showed a close-up of blue geometry before the plane came
 into view. Its appearance on Xbox remains unchecked. Access came from
 the test save. Earning the passes and hardware checks on Deck remain open.
 
+## Starting a course while music is closing
+
+The first 60 Hz Crow's Nest attempt stopped at gameplay activation stage 10,
+sound query stage 4 with `EAGAIN`. This stage replaces the frontend song.
+The log did not capture the exact child operation.
+
+Closing a stream can submit the close and return `EAGAIN` even if the worker
+finishes before the pending I/O count is read. The caller still owns the
+unfinished stop. [Music shutdown](../../../src/game/services/game/game_music.c)
+now preserves the pending flag for that case. During [course entry](../../../src/game/gameplay/session/owner.c),
+a pending music wait with no recorded error returns control to the existing
+file pump. The next call resumes the same stop. A failed operation or cleanup
+still stops activation. Failure reports include countdown and music stop state.
+Crow's Nest loaded at both rates after the change. These successful runs
+do not prove the precise race in the first attempt.
+
 ## Widescreen Transport menu
 
 The original menu puts the map frame beside the destination list. On

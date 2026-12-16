@@ -1,6 +1,8 @@
 #include "grid/resources/descriptor.h"
 #include "scene/settings/setting_actor.h"
 #include "rendering/startup/process.h"
+#include "rendering/renderer/grid_cache.h"
+#include "rendering/renderer/owner.h"
 #include "rendering/textures/texture_table.h"
 #include "rendering/startup/graphics_owner.h"
 #include "rendering/frames/source.h"
@@ -14,6 +16,50 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+int ssx3_test_grid_edges(void)
+{
+ struct ssx3_render_world world={0};
+ struct ssx3_renderer_grid_cache cache={0};
+ struct ssx3_renderer_grid_patch patch={0};
+ world.grid_basis_dirty=1;
+ int ok=0;
+ if(!ssx3_renderer_grid_cache_publish_storage(&cache,&world,3)||
+    !ssx3_renderer_grid_category_open(&cache,0,1,NULL,0)||
+    !ssx3_renderer_grid_category_open(&cache,1,3,NULL,0))goto done;
+ patch.coefficients[3][2][0]=64.0f;
+ patch.coefficients[2][3][1]=64.0f;
+ struct ssx3_renderer_grid_cache_entry *first=ssx3_renderer_grid_cache_resolve(&cache,0,&patch,patch.texture_selector);
+ if(!first||!ssx3_renderer_grid_cache_retain_reader(&cache,first))goto done;
+ const unsigned char *base=cache.vertices.bytes+first->range.first_vertex*36u;
+ unsigned char original[64*36];memcpy(original,base,sizeof original);
+ patch.coefficients[3][3][0]=64.03125f;
+ patch.coefficients[2][3][1]=-64.0f;
+ patch.coefficients[3][3][1]=64.0f;
+ patch.uv.corner[0][0]=0.75f;
+ struct ssx3_renderer_grid_cache_entry *next=ssx3_renderer_grid_cache_resolve(&cache,1,&patch,patch.texture_selector);
+ ssx3_renderer_grid_cache_release_reader(&cache,first);
+ if(!next||memcmp(original,base,sizeof original))goto done;
+ const unsigned char *second=cache.vertices.bytes+next->range.first_vertex*36u;
+ for(unsigned i=0;i<8;i++)
+  if(memcmp(base+(i*8+7)*36,second+(7-i)*8*36,12))goto done;
+ if(memcmp(second+12,&patch.uv.corner[0][0],4))goto done;
+ unsigned char raw[64*36];
+ ssx3_renderer_grid_evaluate_positions(&world,raw,patch.coefficients);
+ if(!memcmp(second,raw,12)||memcmp(second+36,raw+36,12))goto done;
+ patch.coefficients[3][2][0]=128.0f;
+ patch.coefficients[2][3][2]=2.0f;
+ patch.coefficients[1][3][2]=-2.0f;
+ next=ssx3_renderer_grid_cache_resolve(&cache,257,&patch,patch.texture_selector);
+ if(!next||memcmp(cache.vertices.bytes+next->range.first_vertex*36u,raw,12))goto done;
+ if(!ssx3_renderer_grid_cache_reset(&cache)||!ssx3_renderer_grid_category_open(&cache,1,1,NULL,0))goto done;
+ patch.coefficients[2][3][2]=patch.coefficients[1][3][2]=0.0f;
+ next=ssx3_renderer_grid_cache_resolve(&cache,1,&patch,patch.texture_selector);
+ ok=next&&!memcmp(cache.vertices.bytes+next->range.first_vertex*36u,raw,12);
+done:
+ return ssx3_renderer_grid_cache_close(&cache)&&ok;
+}
+
 static int tile_slots_empty(const struct ssx3_patch_tile_key *key)
 {
  struct ssx3_patch_tile_asset *primary=ssx3_patch_tile_acquire_primary(key);
