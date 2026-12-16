@@ -123,14 +123,15 @@ Physical feedback, disconnect/reconnect and complete normal shutdown remain open
 
 - All three [Career intro movies](../behavior/Presentation%20and%20audio%20fixes.md#conquer-the-mountain-intro)
   played with music and reached riding on Linux. A skipped each intro.
-  The later peaks used the access-only save. Check the early camera view
-  in the scripted drop on Peak 3 against the original game.
+  The later peaks used the access-only save. The first scripted camera
+  move on Peak 3 is obstructed on Linux at both rates and clear in Xemu.
 - The [yellow question mark above Green Station](../behavior/Course%20entry%20and%20rider%20timing.md#green-station-and-the-yellow-question-mark)
   now opens the FAQ in the Message Center. The global object uses a custom
   collision box and its own contact script. The five paired green and white
   challenge prompts use different scripts. They read the live game mode
-  and keep messages queued on registration failure. The separate event
-  approach that skips its expected introduction remains open.
+  and keep messages queued on registration failure. The separate [Snow Jam qualifier](../behavior/Presentation%20and%20audio%20fixes.md#snow-jam-career-qualifier)
+  skipped the flyover and rider introduction on Linux at 90 Hz. Both
+  played in Xemu.
 - The **trick-boost pickup** makes the rider transparent with a purple wireframe
   aura. A reversed pair of native rider-effect flags applied its special raster
   to the wrong mesh groups; their original argument order is restored. The
@@ -153,7 +154,8 @@ Physical feedback, disconnect/reconnect and complete normal shutdown remain open
   gate of 2.25. Both particle producers now send the correct constants.
   The [animated shader](../presentation/Render%20snapshots%20and%20scene%20costs.md#animated-particles)
   also keeps position separate from velocity. The [burst at 7%](../behavior/Scene%20and%20menu%20fixes.md#audible-fireworks-without-a-visible-burst)
-  was visible in Xemu and absent from both native rates.
+  now appears on entry and restart at both rates on Linux after restoring
+  the Xbox size scale and the two authored radius fields.
 - Uber animations require holding the combo by owner report. The original and
   native trick-state implementations both permit release after Uber entry and
   share the earlier held-combo entry condition. No supported latch correction
@@ -214,7 +216,7 @@ Full results, Metro City stability, visual fidelity and return remain open.
 ## Next complete responsibilities
 
 The ordered [development plan](../Development%20plan.md#current-work-sequence) covers
-terrain seams, Snow Jam's missing first-ramp firework, window/presentation isolation,
+terrain seams, window/presentation isolation,
 performance and resource measurement, the second-physics failure, full event/Replay
 return, and outstanding Career/audio work. The [checklist](../Work%20checklist.md)
 tracks implementation and qualification separately. Uber input remains deferred.

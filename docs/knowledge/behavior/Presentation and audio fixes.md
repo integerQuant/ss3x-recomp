@@ -38,10 +38,37 @@ and pressing A during each movie also returned control to the rider.
 | Peak 2 · Ruthless | 927 | 30.93 s | Passed |
 | Peak 3 · The Throne | 928 | 30.96 s | Passed |
 
-These timings cover the video alone. One view early in the following
-Peak 3 drop showed a close-up of blue geometry before the plane came
-into view. Its appearance on Xbox remains unchecked. Access came from
-the test save. Earning the passes and hardware checks on Deck remain open.
+These timings cover the video alone. The next shot on Peak 3 is rendered
+in the game. After the movie, Xemu showed a summit flag, an unobstructed
+mountain and the approaching plane. On Linux the first camera move passed
+through blue geometry for about four seconds before the plane appeared.
+The obstruction occurred at 60 Hz in 16:10 and at 90 Hz in 4:3. Both
+reached riding. Check the first scripted camera position and target
+relative to the mountain before changing the projection or video player.
+
+The native runs used a copy of the access-only save. The isolated Xbox
+profile used the in-game Enter Cheat menu for peak access. Earning the
+passes and hardware checks on Deck remain open.
+
+## Snow Jam Career qualifier
+
+With Zoe in Conquer the Mountain, take Transport to Peak 1, Race, Snow Jam.
+Ride down to the left of the orange fence and pass under the race arch.
+No skip input is needed. In Xemu, the original game cuts to a wide view of
+the mountain, then shows the riders and the skip prompt before the qualifier
+panel. On Linux at 90 Hz the game moved from state 1 to state 2 in 0.545
+seconds. The camera briefly showed the start wall and the qualifier panel
+appeared without the flyover. Single Event plays its own intro.
+
+The [gate handler](../../../src/game/gameplay/course/course.c) requests
+state 1 with argument 1. For a single rider in Career, the
+[entry path](../../../src/game/gameplay/states/state_transition.c) queues
+[script groups](../../../src/game/scripts/runtime/script_course.c) 2, 3 and
+5 in Xbox order. The Snow Jam filter has one, eight and one candidates
+respectively, without character restrictions. Check the active filter,
+the selected head and whether playback reaches group 5 before the first
+two groups complete. The cause remains open. This entrance is separate
+from the paired challenge prompts and the Green Station FAQ.
 
 ## Starting a course while music is closing
 

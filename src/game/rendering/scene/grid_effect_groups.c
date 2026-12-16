@@ -37,9 +37,6 @@ static int open_slot(struct ssx3_grid_effect_groups *g,unsigned slot,const struc
  if(capacity){v->entries=calloc((size_t)capacity,sizeof *v->entries);if(!v->entries)return g->failure=v->failure=ENOMEM;
  }
  struct ssx3_particle_emitter_parameters p={0};memcpy(&p,descriptor,sizeof *descriptor);
- /* Source descriptor word6 is radius and word51 is radius_end; the shared
-  * native emitter parameters expose those two fields in the opposite order. */
- memcpy(&p.radius,&descriptor->words[6],4);memcpy(&p.radius_end,&descriptor->words[51],4);
  int e=ssx3_particle_emitter_configure(&v->emitter,&p,g->render->identity_matrix,g->render->zero_vector,&g->render->random);
  if(e)return g->failure=v->failure=e;
  v->initial_bounds=v->emitter.bounds;memcpy(v->initial_target,v->emitter.curve.target_origin,16);v->initial_target[3]=0.0f;return 0;

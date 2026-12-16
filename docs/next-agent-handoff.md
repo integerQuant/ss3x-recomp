@@ -28,9 +28,12 @@ survived snow contact on Default. Check Pro and handplant priority at a lip.
 [Quit during a course crossing](knowledge/behavior/Input%20and%20pause%20fixes.md#quitting-during-a-course-crossing)
 returned to Press Start without saving at 60 Hz. The [Crow's Nest chain](knowledge/behavior/Racing%20and%20Replay%20fixes.md#chained-uber-tricks)
 passed on Default at both rates on Linux. Check Pro, short-jump timing
-and the Peak 3 camera just after the movie. Complete
-the later peaks with earned progress and check connected routes. Keep the separate
-challenge event-intro investigation open. No further launch or release is
+and the Peak 3 drop camera. The first shot after the movie passes through
+blue geometry at both native rates. Xemu shows the summit and plane.
+Trace the [Snow Jam Career gate](knowledge/behavior/Presentation%20and%20audio%20fixes.md#snow-jam-career-qualifier)
+through script selection and playback. Verify the flyover, lineup and
+qualifier panel without a skip input at both rates. Check paired challenge
+prompts separately and complete the later peaks with earned progress. No further launch or release is
 authorized by this note.
 
 ## Portable setup
@@ -140,8 +143,10 @@ Qualify original class 22 import, re-save and reload with an authentic file.
 Trace [player statistics](knowledge/behavior/Racing%20and%20Replay%20fixes.md#world-script-player-statistics)
 and check interrupted streaming capture.
 
-Check [Snow Jam fireworks](knowledge/behavior/Scene%20and%20menu%20fixes.md#audible-fireworks-without-a-visible-burst)
-at the first ramp and after restart. Inspect lights behind scenery, shadows
+[Snow Jam fireworks](knowledge/behavior/Scene%20and%20menu%20fixes.md#audible-fireworks-without-a-visible-burst)
+appeared at the second orange ramp on entry and restart at both rates on Linux.
+Check audio alignment and shared particle effects on hardware.
+Inspect lights behind scenery, shadows
 at a distance and under bridges. Compare the intro and countdown with
 143.5 and 143.7 FPS at 90 Hz. Check High and Maximum terrain, 4K up to
 240 FPS, pause spacing, resume and countdown shutdown.

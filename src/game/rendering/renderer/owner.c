@@ -108,7 +108,7 @@ void ssx3_render_world_initialize(struct ssx3_render_world *world)
  world->globals.mesh_base_texture_enabled=1;
  world->globals.mesh_detail_texture_enabled=1;
  world->globals.mesh_reflection_texture_enabled=1;
- world->globals.effect_size_scale=6.0f;
+ world->globals.effect_size_scale=500.0f;
  world->sphere_fade_high=25000.0f;world->sphere_fade_low=18000.0f;
  world->grid_fade_scale=0x1.ad7f2ap-24f;
  world->grid_basis_dirty=1;

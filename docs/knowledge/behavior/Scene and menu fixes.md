@@ -62,13 +62,25 @@ could send the burst outside the area the camera and culling code expect.
 The [particle calculation](../presentation/Render%20snapshots%20and%20scene%20costs.md#animated-particles)
 now follows the same trajectory as the bounds.
 
-The original game in Xemu showed a distinct burst between the trees
-above Snow Jam's second orange ramp at about 13 seconds and 7% progress.
-The earlier strip at about 7 seconds is a different landmark. Native
-Linux captures at 60 and 90 Hz, including restarts, did not show this
-burst. The existing shader checks cover placement and expiry in isolation.
-Trace the six authored emitters through launch, visibility and draw before
-changing the shader again. Sound synchronization remains unverified.
+Snow Jam launches six emitters in pairs before the second orange ramp.
+The native draw stream contained the points, but the port applied a scale
+of 6 where the Xbox uses 500. The [raw emitter layout](../../../src/game/scene/particles/curve.h)
+also exchanged the spread at word 6 with the end radius at word 51.
+The grid effect groups had corrected this locally. All raw descriptors now
+share the Xbox layout and the [renderer](../../../src/game/rendering/renderer/owner.c)
+supplies the original scale to the particle paths.
+
+The Xbox launch and draw calls in Xemu establish two size curves.
+The first starts at 25 with a spread of 15 and ends at 100. Its three
+draw coefficients are 1,250, 7,500 and 37,500. A later burst starts
+at 67.6 with a spread of 25 and shrinks to zero. The grid emitter
+component check covers both sets of coefficients.
+
+Linux captures at 60 and 90 Hz show sparks between the trees above
+the second orange ramp on entry and restart. At race time 13 seconds
+the full burst was visible at 7% as in Xemu. On a slower approach
+at 90 Hz, trailing sparks were still visible at 15 seconds. Exact
+sound alignment and hardware coverage remain open.
 
 ## Starting wall riders
 
