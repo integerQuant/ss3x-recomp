@@ -123,15 +123,16 @@ Physical feedback, disconnect/reconnect and complete normal shutdown remain open
 
 - All three [Career intro movies](../behavior/Presentation%20and%20audio%20fixes.md#conquer-the-mountain-intro)
   played with music and reached riding on Linux. A skipped each intro.
-  The later peaks used the access-only save. The first scripted camera
-  move on Peak 3 is obstructed on Linux at both rates and clear in Xemu.
+  The later peaks used the access-only save. With destination scripts
+  reloaded on travel, the Peak 3 summit and plane were clear at 90 Hz.
+- The [Career qualifiers](../behavior/Presentation%20and%20audio%20fixes.md#snow-jam-career-qualifier)
+  on Snow Jam and Metro-City played their flyovers and rider introductions
+  and reached racing on Linux at 90 Hz.
 - The [yellow question mark above Green Station](../behavior/Course%20entry%20and%20rider%20timing.md#green-station-and-the-yellow-question-mark)
   now opens the FAQ in the Message Center. The global object uses a custom
   collision box and its own contact script. The five paired green and white
   challenge prompts use different scripts. They read the live game mode
-  and keep messages queued on registration failure. The separate [Snow Jam qualifier](../behavior/Presentation%20and%20audio%20fixes.md#snow-jam-career-qualifier)
-  skipped the flyover and rider introduction on Linux at 90 Hz. Both
-  played in Xemu.
+  and keep messages queued on registration failure.
 - The **trick-boost pickup** makes the rider transparent with a purple wireframe
   aura. A reversed pair of native rider-effect flags applied its special raster
   to the wrong mesh groups; their original argument order is restored. The

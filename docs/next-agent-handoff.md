@@ -27,14 +27,15 @@ moved smoothly on Linux. Check board travel at touchdown and other moving props 
 survived snow contact on Default. Check Pro and handplant priority at a lip.
 [Quit during a course crossing](knowledge/behavior/Input%20and%20pause%20fixes.md#quitting-during-a-course-crossing)
 returned to Press Start without saving at 60 Hz. The [Crow's Nest chain](knowledge/behavior/Racing%20and%20Replay%20fixes.md#chained-uber-tricks)
-passed on Default at both rates on Linux. Check Pro, short-jump timing
-and the Peak 3 drop camera. The first shot after the movie passes through
-blue geometry at both native rates. Xemu shows the summit and plane.
-Trace the [Snow Jam Career gate](knowledge/behavior/Presentation%20and%20audio%20fixes.md#snow-jam-career-qualifier)
-through script selection and playback. Verify the flyover, lineup and
-qualifier panel without a skip input at both rates. Check paired challenge
-prompts separately and complete the later peaks with earned progress. No further launch or release is
-authorized by this note.
+passed on Default at both rates on Linux. Check Pro and short-jump timing.
+
+[Course scripts](knowledge/behavior/Presentation%20and%20audio%20fixes.md#conquer-the-mountain-intro)
+now reload on travel. At 90 Hz on Linux the Peak 3 camera cleared the
+summit and both Snow Jam and Metro-City played their Career introductions
+through to racing. Xemu supplied the Peak 3 and Snow Jam references.
+Check other event gates and paired challenge prompts separately, then
+complete the later peaks with earned progress. No further launch or release
+is authorized by this note.
 
 ## Portable setup
 

@@ -38,37 +38,44 @@ and pressing A during each movie also returned control to the rider.
 | Peak 2 · Ruthless | 927 | 30.93 s | Passed |
 | Peak 3 · The Throne | 928 | 30.96 s | Passed |
 
-These timings cover the video alone. The next shot on Peak 3 is rendered
-in the game. After the movie, Xemu showed a summit flag, an unobstructed
-mountain and the approaching plane. On Linux the first camera move passed
-through blue geometry for about four seconds before the plane appeared.
-The obstruction occurred at 60 Hz in 16:10 and at 90 Hz in 4:3. Both
-reached riding. Check the first scripted camera position and target
-relative to the mountain before changing the projection or video player.
+These timings cover the video alone. The first shot after the Peak 3
+movie uses an in-game camera. After Transport from Peak 1, the port ran
+Peak 1 script 123 against the Peak 3 marker. That placed the camera inside
+blue geometry for about four seconds. In Xemu the same marker uses
+Peak 3 script 127, which opens on the summit flag before the plane arrives.
 
-The native runs used a copy of the access-only save. The isolated Xbox
-profile used the in-game Enter Cheat menu for peak access. Earning the
-passes and hardware checks on Deck remain open.
+[Course entry](../../../src/game/gameplay/course/course_phase.c) runs once
+per destination. The [script runtime](../../../src/game/scripts/runtime/script_course.c)
+keeps the loaded section available during riding. It treated stage 4 of the
+previous load as success for the next destination. Both an empty runtime and
+one with a loaded section now begin the Xbox sequence at `D4D0E`. Cancel
+channel 0, retire the old filter and course archive, then start the new pair.
+Stages 1 through 3 still resume work in progress.
+
+On Linux at 90 Hz in 4:3, the first sampled camera X and Y matched Xemu's
+second sample. The flag, summit, approaching plane and drop into riding
+were visible. Linux used a copy of the access-only save. The isolated Xbox
+profile used the in-game Enter Cheat menu. Earned passes and Deck hardware
+remain separate checks.
 
 ## Snow Jam Career qualifier
 
 With Zoe in Conquer the Mountain, take Transport to Peak 1, Race, Snow Jam.
-Ride down to the left of the orange fence and pass under the race arch.
-No skip input is needed. In Xemu, the original game cuts to a wide view of
-the mountain, then shows the riders and the skip prompt before the qualifier
-panel. On Linux at 90 Hz the game moved from state 1 to state 2 in 0.545
-seconds. The camera briefly showed the start wall and the qualifier panel
-appeared without the flyover. Single Event plays its own intro.
-
+Ride left of the orange fence and pass under the race arch without skipping.
 The [gate handler](../../../src/game/gameplay/course/course.c) requests
 state 1 with argument 1. For a single rider in Career, the
 [entry path](../../../src/game/gameplay/states/state_transition.c) queues
-[script groups](../../../src/game/scripts/runtime/script_course.c) 2, 3 and
-5 in Xbox order. The Snow Jam filter has one, eight and one candidates
-respectively, without character restrictions. Check the active filter,
-the selected head and whether playback reaches group 5 before the first
-two groups complete. The cause remains open. This entrance is separate
-from the paired challenge prompts and the Green Station FAQ.
+groups 2, 3 and 5 in Xbox order. Peak 1 Freeride (`ABC1`) has no entries
+for these groups. Snow Jam (`ARA1`) supplies one, eight and one respectively.
+Replacing the course scripts on travel restores those choices.
+
+At 90 Hz on Linux the Snow Jam introduction took 9.07 seconds from state 1
+to state 2, up from 0.55 seconds. The flyover and rider lineup played before
+the qualifier panel, in the same order as Xemu. The flyover script has three
+camera paths and the captures show different angles. Metro-City also played
+both shots in 9.07 seconds. Continue led through the countdown into racing
+on both courses. Other gates, paired challenge prompts and the Green Station
+FAQ have separate coverage.
 
 ## Starting a course while music is closing
 

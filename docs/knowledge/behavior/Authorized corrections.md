@@ -150,8 +150,10 @@
   failures, including return from Replay. The native gates incorrectly read a
   separately copied character snapshot; the original reads the live mode. Keep
   queued prompt ownership until UI context registration succeeds. These connected
-  corrections are source-reviewed and production-title compiled; the reported floating
-  tip and missing event intro are not yet established as fixed.
+  corrections are source-reviewed and production-title compiled. Paired prompts
+  still need a runtime check.
+- Reload the destination filter and script archive on course entry. This restores
+  the [Peak 3 camera and Career event introductions](Presentation%20and%20audio%20fixes.md#conquer-the-mountain-intro).
 - Restore the original shared first-channel base for looping stereo Microtalk
   byte offsets. Per-channel bases rejected the authentic Metro City Sewer bank
   before its event voice could start. Failed acquisition now retains any voice
