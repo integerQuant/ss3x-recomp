@@ -484,6 +484,8 @@ internal rendering defaults to 2× 4:3, with live resolution and explicit 4:3/16
 - [x] PC13ao — Review [failure paths and timing](Implementation%20gaps.md#failure-paths-and-timing) and check script and streaming leads against [shipped World records](Implementation%20gaps.md#shipped-world-records).
 - [x] PC13ap — Repair [draw rejection, timing and audio ownership](behavior/Presentation%20and%20audio%20fixes.md#draw-rejection-input-timing-and-sound-recovery). Both builds passed. Offscreen checks covered rejected draws and clear pixels. CPU checks covered uneven input deadlines, shadow pose recovery, speech mapping and World buffer reuse.
 - [ ] PC13aq — Check repeated shadow views, motion after input delays and pauses, character selection during audio retirement and interrupted World loading through the full owners.
+- [x] PC13ar — Measure [Snow Jam with SSAA](presentation/Frame%20pacing.md#snow-jam-at-1080p-with-ssaa) and reduce draw setup, geometry uploads and output work. Linux offscreen checks passed and the revised build completed the 90 Hz race sample.
+- [ ] PC13as — Compare scene cost and draw fence waits on Deck. Verify SSAA resize and gamma repaint and repeat the matched workload on Windows.
 - [ ] PC14 — **Open:** later authorized cross-rate physics/gameplay/Replay/media and overload/lifecycle qualification; earlier ownership and deadline evidence are scoped components, with no cross-rate gameplay qualification.
 
 ## Foreseen work and historical mapping

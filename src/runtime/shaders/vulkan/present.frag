@@ -11,8 +11,8 @@ layout(location=0) out vec4 output_color;
 uint gamma_value(int index) { return gamma.value[index / 4][index % 4]; }
 uvec4 rounded(uvec4 sum,uint bits) {
     uint midpoint=1u<<(bits-1u);
-    uvec4 q=sum>>bits, rem=sum&((midpoint<<1u)-1u);
-    return q+uvec4(greaterThan(rem,uvec4(midpoint)))+uvec4(equal(rem,uvec4(midpoint)))*(q&1u);
+    uvec4 odd=(sum>>bits)&1u;
+    return (sum+(midpoint-1u)+odd)>>bits;
 }
 uvec4 pixel(ivec2 p,int scale) {
     ivec2 base=p*scale;
@@ -26,9 +26,12 @@ uvec4 pixel(ivec2 p,int scale) {
 vec4 present_color(ivec2 p) {
     int scale=(geometry.opaque&2)!=0?2:1;
     ivec2 size=geometry.source_size/scale, extent=geometry.viewport.zw;
-    if(size==extent && scale==1) return texelFetch(source_image,p,0);
+    if(size==extent) {
+        if(scale==1) return texelFetch(source_image,p,0);
+        return vec4(pixel(p,2))/255.0;
+    }
     ivec2 center=(2*p+1)*size, d=2*extent;
-    if((geometry.opaque&4)==0 || size==extent) return vec4(pixel(center/d,scale))/255.0;
+    if((geometry.opaque&4)==0) return vec4(pixel(center/d,scale))/255.0;
     ivec2 q=clamp(center-extent,ivec2(0),d*(size-1));
     ivec2 a=q/d, b=min(a+1,size-1);
     uvec2 w=uvec2(((q%d)*256+extent)/d);

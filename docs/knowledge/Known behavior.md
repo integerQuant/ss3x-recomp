@@ -19,6 +19,7 @@ still requires investigation before removing its guard.
 
 ## v0.3.3 work
 
+- [Snow Jam draw costs and SSAA output](presentation/Frame%20pacing.md#snow-jam-at-1080p-with-ssaa)
 - [Saving and leaving Replay](replay/Replay%20UI.md#save-replay-failure)
 - [Loading a saved Replay before the first focus update](behavior/Save%20and%20playback%20fixes.md#timed-replay-loading)
 - [Crow's Nest standings and rider labels](behavior/Racing%20and%20Replay%20fixes.md#final-standings)

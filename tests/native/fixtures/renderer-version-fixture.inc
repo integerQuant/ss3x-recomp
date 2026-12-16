@@ -503,6 +503,22 @@ static void check_world_effects(struct ssx3_vk_context *context)
  for(unsigned i=11;i<32;i++)strip[i]=3;
  struct ssx3_vk_runtime_draw_request indexed=q;
  indexed.indices=strip;indexed.index_count=32;
+ {
+  uint16_t rows[34]={0};
+  struct ssx3_vk_runtime_draw_request bounds=indexed;
+  bounds.indices=rows+1;
+  for(unsigned n=1;n<=33;n++){
+   bounds.index_count=n;
+   assert(ssx3_vk_runtime_draw_request_supported(&bounds));
+   for(unsigned i=1;i<=n;i++){
+    rows[i]=(uint16_t)bounds.vertex_count;
+    assert(!ssx3_vk_runtime_draw_request_supported(&bounds));
+    rows[i]=UINT16_MAX;
+    assert(!ssx3_vk_runtime_draw_request_supported(&bounds));
+    rows[i]=0;
+   }
+  }
+ }
  for(unsigned i=0;i<3;i++)assert(effect_samples(context,&cache,&target,&indexed)==16);
  strip[9]=strip[10]=0;
  assert(!effect_samples(context,&cache,&target,&indexed));

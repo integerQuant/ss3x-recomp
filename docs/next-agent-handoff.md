@@ -7,6 +7,16 @@ and [plan](knowledge/Development%20plan.md). The owner handles gameplay.
 Handle frontend work personally. Menu passes are complete. Preserve media,
 saves, installed title, recovery archives and unrelated sky notes. Local commits only.
 
+## Rendering performance
+
+The [Snow Jam profile](knowledge/presentation/Frame%20pacing.md#snow-jam-at-1080p-with-ssaa)
+covers one minute per setting on desktop Linux. The next step is to
+separate scene rendering from draw fence waits on Deck. Keep visibility
+results, ownership and submission order intact. Check SSAA resize and
+brightness repaint separately. For authorized automated runs on a Steam
+host use an in-process SDL controller. System-wide virtual input can
+activate other applications even with a separate headless display.
+
 ## Steam Deck reliability
 
 The owner requested local Linux testing of the Deck reports. See

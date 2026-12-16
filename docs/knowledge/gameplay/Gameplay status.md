@@ -21,7 +21,10 @@ averaged 148.3 FPS over 224 full racing seconds and 149.4 FPS over 207.
 The 95th percentile intervals were 10.20 and 10.09 ms. Combined clears
 averaged 2.24 and 1.57 per frame. The headless compositor and frame logging
 make a direct comparison with [the owner's run](../presentation/Frame%20pacing.md#racing-at-a-400-fps-limit)
-unreliable. GPU timestamps and fence waits were unavailable.
+unreliable. Another GPU application overlapped these races. GPU timestamps,
+fence waits and per-process load were unavailable. Use the
+[isolated Snow Jam measurements](../presentation/Frame%20pacing.md#snow-jam-at-1080p-with-ssaa)
+for performance comparisons.
 
 ## Independent timing
 

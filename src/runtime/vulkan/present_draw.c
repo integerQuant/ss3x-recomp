@@ -7,6 +7,8 @@ struct ssx3_vk_present_draw {
  struct ssx3_vk_context *core;
  struct ssx3_vk_image snapshot,raw;
  struct ssx3_vk_buffer gamma,capture;
+ unsigned char gamma_bytes[768];
+ unsigned gamma_valid;
  VkRenderPass pass;VkFramebuffer framebuffer;
  VkDescriptorSetLayout descriptors;VkDescriptorPool pool;VkDescriptorSet set;
  VkPipelineLayout layout;VkPipeline pipeline;VkSampler sampler;
@@ -57,9 +59,13 @@ enum ssx3_vk_status ssx3_vk_present_draw_record(struct ssx3_vk_present_draw *p,V
  }
  if(!p->raw_ready){enum ssx3_vk_status open=ssx3_vk_image_open(p->core,&p->raw,source->width,source->height,1,VK_FORMAT_R8G8B8A8_UNORM,VK_IMAGE_USAGE_SAMPLED_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT,VK_IMAGE_ASPECT_COLOR_BIT,SSX3_VK_DEPTH_NONE);if(open){p->raw_error=open;return open;}p->raw_ready=1;}
  if(p->raw.width!=source->width||p->raw.height!=source->height||source==&p->raw||!(source->usage&VK_IMAGE_USAGE_TRANSFER_SRC_BIT))return SSX3_VK_ARGUMENT;
- uint32_t table[768];for(unsigned i=0;i<768;i++)table[i]=gamma_enabled?gamma[i]:(i&255u);
- enum ssx3_vk_status s=ssx3_vk_buffer_write(p->core,&p->gamma,0,table,sizeof table);if(s)return s;
- VkDescriptorImageInfo image={.sampler=p->sampler,.imageView=p->raw.view,.imageLayout=VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};VkDescriptorBufferInfo buffer={.buffer=p->gamma.buffer,.offset=0,.range=sizeof table};
+ if(gamma_enabled&&(!p->gamma_valid||memcmp(p->gamma_bytes,gamma,sizeof p->gamma_bytes))){
+  uint32_t table[768];for(unsigned i=0;i<768;i++)table[i]=gamma[i];
+  p->gamma_valid=0;
+  enum ssx3_vk_status s=ssx3_vk_buffer_write(p->core,&p->gamma,0,table,sizeof table);if(s)return s;
+  memcpy(p->gamma_bytes,gamma,sizeof p->gamma_bytes);p->gamma_valid=1;
+ }
+ VkDescriptorImageInfo image={.sampler=p->sampler,.imageView=p->raw.view,.imageLayout=VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};VkDescriptorBufferInfo buffer={.buffer=p->gamma.buffer,.offset=0,.range=sizeof p->gamma_bytes*sizeof(uint32_t)};
  VkWriteDescriptorSet writes[2]={{.sType=VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,.dstSet=p->set,.dstBinding=0,.descriptorCount=1,.descriptorType=VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,.pImageInfo=&image},{.sType=VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,.dstSet=p->set,.dstBinding=1,.descriptorCount=1,.descriptorType=VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,.pBufferInfo=&buffer}};vkUpdateDescriptorSets(p->core->device,2,writes,0,NULL);
  barrier(cmd,source->image,source->layout,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,source->layout==VK_IMAGE_LAYOUT_UNDEFINED?VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT:VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,source->layout==VK_IMAGE_LAYOUT_UNDEFINED?0:VK_ACCESS_MEMORY_WRITE_BIT,VK_ACCESS_TRANSFER_READ_BIT);
  barrier(cmd,p->raw.image,VK_IMAGE_LAYOUT_UNDEFINED,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,0,VK_ACCESS_TRANSFER_WRITE_BIT);
