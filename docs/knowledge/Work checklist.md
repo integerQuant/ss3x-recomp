@@ -55,7 +55,8 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] N5b — Add [installer CI](../build.md#continuous-integration) for full Linux and Windows x64 builds, setup checks and downloadable Classic artifacts. Keep release publication separate.
 - [x] N5c — Check both [Classic installers](host/Native%20installation.md#portable-setup) for private content and verify ISO imports byte for byte on Arch and under Wine.
 - [x] N5d — Add an opt-in [Steam shortcut](host/Native%20installation.md#portable-setup) after verified Linux setup. Checked opt-out, cancellation, retry and isolated dispatch through the Steam launcher. Live client testing remains under [L5](Port%20backlog.md#release-preparation).
-- [x] N5e — Prepare the [v0.3.2 patch notes](../release-notes.md) and update the Classic installer links for Windows and Linux.
+- [x] N5e — Prepare the [v0.3.2 patch notes](../release-notes.md#v032) and update the Classic installer links for Windows and Linux.
+- [x] N5f — Prepare the [v0.3.3 patch notes](../release-notes.md#v033) and Classic installer links for the Career, Replay and rendering fixes.
 - [ ] N5a — **Open.** Qualify desktop dialogs, cancellation, Play and offline relocation on Windows and SteamOS. Check updates and repair separately under [L2](Port%20backlog.md#release-preparation).
 
 See [native installation](host/Native%20installation.md) for usage and evidence limits.
