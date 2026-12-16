@@ -23,6 +23,8 @@ matched Xemu. [Rider motion and spin recovery](knowledge/behavior/Racing%20and%2
 and [switch landings](knowledge/behavior/Racing%20and%20Replay%20fixes.md#sideways-slide-at-touchdown)
 passed locally at both rates. The [Crow's Nest plane](knowledge/behavior/Racing%20and%20Replay%20fixes.md#plane-stutter-on-crows-nest)
 moved smoothly on Linux. Check board travel at touchdown and other moving props on Deck.
+[Held punches](knowledge/behavior/Input%20and%20pause%20fixes.md#held-punches)
+survived snow contact on Default. Check Pro and handplant priority at a lip.
 [Quit during a course crossing](knowledge/behavior/Input%20and%20pause%20fixes.md#quitting-during-a-course-crossing)
 returned to Press Start without saving at 60 Hz. Check chained Über tricks
 and the Peak 3 camera just after the movie. Complete

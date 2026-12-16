@@ -135,15 +135,30 @@ static int check_air_map(const struct ssx3_native_action_map *map,unsigned pro)
  if(ssx3_player_input_encode(&input,0,&packet)||((packet.first>>14)&63)!=12)return 0;
  controls.controls[boost].pressed=0;
  if(ssx3_player_input_encode(&input,5,&packet)||((packet.first>>16)&255)!=255||!(packet.first&(1u<<14)))return 0;
- memset(controls.controls,0,sizeof controls.controls);
- controls.controls[buttons[pro][0]]=down;
- if(ssx3_player_input_encode(&input,0,&packet)||((packet.first>>14)&63)!=16)return 0;
+ for(unsigned mask=0;mask<4;mask++)for(unsigned phase=0;phase<3;phase++){
+  memset(controls.controls,0,sizeof controls.controls);
+  for(unsigned side=0;side<2;side++)if(mask&(1u<<side)){
+   struct ssx3_native_game_control *button=&controls.controls[13-side];
+   if(phase==2)button->released=1;
+   else {*button=down;button->pressed=phase==0;}
+  }
+  unsigned held=phase==2?0:mask;
+  static const int modes[]={0,4,5};
+  for(unsigned i=0;i<3;i++){
+   int mode=modes[i];
+   if(ssx3_player_input_encode(&input,mode,&packet)||((packet.first>>13)&1)!=(held!=0))return 0;
+   if(mode!=5&&((packet.first>>(mode?14:18))&3)!=held)return 0;
+   if(mode&&((packet.first>>16)&255)!=255)return 0;
+  }
+ }
  for(unsigned mask=0;mask<16;mask++)for(unsigned tweak=0;tweak<2;tweak++){
   memset(controls.controls,0,sizeof controls.controls);
   for(unsigned i=0;i<4;i++)if(mask&(1u<<i))controls.controls[buttons[pro][i]]=down;
   if(tweak)controls.controls[boost]=down;
+  if(ssx3_player_input_encode(&input,0,&packet)||(packet.first&0xc2000u))return 0;
   for(int mode=4;mode<=5;mode++){
    if(ssx3_player_input_encode(&input,mode,&packet)||((packet.first>>16)&255)!=order[pro][mask]||
+      (mode==4&&(packet.first&0xe000u))||
       (mode==5&&((packet.first>>14)&1)!=tweak))return 0;
   }
  }

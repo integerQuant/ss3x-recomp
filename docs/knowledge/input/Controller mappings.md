@@ -14,9 +14,9 @@ RB to Black, LT to the left trigger and RT to the right trigger.
 | Jump | Hold A and release | Hold RT and release |
 | Boost | Hold X | Hold LT |
 | Recover from a wipeout | Tap X | Tap LT |
-| Punch left or right | LT or RT | X or Y |
+| Punch left or right | Hold LB for left or RB for right | Same |
 | Press or pivot the board | Right stick vertically or horizontally | Same |
-| Handplant | LB or RB | Same |
+| Handplant | LB or RB at an eligible lip | Same |
 | Ollie hold | Click and hold the right stick | Same |
 | Prewind a spin or flip | D-pad left/right or up/down | Left stick or D-pad left/right or up/down |
 | Adjust rotation in the air | Left stick | Left stick or D-pad |
@@ -28,6 +28,10 @@ RB to Black, LT to the left trigger and RT to the right trigger.
 | Über grind inputs 1 through 4 | B, Y, RT, LT | B, Y, A, X |
 | Reset path | Back or View | Same |
 | Pause | Start or Menu | Same |
+
+A [held punch](../behavior/Input%20and%20pause%20fixes.md#held-punches)
+keeps its charge when you ride off a jump and land on snow. Handplants
+take priority at eligible lips.
 
 ## Grabs
 
@@ -75,5 +79,6 @@ and [input sampler](../../../src/game/input/input_sample.c) supply the
 [game action owner](../../../src/game/services/game/game_action_owner.c).
 The native [Default air bindings](Controller%20input.md#boost-binding)
 swap X and LT for the grab combinations and modifier in `data/config/input.map`.
-Pro uses the original `data/config/input2.map` expressions. The [controller options](../../../src/game/frontend/options/controller_options.c)
+Pro uses the original grab expressions in `data/config/input2.map`.
+Both presets use White and Black for punches. The [controller options](../../../src/game/frontend/options/controller_options.c)
 select a scheme for each player. The launcher leaves that setting to the game.

@@ -148,6 +148,14 @@ int ssx3_player_step_run(struct ssx3_player_manager *m,int *completed)
      }
      const struct ssx3_menu_animation_owner *animation=p->load_prefix.animation.animation;
      if(animation)anchor->clip=animation->current[2];
+     if(!i&&animation&&animation->lists&&ssx3_frame_profile_enabled()&&
+        (animation->current[1]==0x143u||animation->current[1]==0x144u)){
+      const struct ssx3_menu_animation_node *arm=animation->lists[1].head;
+      const struct ssx3_native_physics_stamp *stamp=&m->state3_pose_frame.stamp;
+      if(arm)ssx3_frame_profile_log("NATIVE_PUNCH_SAMPLE physics=%u step=%llu mode=%d submode=%d arm=%u base=%u time=%.6f charge=%.6f\n",
+       stamp->rate,(unsigned long long)stamp->step,p->physics.mode,p->physics.submode,animation->current[1],
+       animation->current[0],arm->channel[0].time,p->effect_intensity_3b0);
+     }
      anchor->trick_motion=anchor->submode==5&&ssx3_animation_has_trick_motion(s.animations,animation);
      if(!i&&anchor->trick_motion&&ssx3_frame_profile_enabled()){
       const struct ssx3_native_physics_stamp *stamp=&m->state3_pose_frame.stamp;

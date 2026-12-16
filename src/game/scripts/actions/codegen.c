@@ -97,7 +97,10 @@ int ssx3_action_compile_map(struct ssx3_action_parser *p,struct ssx3_native_acti
  for(unsigned i=0;i<SSX3_GAME_ACTION_COUNT;i++)offsets[i]=SIZE_MAX;
  for(unsigned i=0;i<SSX3_GAME_ACTION_COUNT;i++){
   const struct ssx3_action_symbol *symbol=NULL;
-  for(unsigned j=0;j<p->symbol_count;j++)if(equal_name(p->symbols[j].name,ssx3_game_action_names[i])){symbol=&p->symbols[j];break;}
+  const char *name=ssx3_game_action_names[i];
+  if(equal_name(name,"AttackLeft"))name="White";
+  else if(equal_name(name,"AttackRight"))name="Black";
+  for(unsigned j=0;j<p->symbol_count;j++)if(equal_name(p->symbols[j].name,name)){symbol=&p->symbols[j];break;}
   if(!symbol)continue;
   g.swap_air=method_on_lt&&(i==0x15||(i>=0x1f&&i<=0x2d));
   offsets[i]=g.count;g.used=0;

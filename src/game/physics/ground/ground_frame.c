@@ -273,6 +273,9 @@ int ssx3_player_air_input_frame(struct ssx3_player *p,const struct ssx3_player_r
  struct ssx3_menu_animation_owner *a=p->load_prefix.animation.animation;
  if(!a||!a->lists)return ENODATA;
  int taken=0,e=ssx3_player_recovery_handoff(p,s,(packet->first>>12)&1u,0,&taken);if(e||taken)goto done;
+ int shared=p->local_human_index>=0&&p->physics.special_motion.active&&
+  (packet->first&0x2000u)&&(packet->first&0xc000u);
+ if(shared){e=ssx3_player_wall_attempt(p,s,&taken);if(e||taken)goto done;}
  if(p->physics.special_motion.active){
   p->physics.special_motion.active=(packet->first&0xc000u)!=0;
   e=ssx3_player_update_button_animation(p,s,(packet->first>>14)&1u,(packet->first>>15)&1u,&taken);
@@ -281,7 +284,10 @@ int ssx3_player_air_input_frame(struct ssx3_player *p,const struct ssx3_player_r
   e=ssx3_player_update_button_animation(p,s,0,0,&taken);if(e)goto done;
  }
  float x=ssx3_player_input_axis6(packet->first,24),y=ssx3_player_input_axis6(packet->second,0);
- if(packet->first&0x2000u){e=ssx3_player_wall_attempt(p,s,&taken);if(e||taken)goto done;y=1.0f;}
+ if(packet->first&0x2000u){
+  if(!shared){e=ssx3_player_wall_attempt(p,s,&taken);if(e||taken)goto done;}
+  y=1.0f;
+ }
  e=ssx3_player_ground_reaction(p,s,t,&taken);if(e||taken)goto done;
  e=ssx3_player_control_boost_step(p,t,0,0,s);if(e)goto done;
  int32_t input_index=(int8_t)(packet->first>>16);

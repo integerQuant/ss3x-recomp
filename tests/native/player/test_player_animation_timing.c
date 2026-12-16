@@ -4,6 +4,10 @@
 #include "frontend/animation/select.h"
 #include "frontend/animation/update.h"
 #include "player/state/owner.h"
+#include "player/state/reset.h"
+#include "player/state/transition.h"
+#include "physics/control/button_animation.h"
+#include "rendering/renderer/owner.h"
 #include "services/numeric/renderer_numeric.h"
 #include <math.h>
 #include <stdint.h>
@@ -59,6 +63,31 @@ static int trick_fades(struct ssx3_animation_registry *registry,unsigned rate,co
 done:
  ssx3_menu_animation_owner_destroy(&owner);ssx3_menu_mesh_scene_close(&scene);return ok;
 }
+static int punch_contact(struct ssx3_animation_registry *registry,unsigned side)
+{
+ struct ssx3_animation_process process={0};
+ ssx3_animation_process_initialize(&process,registry);
+ struct ssx3_menu_animation_catalog catalog={0};
+ struct ssx3_game_random random={0};
+ struct ssx3_render_world world={0};
+ struct ssx3_player_reset_services s={.animations=&process,.catalog=&catalog,.random=&random,.render_world=&world};
+ struct ssx3_menu_animation_node base={.gain=0.5f,.target_gain=0.5f},arm={.event_active=1};
+ struct ssx3_menu_animation_list lists[6]={{.head=&base,.count=1},{.head=&arm,.count=1}};
+ struct ssx3_menu_animation_owner owner={.lists=lists,.current={0x147u-side,0x144u-side}};
+ struct ssx3_player p={.load_state=7,.effect_intensity_3b0=0.5f};
+ p.load_prefix.animation.animation=&owner;p.physics.constructed=1;p.reset.value_36c=1;
+ int active,selected;
+ for(int air=1;air>=0;air--){
+  p.physics.mode=air;
+  if(ssx3_player_physics_change_submode(&p,&s,air?4:0)||arm.transform_parameter||
+     owner.current[0]!=0x147u-side||base.transition_removes)return 0;
+  float charge=p.effect_intensity_3b0;
+  if(ssx3_player_update_button_animation_outcome(&p,&s,!side,side,&active,&selected)||
+     !active||selected||p.effect_intensity_3b0<=charge||base.target_gain!=p.effect_intensity_3b0)return 0;
+ }
+ if(ssx3_player_update_button_animation(&p,&s,0,0,&active))return 0;
+ return arm.transform_parameter==0x3f800000u&&base.transition_removes&&base.target_gain==0;
+}
 int ssx3_test_player_animation_timing(void)
 {
  struct ssx3_animation_registry registry={0};
@@ -83,7 +112,8 @@ int ssx3_test_player_animation_timing(void)
  if(high.node.event_new&(UINT64_C(1)<<3))goto done;
  if(ssx3_player_animation_update_timed(&absolute.owner,&process,&catalog,&random,0,0,0.5f,0x1.6c16c2p-7f,identity,&player))goto done;
  if(absolute.node.channel[0].time!=1.0f||absolute.node.channel[1].time!=0x1.6c16c2p-7f)goto done;
- ok=trick_fades(&registry,60,identity)&&trick_fades(&registry,90,identity);
+ ok=trick_fades(&registry,60,identity)&&trick_fades(&registry,90,identity)&&
+    punch_contact(&registry,0)&&punch_contact(&registry,1);
 done:
  ssx3_menu_mesh_scene_close(&legacy.scene);ssx3_menu_mesh_scene_close(&timed.scene);
  ssx3_menu_mesh_scene_close(&high.scene);ssx3_menu_mesh_scene_close(&absolute.scene);
