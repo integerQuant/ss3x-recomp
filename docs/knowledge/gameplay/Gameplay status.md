@@ -121,11 +121,9 @@ Physical feedback, disconnect/reconnect and complete normal shutdown remain open
 
 ## Current owner observations and source boundary
 
-- Career loads and enters gameplay. The intro movie is silent. Authentic media
-  has no embedded audio or movie sidecar, and the original transition explicitly
-  pauses its music sequence until the movie completes. No missing soundtrack
-  join has been demonstrated. The authored introduction Script groups are queued
-  behind the movie, and Sound/Speech updates run on both movie and ordinary draws.
+- Career loads and enters gameplay. The [Peak 1 intro soundtrack](../behavior/Presentation%20and%20audio%20fixes.md#conquer-the-mountain-intro)
+  plays through the movie on Linux and matches the original Xbox cues in Xemu.
+  Movie skips and the later peak transitions still need audio checks.
 - The [yellow question mark above Green Station](../behavior/Course%20entry%20and%20rider%20timing.md#green-station-and-the-yellow-question-mark)
   now opens the FAQ in the Message Center. The global object uses a custom
   collision box and its own contact script. The five paired green and white

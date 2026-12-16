@@ -201,7 +201,8 @@ Details: [gameplay status](gameplay/Gameplay%20status.md), [runtime](host/Runtim
 
 Details: [rider loading](gameplay/Rider%20loading.md), [terrain rendering](presentation/Terrain%20rendering.md).
 
-- [ ] T7f — **Partial:** Career intro playback and State 10 → State 1 admission are implemented/compiled. The later owner-run Career session loads into gameplay and reaches the Snow Jam finish; State 7 results, movie soundtrack, authored tip/event-intro interactions and full return remain open. See [gameplay status](gameplay/Gameplay%20status.md).
+- [ ] T7f — **Partial:** Career reaches gameplay and the Snow Jam finish. State 7 results, movie skips, later peak audio, authored tip/event introductions and full return remain open. See [gameplay status](gameplay/Gameplay%20status.md).
+- [x] T7f0 — Restore the [Peak 1 intro soundtrack](behavior/Presentation%20and%20audio%20fixes.md#conquer-the-mountain-intro). Compared uninterrupted Linux playback with the original game in Xemu and verified the drop into riding.
 - [ ] T7f1 — **Partial:** incremental assets preserve file/attachment/decode failures and typed close waits using the module's actual loading context.
 - [ ] T7f2 — **Partial:** special reset uses published Human readiness; populated cancellation joins every Human scope before releasing slots.
 - [ ] T7f3 — **Partial:** populated loading receives actual Player-reset pending; service refusals remain terminal and autoload owners stay separate.

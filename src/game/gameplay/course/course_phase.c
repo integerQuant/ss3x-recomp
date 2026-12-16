@@ -122,7 +122,7 @@ static void career_music_source(void *value)
   if(child.cleanup_error&&!p->retirement_error)p->retirement_error=child.cleanup_error;
   if(child.completed)p->career_music_owned=0;else call->pending=child.pending&&!child.operation_error&&!child.cleanup_error;return;
  }
- int retained=0;call->error=ssx3_sound_gameplay_load_program_owned_continue(sound,4,401,p,&retained,&child);
+ int retained=0;call->error=ssx3_sound_gameplay_load_program_owned_continue(sound,4,1,p,&retained,&child);
  p->career_music_owned=retained;
  if(child.operation_error&&!p->retirement_operation_error)p->retirement_operation_error=child.operation_error;
  if(child.cleanup_error&&!p->retirement_error)p->retirement_error=child.cleanup_error;

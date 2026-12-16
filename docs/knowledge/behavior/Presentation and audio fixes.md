@@ -2,6 +2,26 @@
 
 [Known behavior](../Known%20behavior.md)
 
+## Conquer the Mountain intro
+
+The first Peak 1 movie contains only video. The original Xbox game loads
+the `pktrans` sequence, stores 401 as its identifier and sends playlist
+event 1. It pauses the sequence during loading and resumes it when the
+movie starts. The following rider introduction runs on the same script
+channel after the movie.
+
+[Career entry](../../../src/game/gameplay/course/course_phase.c) also sent
+401 as the playlist event, leaving the movie silent. It now requests event
+1. The [music loader](../../../src/game/audio/music/countdown_music.c)
+keeps 401 for the later music and speech checks. The separate Peak 2 and
+Peak 3 transitions still request events 2 and 3.
+
+Fresh careers with Zoe on the original Xbox game in Xemu and the Linux
+port with Remix produced matching soundtrack cues throughout the movie.
+The Linux run continued through the drop into riding and returned to
+Press Start on Quit. This comparison covered uninterrupted Peak 1 playback.
+Skipping the movie and the later peaks remain unchecked.
+
 ## Widescreen menu snow
 
 The original `snowanim` screen has 20 sprite tracks. Nineteen finish with
