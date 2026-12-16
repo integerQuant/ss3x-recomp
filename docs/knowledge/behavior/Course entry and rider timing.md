@@ -89,7 +89,9 @@ The original query maps false to selector 1 and true to selector 2.
 Zero skipped the custom collision box even though the marker was enabled.
 With the original selection restored, the rider triggered the marker and
 opened FAQ 1, message 37, about unlocking other peaks. B returned to the
-message list and a second B resumed riding.
+message list and a second B resumed riding. Riding from Happiness into
+the same marker in the original Xbox game in Xemu confirmed automatic
+entry into “How do I open up other peaks?” and the same two B presses.
 
 ## Local verification
 

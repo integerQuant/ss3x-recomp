@@ -25,11 +25,12 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] SD1 — Skip EA BIG, THX and the intro, then navigate Main Menu after B from Settings. Local controller paths passed. The owner’s Steam Input lock needs a Deck check.
 - [x] SD2 — Reach riding on all seven fresh-profile Peak 1 Single Events. Enter Conquer the Mountain, take transport to Green and Blue, and return from the Lodge twice without saving.
 - [x] SD3 — Check both Happiness riders at 60 and 90 Hz physics, measure Snow Jam wall shadows and verify high-rate riding through the Green Station approach.
-- [x] SD4 — Reach the yellow question mark from uphill, open FAQ 1 and return to riding through the message list.
+- [x] SD4 — Reach the yellow question mark from uphill, open FAQ 1 and return to riding through the message list. Confirmed on Linux and in Xemu.
 - [ ] SD5 — Check locked routes on Peaks 2 and 3 with legitimate progress. Repeat on Deck with Steam Input, including Settings, a saved Lodge return, rider pacing and intro performance.
 - [x] SD6 — Verify an isolated all-peaks save and measure early riding on [all 20 Single Events](behavior/Course%20entry%20and%20rider%20timing.md#all-three-peaks) at 90 FPS and 90 Hz physics on Linux.
 - [x] SD7 — Correct the [countdown handoff](behavior/Course%20entry%20and%20rider%20timing.md#countdown-handoff) and verify all seven affected starts at 90 FPS on Linux.
 - [x] SD8 — Keep [Launch Time results](behavior/Course%20entry%20and%20rider%20timing.md#launch-time-results) interactive through automatic Replay. Verify confirmed Quit and direct window close separately.
+- [x] SD8a — Fix [widescreen Transport](behavior/Presentation%20and%20audio%20fixes.md#widescreen-transport-menu) and check the pause icons, all three lists and confirmation on Linux.
 - [ ] SD9 — Check connected Career routes for sustained limits and the brief transition into Career.
 
 ## Native installation
@@ -201,8 +202,8 @@ Details: [gameplay status](gameplay/Gameplay%20status.md), [runtime](host/Runtim
 
 Details: [rider loading](gameplay/Rider%20loading.md), [terrain rendering](presentation/Terrain%20rendering.md).
 
-- [ ] T7f — **Partial:** Career reaches gameplay and the Snow Jam finish. State 7 results, movie skips, later peak audio, authored tip/event introductions and full return remain open. See [gameplay status](gameplay/Gameplay%20status.md).
-- [x] T7f0 — Restore the [Peak 1 intro soundtrack](behavior/Presentation%20and%20audio%20fixes.md#conquer-the-mountain-intro). Compared uninterrupted Linux playback with the original game in Xemu and verified the drop into riding.
+- [ ] T7f — **Partial:** Career reaches gameplay and the Snow Jam finish. State 7 results, the Peak 3 drop camera, authored tip/event introductions and full return remain open. See [gameplay status](gameplay/Gameplay%20status.md).
+- [x] T7f0 — Restore the [Career intros](behavior/Presentation%20and%20audio%20fixes.md#conquer-the-mountain-intro). All three played with music and reached riding both normally and after A on Linux. Compared Peak 1 with Xemu.
 - [ ] T7f1 — **Partial:** incremental assets preserve file/attachment/decode failures and typed close waits using the module's actual loading context.
 - [ ] T7f2 — **Partial:** special reset uses published Human readiness; populated cancellation joins every Human scope before releasing slots.
 - [ ] T7f3 — **Partial:** populated loading receives actual Player-reset pending; service refusals remain terminal and autoload owners stay separate.

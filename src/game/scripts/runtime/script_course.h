@@ -73,7 +73,6 @@ int ssx3_script_course_enqueue_session(struct ssx3_native_script_runtime *,int32
 /* FB760(0)/FB440, including real filter selection and context prefetch. */
 struct ssx3_script_selection_services;
 int ssx3_script_course_activate(struct ssx3_native_script_runtime *,unsigned,const struct ssx3_script_selection_services *);
-int ssx3_script_course_activate_live(struct ssx3_native_script_runtime *,unsigned,const struct ssx3_script_selection_services *);
 struct ssx3_player_effect_process;
 /* FA1A0 with F97E0 state0, preserving real phase and course-auto writes. */
 int ssx3_script_course_play_idle(struct ssx3_native_script_runtime *,struct ssx3_player_effect_process *,unsigned);

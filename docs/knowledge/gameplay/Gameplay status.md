@@ -121,9 +121,10 @@ Physical feedback, disconnect/reconnect and complete normal shutdown remain open
 
 ## Current owner observations and source boundary
 
-- Career loads and enters gameplay. The [Peak 1 intro soundtrack](../behavior/Presentation%20and%20audio%20fixes.md#conquer-the-mountain-intro)
-  plays through the movie on Linux and matches the original Xbox cues in Xemu.
-  Movie skips and the later peak transitions still need audio checks.
+- All three [Career intro movies](../behavior/Presentation%20and%20audio%20fixes.md#conquer-the-mountain-intro)
+  played with music and reached riding on Linux. A skipped each intro.
+  The later peaks used the access-only save. Check the early camera view
+  in the scripted drop on Peak 3 against the original game.
 - The [yellow question mark above Green Station](../behavior/Course%20entry%20and%20rider%20timing.md#green-station-and-the-yellow-question-mark)
   now opens the FAQ in the Message Center. The global object uses a custom
   collision box and its own contact script. The five paired green and white

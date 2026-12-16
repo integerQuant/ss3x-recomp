@@ -17,10 +17,10 @@ All 20 Single Events reached riding at 90 FPS on Linux using a fresh
 profile on Peak 1 and a separate all-peaks save on Peaks 2 and 3.
 All seven affected countdowns passed locally. Launch Time kept results
 through a Replay wrap, returned to Press Start on confirmed Quit and
-passed a separate window close during playback. The [Peak 1 intro](knowledge/behavior/Presentation%20and%20audio%20fixes.md#conquer-the-mountain-intro)
-played with the original soundtrack on Linux. Check skips and later peak
-audio separately. Complete the later
-peaks with earned progress and check connected routes. Keep the separate
+passed a separate window close during playback. All [three peak intros](knowledge/behavior/Presentation%20and%20audio%20fixes.md#conquer-the-mountain-intro)
+played with music and passed A skips on Linux. The Green Station FAQ
+matched Xemu. Check the Peak 3 camera just after the movie, complete
+the later peaks with earned progress and check connected routes. Keep the separate
 challenge event-intro investigation open. No further launch or release is
 authorized by this note.
 

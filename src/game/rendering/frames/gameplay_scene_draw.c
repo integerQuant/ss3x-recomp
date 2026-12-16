@@ -206,7 +206,7 @@ static void movie_overlay_load_on_source(void *context)
  struct ssx3_native_sound_context *sound=p->frontend->audio->owner;
  if(!sound->process||!sound->process->scheduler){c->error=ENODATA;return;}
  e=ssx3_native_movie_allocate(&o->movie,sound->process->scheduler,p->frontend->files,p->frontend->renderer);if(e){c->error=e;return;}
- o->movie->defer_image_start=1;
+ o->movie->defer_playback=1;
  c->error=ssx3_native_movie_open(o->movie,sound->process->scheduler,sound->process->device.stream_registry,p->frontend->files,p->frontend->renderer,c->path,NULL,0,10);
 }
 static void movie_overlay_resume_load_on_source(void *context)

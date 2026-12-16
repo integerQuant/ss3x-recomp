@@ -655,8 +655,9 @@ static void pause_draw(struct choice_context *s,struct ssx3_renderer *r,struct s
   items[i]=item;
  }
  static const unsigned tile[14]={6,0,1,3,2,4,4,1,4,4,5,6,7,4};
- float move=ssx3_fe_menu_offset(screen->asset_id,rail->identifier,ssx3_fe_menu_margin(r));
- float x=screen->root.position[0]+rail->position[0]+move+6.0f;
+ float margin=ssx3_fe_menu_margin(r);
+ float move=ssx3_fe_menu_offset(screen->asset_id,rail->identifier,margin);
+ float x=screen->root.position[0]+rail->position[0]+move+(margin>0.0f?0.0f:6.0f);
  float y=screen->root.position[1]+rail->position[1];
  uint32_t flags[8];
  for(unsigned i=0;i<s->pause_count;i++){

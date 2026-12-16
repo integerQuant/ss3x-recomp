@@ -939,7 +939,7 @@ int ssx3_gameplay_state_enter_fourteen(struct ssx3_native_gameplay_state *g,int3
  if(g->state_fourteen.stage==7){struct ssx3_character_process *c=NULL;struct ssx3_game_services_data *data=NULL;
   if(!g->world||!g->world->render)return ENODATA;e=ssx3_game_services_player_state_borrow_marshaled(services,&c,&data);if(e)return e;
   struct ssx3_script_selection_services selection={.players=g->players,.characters=c,.service_data=data,.render=g->world->render,.sound=f->audio?f->audio->owner:NULL};
-  e=ssx3_script_course_activate_live(g->state_fourteen.script,1,&selection);if(e){g->state_fourteen.error=e;return e;}g->state_fourteen.stage=8;}
+  e=ssx3_script_course_activate(g->state_fourteen.script,1,&selection);if(e){g->state_fourteen.error=e;return e;}g->state_fourteen.stage=8;}
  if(g->state_fourteen.stage==8){if(argument!=0){struct ssx3_player_reset_services reset;int done=0;
   e=ssx3_player_manager_course_reset_inputs(g->players,&reset);if(e)return e;e=ssx3_player_reset_attempt(g->players->humans[0],&reset,&done);
   if(e){if(done)g->state_fourteen.error=e;return e;}if(!done)return EBUSY;}g->state_fourteen.stage=9;}
