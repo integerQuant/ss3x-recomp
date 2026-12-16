@@ -49,6 +49,15 @@ At 90 Hz a 720 with two flips and an Indy returned to the starting
 stance. The recordings showed no sudden reversal. The exact input
 sequence behind the reported reversal is unknown.
 
+### Diagonal spins with LT
+
+On Crow's Nest at 90 FPS, full LT produced a Method grab at both 60 and
+90 Hz physics. With up-right on the D-pad, Zoe landed a BS Misty Method
+in switch stance. With down-left she landed an FS Double Back Flip 720
+Method in her starting stance. Neither landing showed the sideways slide
+or a sudden reversal. Holding LT through contact on the same 720 kept the
+grab active and led to a wipeout at both rates.
+
 ## Returning from an airborne grab
 
 On Happiness, the original Xbox game in Xemu reversed a short grab.
