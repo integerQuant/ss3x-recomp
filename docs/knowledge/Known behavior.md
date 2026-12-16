@@ -17,6 +17,17 @@ still requires investigation before removing its guard.
 - [Cancellation and shutdown](behavior/Cancellation%20and%20shutdown.md)
 - [Input and pause fixes](behavior/Input%20and%20pause%20fixes.md)
 
+## v0.3.3 work
+
+- [Snow Jam draw costs and SSAA output](presentation/Frame%20pacing.md#snow-jam-at-1080p-with-ssaa)
+- [Saving and leaving Replay](replay/Replay%20UI.md#save-replay-failure)
+- [Loading a saved Replay before the first focus update](behavior/Save%20and%20playback%20fixes.md#timed-replay-loading)
+- [Crow's Nest standings and rider labels](behavior/Racing%20and%20Replay%20fixes.md#final-standings)
+- [Sparse terrain pixels on Snow Jam](presentation/Terrain%20rendering.md#evidence-and-remaining-work)
+- [Music shutdown during course entry](behavior/Presentation%20and%20audio%20fixes.md#starting-a-course-while-music-is-closing)
+- [Crow's Nest chained Über tricks](behavior/Racing%20and%20Replay%20fixes.md#chained-uber-tricks)
+- [Missing Snow Jam fireworks](behavior/Scene%20and%20menu%20fixes.md#audible-fireworks-without-a-visible-burst)
+
 ## Preserve or investigate
 
 | Behavior | Decision |

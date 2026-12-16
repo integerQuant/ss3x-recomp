@@ -1,6 +1,7 @@
 #include "scene/particles/curve.h"
 #include "services/numeric/renderer_numeric.h"
 #include <xmmintrin.h>
+#include <stddef.h>
 #include <string.h>
 #include <errno.h>
 #include "frontend/scenes/particle_sample.h"
@@ -296,6 +297,8 @@ void ssx3_particle_curve_calculate_bounds(const struct ssx3_particle_curve *curv
  }
 }
 
+_Static_assert(offsetof(struct ssx3_particle_emitter_parameters,radius)==6u*4u,"1C9D50 radius spread");
+_Static_assert(offsetof(struct ssx3_particle_emitter_parameters,radius_end)==51u*4u,"1C9D50 terminal radius");
 _Static_assert(sizeof(struct ssx3_particle_emitter_parameters)==56u*4u,"15DFB0 scalar parameter span");
 int ssx3_particle_emitter_configure(struct ssx3_particle_emitter *emitter,
  const struct ssx3_particle_emitter_parameters *p,const float matrix[16],const float zero[4],struct ssx3_game_random *random)

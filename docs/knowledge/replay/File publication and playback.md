@@ -41,8 +41,9 @@ and scheme against the saved selections. It checks that each checkpoint
 can use the same computer riders and Mission assignment. Changes in which
 riders update still require a checkpoint at the transition. The course gets
 both participant words and the frame count from the nested file only after
-validation and cleanup succeed. Populated publication, busy retry, events,
-camera controls, exit and return to recording need owner qualification.
+validation and cleanup succeed. One [Crow's Nest file](../behavior/Save%20and%20playback%20fixes.md#timed-replay-loading)
+played on Linux. Busy retry, event changes, camera controls and return to
+recording still need qualification.
 
 ## Timed camera controls and file exit
 
@@ -61,8 +62,8 @@ A close can withdraw an outstanding request. The existing file stop and
 frontend transition retain their own cancellation and retry paths.
 
 Both native builds and isolated pause, input and pose checks passed. These
-cover clock debt, input lifetime and pose cuts. The menu and camera exchange
-still require an authorized run.
+cover clock debt, input lifetime and pose cuts. The [file menu](Replay%20UI.md#save-replay-failure)
+returned to Press Start. Check camera exchange separately.
 
 ## Local return from timed Replay
 
@@ -98,5 +99,6 @@ pruning and recycling. Exhausting eligible slots reports a capacity error.
 
 Both optimized builds and isolated AI, scheduler, input, pause and signed
 storage checks passed. Numeric cases include tick wrap, a two-step restart,
-a rider change and rejection of partial rows. Populated return, restart,
-cancellation and save-menu operation remain unqualified.
+a rider change and rejection of partial rows. The [live save menu](Replay%20UI.md#save-replay-failure)
+returned to playback and then standings. Recording restart and cancellation
+remain open.

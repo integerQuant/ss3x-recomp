@@ -1,5 +1,31 @@
 # Gameplay status
 
+## Career results
+
+At 90 Hz on Linux, Zoe finished fifth on Snow Jam in 3:38 and all six
+riders appeared in standings. Crow's Nest reached [both qualifier heats](../behavior/Racing%20and%20Replay%20fixes.md#final-standings)
+through Replay and Next Heat. Sixth place correctly stopped advancement.
+Confirmed Quit offered a save, wrote a new isolated profile and returned
+to Press Start. Load Game accepted the profile without changing its file.
+A podium finish, earned rewards and later peak unlocks remain open.
+
+## Consecutive Snow Jam races
+
+Linux Single Event finished in 3:44 and 3:28 with [Next Event](../behavior/Racing%20and%20Replay%20fixes.md#next-event-during-results-playback)
+between races. Both [passed the earlier stop](../behavior/Racing%20and%20Replay%20fixes.md#leaving-a-moving-object-at-90-hz).
+The second finish made fifth on the records list and fourth in the race.
+Save Records wrote the settings slot and returned to the records screen.
+
+At 1080p, AA off, 90 Hz physics and a 240 FPS limit, accepted presentation
+averaged 148.3 FPS over 224 full racing seconds and 149.4 FPS over 207.
+The 95th percentile intervals were 10.20 and 10.09 ms. Combined clears
+averaged 2.24 and 1.57 per frame. The headless compositor and frame logging
+make a direct comparison with [the owner's run](../presentation/Frame%20pacing.md#racing-at-a-400-fps-limit)
+unreliable. Another GPU application overlapped these races. GPU timestamps,
+fence waits and per-process load were unavailable. Use the
+[isolated Snow Jam measurements](../presentation/Frame%20pacing.md#snow-jam-at-1080p-with-ssaa)
+for performance comparisons.
+
 ## Independent timing
 
 With [compact mesh uploads](../presentation/Render%20snapshots%20and%20scene%20costs.md#rider-mesh-uploads)
@@ -63,7 +89,7 @@ The four-part performance batch has partial runtime evidence: Snow Jam ran near
 lower framerate. Locked 60 fps across courses is not established.
 
 Later owner-run Career and Metro City sessions have retained wrapper receipts.
-Career and Single Event stop at the Snow Jam finish during State 5 → State 7;
+Career and Single Event previously stopped at the Snow Jam finish during State 5 → State 7.
 Metro City stops mid-course during a WorldAudio event voice launch. Both receipts
 retain cleanup `EBUSY`. Source corrections and completed native results dependencies
 are integrated and compiled in the production title. Runtime qualification remains
@@ -123,14 +149,16 @@ Physical feedback, disconnect/reconnect and complete normal shutdown remain open
 
 - All three [Career intro movies](../behavior/Presentation%20and%20audio%20fixes.md#conquer-the-mountain-intro)
   played with music and reached riding on Linux. A skipped each intro.
-  The later peaks used the access-only save. Check the early camera view
-  in the scripted drop on Peak 3 against the original game.
+  The later peaks used the access-only save. With destination scripts
+  reloaded on travel, the Peak 3 summit and plane were clear at 90 Hz.
+- The [Career qualifiers](../behavior/Presentation%20and%20audio%20fixes.md#snow-jam-career-qualifier)
+  on Snow Jam and Metro-City played their flyovers and rider introductions
+  and reached racing on Linux at 90 Hz.
 - The [yellow question mark above Green Station](../behavior/Course%20entry%20and%20rider%20timing.md#green-station-and-the-yellow-question-mark)
   now opens the FAQ in the Message Center. The global object uses a custom
   collision box and its own contact script. The five paired green and white
   challenge prompts use different scripts. They read the live game mode
-  and keep messages queued on registration failure. The separate event
-  approach that skips its expected introduction remains open.
+  and keep messages queued on registration failure.
 - The **trick-boost pickup** makes the rider transparent with a purple wireframe
   aura. A reversed pair of native rider-effect flags applied its special raster
   to the wrong mesh groups; their original argument order is restored. The
@@ -152,21 +180,22 @@ Physical feedback, disconnect/reconnect and complete normal shutdown remain open
   emitters in three groups. The zero-width preset needs a fixed lifetime
   gate of 2.25. Both particle producers now send the correct constants.
   The [animated shader](../presentation/Render%20snapshots%20and%20scene%20costs.md#animated-particles)
-  also keeps position separate from velocity. Check the burst against
-  the sound in an owner run, including after a restart.
+  also keeps position separate from velocity. The [burst at 7%](../behavior/Scene%20and%20menu%20fixes.md#audible-fireworks-without-a-visible-burst)
+  now appears on entry and restart at both rates on Linux after restoring
+  the Xbox size scale and the two authored radius fields.
 - Uber animations require holding the combo by owner report. The original and
   native trick-state implementations both permit release after Uber entry and
   share the earlier held-combo entry condition. No supported latch correction
   has been found. The resolved authentic grab/Uber clips contain the expected
   entry, hold and return markers; checking selection metadata alone is insufficient
-  because clip names use a separate index. Release timing and the actual combo
-  are still needed to distinguish entry cancellation from an interrupted Uber.
+  because clip names use a separate index. The [Crow's Nest chain](../behavior/Racing%20and%20Replay%20fixes.md#chained-uber-tricks)
+  passed on Default at 60 and 90 Hz with sufficient airtime.
 - The finish receipts reach event 0, Replay 13, with Career session 0 or Single
   Event session 1. The former native result10-only guard is replaced with the
   original records → rewards → standings/challenge selection, actual score/unlock
   payloads, records saving and results-map event loading. Required UI activation,
-  Replay stop/begin, cancellation and retirement owners are connected. Runtime
-  results, cleanup and reentry remain unqualified.
+  Replay stop/begin, cancellation and retirement owners are connected. See
+  [Career results](#career-results) for live coverage.
 - Metro City's WorldAudio failure is the looping stereo Microtalk sample in the
   Sewer bank. The port added each loop offset to its own channel; the original
   format bases both offsets on the first channel. This made the second loop
@@ -214,7 +243,7 @@ Full results, Metro City stability, visual fidelity and return remain open.
 ## Next complete responsibilities
 
 The ordered [development plan](../Development%20plan.md#current-work-sequence) covers
-terrain seams, Snow Jam's missing first-ramp firework, window/presentation isolation,
+terrain seams, window/presentation isolation,
 performance and resource measurement, the second-physics failure, full event/Replay
 return, and outstanding Career/audio work. The [checklist](../Work%20checklist.md)
 tracks implementation and qualification separately. Uber input remains deferred.

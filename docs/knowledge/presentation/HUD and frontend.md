@@ -221,9 +221,10 @@ localized names and category-wide bit cursors; Continue resets the real Career
 award service after consumption.
 
 See [final standings](../behavior/Racing%20and%20Replay%20fixes.md#final-standings)
-for the missing Snow Jam rows. Verify the rendered ranks, rider names
-and times during automatic Replay and after cancelling Quit. Other modes,
-save failures and multiplayer remain unqualified.
+for the missing Snow Jam rows. Single Event displayed all six ranks, names
+and times during automatic Replay at 90 Hz. Cancelling Quit retained the
+same order and times, including Zoe in fifth at 03:44. See [Career results](../gameplay/Gameplay%20status.md#career-results)
+for heat progression. Save failures and multiplayer remain unqualified.
 
 Code: [result selection](../../../src/game/gameplay/states/state_transition.c),
 [pre-event/results UI](../../../src/game/gameplay/ui/screen9.c),

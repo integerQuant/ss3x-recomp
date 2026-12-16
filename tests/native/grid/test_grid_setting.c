@@ -1,6 +1,9 @@
 #include "grid/resources/descriptor.h"
+#include "scene/particles/curve.h"
 #include "scene/settings/setting_actor.h"
 #include "rendering/startup/process.h"
+#include "rendering/renderer/grid_cache.h"
+#include "rendering/renderer/owner.h"
 #include "rendering/textures/texture_table.h"
 #include "rendering/startup/graphics_owner.h"
 #include "rendering/frames/source.h"
@@ -14,6 +17,76 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+int ssx3_test_grid_emitters(void)
+{
+ struct ssx3_render_world world={0};
+ ssx3_render_world_initialize(&world);
+ const float scale=world.globals.effect_size_scale;
+ const struct {
+  float center,spread,end,origin,variation,delta;
+ } cases[]={
+  {25.0f,15.0f,100.0f,1250.0f,7500.0f,37500.0f},
+  {67.6f,25.0f,0.0f,15049.9990234375f,12500.0f,-33800.0f}
+ };
+ for(unsigned i=0;i<sizeof cases/sizeof cases[0];i++){
+  struct ssx3_particle_emitter_parameters p={0};
+  struct ssx3_particle_emitter emitter={0};
+  float words[56]={0};
+  words[2]=0.5f;words[3]=1.5f;words[4]=cases[i].center;words[5]=1.5f;
+  words[6]=cases[i].spread;words[8]=0.012f;words[51]=cases[i].end;
+  memcpy(&p,words,sizeof p);p.count=150;
+  if(ssx3_particle_emitter_configure(&emitter,&p,world.identity_matrix,world.zero_vector,&world.random))return 0;
+  if(scale*emitter.curve.radius_origin!=cases[i].origin||
+     scale*emitter.curve.radius!=cases[i].variation||
+     scale*emitter.curve.radius_delta!=cases[i].delta)return 0;
+ }
+ return 1;
+}
+
+int ssx3_test_grid_edges(void)
+{
+ struct ssx3_render_world world={0};
+ struct ssx3_renderer_grid_cache cache={0};
+ struct ssx3_renderer_grid_patch patch={0};
+ world.grid_basis_dirty=1;
+ int ok=0;
+ if(!ssx3_renderer_grid_cache_publish_storage(&cache,&world,3)||
+    !ssx3_renderer_grid_category_open(&cache,0,1,NULL,0)||
+    !ssx3_renderer_grid_category_open(&cache,1,3,NULL,0))goto done;
+ patch.coefficients[3][2][0]=64.0f;
+ patch.coefficients[2][3][1]=64.0f;
+ struct ssx3_renderer_grid_cache_entry *first=ssx3_renderer_grid_cache_resolve(&cache,0,&patch,patch.texture_selector);
+ if(!first||!ssx3_renderer_grid_cache_retain_reader(&cache,first))goto done;
+ const unsigned char *base=cache.vertices.bytes+first->range.first_vertex*36u;
+ unsigned char original[64*36];memcpy(original,base,sizeof original);
+ patch.coefficients[3][3][0]=64.03125f;
+ patch.coefficients[2][3][1]=-64.0f;
+ patch.coefficients[3][3][1]=64.0f;
+ patch.uv.corner[0][0]=0.75f;
+ struct ssx3_renderer_grid_cache_entry *next=ssx3_renderer_grid_cache_resolve(&cache,1,&patch,patch.texture_selector);
+ ssx3_renderer_grid_cache_release_reader(&cache,first);
+ if(!next||memcmp(original,base,sizeof original))goto done;
+ const unsigned char *second=cache.vertices.bytes+next->range.first_vertex*36u;
+ for(unsigned i=0;i<8;i++)
+  if(memcmp(base+(i*8+7)*36,second+(7-i)*8*36,12))goto done;
+ if(memcmp(second+12,&patch.uv.corner[0][0],4))goto done;
+ unsigned char raw[64*36];
+ ssx3_renderer_grid_evaluate_positions(&world,raw,patch.coefficients);
+ if(!memcmp(second,raw,12)||memcmp(second+36,raw+36,12))goto done;
+ patch.coefficients[3][2][0]=128.0f;
+ patch.coefficients[2][3][2]=2.0f;
+ patch.coefficients[1][3][2]=-2.0f;
+ next=ssx3_renderer_grid_cache_resolve(&cache,257,&patch,patch.texture_selector);
+ if(!next||memcmp(cache.vertices.bytes+next->range.first_vertex*36u,raw,12))goto done;
+ if(!ssx3_renderer_grid_cache_reset(&cache)||!ssx3_renderer_grid_category_open(&cache,1,1,NULL,0))goto done;
+ patch.coefficients[2][3][2]=patch.coefficients[1][3][2]=0.0f;
+ next=ssx3_renderer_grid_cache_resolve(&cache,1,&patch,patch.texture_selector);
+ ok=next&&!memcmp(cache.vertices.bytes+next->range.first_vertex*36u,raw,12);
+done:
+ return ssx3_renderer_grid_cache_close(&cache)&&ok;
+}
+
 static int tile_slots_empty(const struct ssx3_patch_tile_key *key)
 {
  struct ssx3_patch_tile_asset *primary=ssx3_patch_tile_acquire_primary(key);

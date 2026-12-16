@@ -22,6 +22,7 @@ struct ssx3_renderer_grid_cache_entry {
  uint32_t asset_key;
  int16_t texture_selector[3];
  size_t queued_readers;
+ float edge_min_x[4];
 };
 struct ssx3_renderer_grid_cache {
  struct ssx3_native_stream vertices;

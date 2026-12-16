@@ -55,10 +55,10 @@ void ssx3_particle_curve_set_color(struct ssx3_particle_curve *,const float star
 /* 15DFB0's original 56 scalar parameter cells. They are native values, not
  * packed pointers; target selects an actual World object at the caller. */
 struct ssx3_particle_emitter_parameters {
- int32_t count,copies;float duration,scale,radius_center,phase_center,radius_end,phase_width,lifetime;
+ int32_t count,copies;float duration,scale,radius_center,phase_center,radius,phase_width,lifetime;
  float target_center[3],target_variation[2][3],motion_center[3],motion_variation[3][3];
  float velocity[3],color_start[4],color_end[4],color_variation_a[4],color_variation_b[4];
- int32_t texture_base,raster_mode;float radius;int32_t texture_limit;float texture_rate;
+ int32_t texture_base,raster_mode;float radius_end;int32_t texture_limit;float texture_rate;
  int32_t target;uint32_t reserved;
 };
 struct ssx3_particle_emitter {

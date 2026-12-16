@@ -1768,6 +1768,16 @@ int main(int argc,char **argv)
   if(!ssx3_test_causal_owner_retirement()){fprintf(stderr,"NATIVE_CAUSAL_OWNER_RETIREMENT_FAILURE\n");return 1;}
   fprintf(stderr,"NATIVE_AI_WORLD_CAUSAL_PASS declared_intent_schemas_baseline_deadlines_motion_ranges_and_empty_retirement\n");return 0;
  }
+ if(argc==2&&!strcmp(argv[1],"--grid-emitters-only")){
+  if(!ssx3_native_numeric_thread_init())return 1;
+  if(!ssx3_test_grid_emitters()){fprintf(stderr,"NATIVE_GRID_EMITTERS_FAILURE\n");return 1;}
+  fprintf(stderr,"NATIVE_GRID_EMITTERS_PASS expanding_and_shrinking_radii\n");return 0;
+ }
+ if(argc==2&&!strcmp(argv[1],"--grid-edges-only")){
+  if(!ssx3_native_numeric_thread_init())return 1;
+  if(!ssx3_test_grid_edges()){fprintf(stderr,"NATIVE_GRID_EDGES_FAILURE\n");return 1;}
+  fprintf(stderr,"NATIVE_GRID_EDGES_PASS shared_boundary_distinct_curve_and_reset\n");return 0;
+ }
  if(argc==2&&!strcmp(argv[1],"--world-step-time-only")){
   if(!ssx3_native_numeric_thread_init())return 1;
   if(!ssx3_test_world_step_time()){fprintf(stderr,"NATIVE_WORLD_STEP_TIME_FAILURE\n");return 1;}

@@ -94,7 +94,7 @@ static int save_status(struct ssx3_save_context_base *b,int *error)
    else disabled=!available||m->entries[i].no_capacity;
    if(disabled){row->flags|=0x20u;t->text_flags|=0x10u;}else{row->flags&=~UINT32_C(0x20);t->text_flags&=(uint8_t)~0x10u;}
   }
-  if(!save_visible(b,"arrow left",device>0,error)||!save_visible(b,"arrow right",device<8,error))return 0;
+  if(!save_visible(b,"arrw_left",device>0,error)||!save_visible(b,"arrw_right",device<8,error))return 0;
  }
  if(b->status_page!=3)for(unsigned i=0;i<(s->records?1u:4u);i++){char name[32];snprintf(name,sizeof name,"%umemory card",i+1);
   struct ssx3_ui_object *row=save_node(b,name,error);if(!row)return 0;

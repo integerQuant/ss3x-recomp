@@ -26,6 +26,8 @@ struct ssx3_native_timer_service;
 struct ssx3_renderer;
 struct ssx3_renderer_process;
 
+int ssx3_test_grid_edges(void);
+int ssx3_test_grid_emitters(void);
 int ssx3_test_grid_setting(struct ssx3_renderer_process *,
  const void *,size_t,const void *,size_t,const void *,size_t,
  const void *,size_t,const void *,size_t,const void *,size_t,

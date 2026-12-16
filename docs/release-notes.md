@@ -1,26 +1,49 @@
-# v0.3.2 patch notes
+# Patch notes
 
-## Controls
+## v0.3.3
+
+### Career and Replay
+
+- The Peak 3 arrival camera now opens on the summit flag after travelling from Peak 1. Snow Jam and Metro-City once again show the course flyover and rider lineup before Career qualifiers.
+- Race standings now show all six riders. Shorter names keep scores readable in event previews and results.
+- Fixed saving a Replay from Career results and loading it from the main menu. Exiting Replay clears the timeline so you can continue to the next heat.
+- Fixed a course entry stall that could occur while the menu music was stopping.
+
+### Graphics and performance
+
+- Restored the size and spread of Snow Jam fireworks and other particle effects that use the same settings.
+- Reduced dotted lines across the snow by joining matching terrain edges. A few gray pixels can still appear on Snow Jam.
+- Reduced repeated Vulkan draw setup and geometry uploads on Linux. Simplified SSAA downsampling while preserving the original rounding.
+
+### Testing and known limits
+
+On desktop Linux, Snow Jam averaged 231.5 FPS with SSAA in a 60-second sample at 1080p output, 90 Hz physics and a 240 FPS limit. The earlier build averaged 229.1 FPS in the same test. Rider paths and opponents varied, so the small difference may vary between runs.
+
+Linux testing covered fireworks at both physics rates and Career introductions, standings and Replay at 90 Hz. This development preview still needs testing on Steam Deck and native Windows. Back up your saves before upgrading.
+
+## v0.3.2
+
+### Controls
 
 - **LB punches left and RB punches right** on both Default and Pro. Hold the bumper to keep a punch charged when you ride off a jump and land on snow. Handplants take priority at eligible lips.
 - You can skip the EA BIG and THX movies with the same controls as the game intro.
 - Backing out of Video Settings with B now consumes the button press so it cannot also act on the screen underneath.
 
-## Courses and Replay
+### Courses and Replay
 
 - Fixed crashes and stalls when travelling to the Lodge, returning without saving, switching courses and quitting during a course crossing.
 - Riding into the yellow question mark at Green Station now opens the FAQ.
 - Restored the music in the Conquer the Mountain introduction and the opening seconds of the later peak movies.
 - Fixed the Launch Time results loop. The standings stay interactive when automatic Replay starts over. Closing the window during playback also exits cleanly.
 
-## Motion and widescreen menus
+### Motion and widescreen menus
 
 - Smoothed rider motion on Happiness and the camera transition from countdown to riding. Reduced repeated shadow rendering during the Snow Jam intro.
 - Smoothed the return from grabs and spins and fixed a sideways slide when landing in switch stance.
 - Moving scenery such as the plane on Crow's Nest now follows the same timing as the rider and camera.
 - Moved widescreen course lists closer to the map and spaced out pause menu icons to keep labels readable.
 
-## Testing and known limits
+### Testing and known limits
 
 Linux testing covered entry into all 20 Single Events. Rider and landing checks used both 60 and 90 Hz physics. Both controller presets passed automated checks. In-game testing of the new punches used Default. Pro and handplants at eligible lips still need in-game checks.
 

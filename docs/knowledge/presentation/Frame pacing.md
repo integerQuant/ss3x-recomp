@@ -2,6 +2,45 @@
 
 [Graphics presentation](Graphics%20presentation.md)
 
+## Snow Jam at 1080p with SSAA
+
+Classic Single Event ran under headless Gamescope on Linux with the
+optimized Debug build, frame profiling, 90 Hz physics and a 240 FPS limit.
+Each sample covers 60 seconds starting half a second into racing.
+SSAA draws at 3840×2160 and resolves four samples per 1920×1080 pixel.
+The table counts accepted Vulkan presentations. GPU activity comes from
+the game's DRM client. GPU times are averages per frame.
+
+| Build and setting | FPS | 95th percentile interval | GPU active | GPU draw | GPU output |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Before, AA off | 239.6 | 4.17 ms | 26% | 0.73 ms | 0.092 ms |
+| Before, SSAA | 229.1 | 5.21 ms | 60% | 2.12 ms | 0.230 ms |
+| Draw changes, SSAA | 228.2 | 5.25 ms | 59% | 2.07 ms | 0.232 ms |
+| Draw and output changes, SSAA | 231.5 | 5.11 ms | 58% | 2.03 ms | 0.192 ms |
+
+The three SSAA routes averaged 537, 609 and 559 draw packets per frame.
+Main CPU time per packet fell from 1,046 ns to 962 and 982 ns. Rider paths
+and opponents varied, so the small FPS difference needs repeated matched
+measurements. In the final sample four of 13,888 intervals exceeded 6.94 ms.
+The process averaged 0.50 logical CPU cores, 244 MiB resident memory and
+256 MiB resident VRAM. Draw fence waits averaged 1.69 ms and overlapped GPU
+work. Compare waits and scene load on Deck before changing submission order.
+
+The [draw path](../../../src/runtime/vulkan/runtime_draw.c) carries the
+validated texture mask through recording, checks the last live pipeline
+by full key and builds sampler and layout descriptions on misses. SSE2
+checks eight indices at a time with a scalar tail. The Linux geometry
+cache avoided 19.7 GB of upload writes across the final session including
+menus. Offscreen checks covered changed geometry, out-of-range indices,
+overlapping batches and readback at 5120×2880 and 7680×4320.
+
+The [output shader](../../../src/runtime/shaders/vulkan/present.frag)
+addresses each matching 2×2 block directly. Its integer rounding matched
+the previous ties-to-even rule for every possible resolve and filter sum.
+Each [presenter](../../../src/runtime/vulkan/present_draw.c) uploads a
+gamma table on first use or change. Check brightness changes and resize
+separately.
+
 ## Air motion and Vulkan pacing
 
 The debug launcher keeps MangoHud and disables its external limiter for
@@ -218,7 +257,7 @@ It collects each distinct image once per submission for layout transitions
 and publication. Overlapping batches keep separate lists. Replay rebuilds
 the list and repeats all identity checks.
 
-On Windows the exclusive batch owner can retain 4 MiB of vertices and
+On Linux and Windows the exclusive batch owner can retain 4 MiB of vertices and
 indices in its existing upload buffer. A second matching key admits a
 copy. Reuse requires the same length, alignment and every byte in a CPU
 copy. New data appends without overwriting prior draws. A full cache

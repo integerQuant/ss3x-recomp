@@ -60,8 +60,27 @@ The owner heard the sound but saw no burst. The animated vertex
 shader used the emitter's world position as a velocity. This
 could send the burst outside the area the camera and culling code expect.
 The [particle calculation](../presentation/Render%20snapshots%20and%20scene%20costs.md#animated-particles)
-now follows the same trajectory as the bounds. Verify the first ramp
-and repeat after a restart.
+now follows the same trajectory as the bounds.
+
+Snow Jam launches six emitters in pairs before the second orange ramp.
+The native draw stream contained the points, but the port applied a scale
+of 6 where the Xbox uses 500. The [raw emitter layout](../../../src/game/scene/particles/curve.h)
+also exchanged the spread at word 6 with the end radius at word 51.
+The grid effect groups had corrected this locally. All raw descriptors now
+share the Xbox layout and the [renderer](../../../src/game/rendering/renderer/owner.c)
+supplies the original scale to the particle paths.
+
+The Xbox launch and draw calls in Xemu establish two size curves.
+The first starts at 25 with a spread of 15 and ends at 100. Its three
+draw coefficients are 1,250, 7,500 and 37,500. A later burst starts
+at 67.6 with a spread of 25 and shrinks to zero. The grid emitter
+component check covers both sets of coefficients.
+
+Linux captures at 60 and 90 Hz show sparks between the trees above
+the second orange ramp on entry and restart. At race time 13 seconds
+the full burst was visible at 7% as in Xemu. On a slower approach
+at 90 Hz, trailing sparks were still visible at 15 seconds. Exact
+sound alignment and hardware coverage remain open.
 
 ## Starting wall riders
 
@@ -79,7 +98,7 @@ a level starting direction from tipping the rider or pushing a lateral
 offset underground. The [intro profile](../gameplay/Riders%20and%20world.md#rider-pose-discrepancies)
 can distinguish orientation and pose publication from culling. In a later
 owner trace all 3,666 rider observations passed visibility. All 2,508 scripted
-samples had an upright axis and a bone snapshot. Confirm both courses visually.
+samples had an upright axis and a bone snapshot. The owner confirms the starting wall positioning is fixed.
 
 ## Loading screens and overlay labels
 

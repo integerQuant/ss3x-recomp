@@ -432,7 +432,7 @@ int ssx3_script_course_entry(struct ssx3_native_script_runtime *r,const char *se
   * An independently interrupted F8C30 retains its old entry stage; a new
   * entry must not report success over that partly retired course. */
  if(c->retiring&&c->entry_stage!=1){*error=EBUSY;return 0;}
- if(!c->entry_stage){
+ if(!c->entry_stage||c->entry_stage==4){
   size_t len=strnlen(section,sizeof c->section);if(len==sizeof c->section){*error=EINVAL;return 0;}
   int e=ssx3_script_course_cancel_channel(r,0);if(e){*error=e;return 0;}
   c->entry_stage=1;

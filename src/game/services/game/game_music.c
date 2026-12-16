@@ -458,7 +458,7 @@ int ssx3_native_game_audio_stop_music_owned_outcome_continue(struct ssx3_native_
  int ok=stop_music(audio,&error,&done);
  if(audio->stop_resume_error&&!audio->stop_cleanup_error)audio->stop_cleanup_error=audio->stop_resume_error;
  *out=(struct ssx3_sound_cancel_outcome){(unsigned)done,audio->stop_operation_error,audio->stop_cleanup_error};
- if(!done&&!out->operation_error&&!out->cleanup_error)out->pending=audio->stop_pending;
+ if(!done&&!out->operation_error&&!out->cleanup_error)out->pending=audio->stop_pending||error==EAGAIN;
  if(done)music_stop_consumed(audio);return ok?0:error?error:EBUSY;
 }
 int ssx3_native_game_audio_stop_music_owned_continue(struct ssx3_native_game_audio *audio,const void *caller,int *admitted,int *done)

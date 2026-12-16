@@ -23,8 +23,8 @@ An [isolated check](../../../tests/native/platform/test_save_device.c) used
 the locale fallback and saved slots 4, 2, 1 and 3. It rescanned and read
 each signed payload byte for byte, checked the unnumbered folder stayed
 untouched, and covered a stray file, a directory named `Data.ssx` and a
-duplicate name on read. This excludes menu activation, actual icon loading
-and overwrite. [Interrupted replacement](../replay/Recording%20and%20storage.md#replay-storage) remains
+duplicate name on read. Two [live saves](../replay/Replay%20UI.md#save-replay-failure) also reached
+empty slots through the menu. Overwrite remains open. [Interrupted replacement](../replay/Recording%20and%20storage.md#replay-storage) remains
 a risk.
 
 ## Save space and Free More Blocks
@@ -98,8 +98,16 @@ a success path to supply the course with the participant selections.
 the validated metadata and checks that the saved riders can use one
 course roster. The live loader still verifies the actual Player objects
 before it replaces a recording. Isolated storage checks passed for mismatched
-ports, changed computer assignments and swapped Mission controls. No populated
-run has been qualified.
+ports, changed computer assignments and swapped Mission controls. A populated file exposed another failure before the first
+focus refresh. The return snapshot required coordinates for every registered
+focus box, including those the new player had yet to publish.
+
+[Focus recovery](../../../src/game/replay/player_focus_replay.c) now keeps
+the count, publication mask and enabled flag in private recovery frames.
+Only a pending refresh can have missing coordinates. Public recordings
+still require them all and retain their existing layout. The native check
+covers mixed entries, restore and rejection. A [numbered Career Replay](../replay/Replay%20UI.md#save-replay-failure)
+loaded and played at 90 Hz, exited to Press Start and retained its checksum.
 
 A failed encode could also leave frames on loan and interrupt gameplay.
 The [save manager](../../../src/game/services/saves/save_manager.c) now

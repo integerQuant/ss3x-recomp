@@ -19,9 +19,18 @@ int ssx3_player_focus_replay_write(const struct ssx3_player_focus_list *focus,co
  if(!focus||!q||q->focus!=focus||!f||f->encoding!=SSX3_REPLAY_FRAME_NATIVE_V1)return EINVAL;
  if(focus->snapshot_active||focus->frame.stage||q->update_failure)return EBUSY;
  if(focus->count>6||focus->state>q->capacity||focus->state>512||(!q->objects&&focus->state))return ENODATA;
- for(size_t i=0;i<focus->count;i++)if(!focus->entries[i].box||!focus->entries[i].registered_published)return ENODATA;
+ unsigned char published=0;
+ for(size_t i=0;i<focus->count;i++){
+  if(!focus->entries[i].box)return ENODATA;
+  if(focus->entries[i].registered_published)published|=1u<<i;
+  else if(f->timing!=SSX3_FRAME_RECOVERY||focus->current>=0)return ENODATA;
+ }
  unsigned char p[4];uint32_t bits;memcpy(&bits,&focus->current,4);focus_word(p,bits);int e=ssx3_replay_frame_write(f,p,4);if(e)return e;
- for(size_t i=0;i<focus->count;i++){e=ssx3_replay_frame_write(f,focus->entries[i].registered_position,16);if(e)return e;}
+ if(f->timing==SSX3_FRAME_RECOVERY){
+  unsigned char state[3]={(unsigned char)focus->count,published,focus->enabled};
+  e=ssx3_replay_frame_write(f,state,sizeof state);if(e)return e;
+ }
+ for(size_t i=0;i<focus->count;i++)if(published&(1u<<i)){e=ssx3_replay_frame_write(f,focus->entries[i].registered_position,16);if(e)return e;}
  focus_word(p,focus->state);e=ssx3_replay_frame_write(f,p,4);if(e)return e;
  for(size_t i=0;i<focus->state;i++){if(!q->objects[i])return ENODATA;focus_word(p,q->objects[i]->draw.lighting_subject.handle);e=ssx3_replay_frame_write(f,p,4);if(e)return e;}
  return 0;
@@ -33,10 +42,22 @@ int ssx3_player_focus_replay_restore(struct ssx3_player_focus_replay_restore *o,
  if(!o->stage){if(focus->snapshot_active||focus->frame.stage||q->update_failure)return EBUSY;if(focus->count>6||focus->state>q->capacity||(!q->objects&&focus->state))return ENODATA;
   focus->snapshot_active=1;o->focus=focus;o->queue=q;o->frame=f;o->stage=1;}
  unsigned char p[4];int e;
- if(o->stage==1){e=ssx3_replay_frame_read(f,p,4);if(e)return focus_fail(o,e);uint32_t bits=focus_read_word(p);memcpy(&focus->current,&bits,4);o->stage=2;}
- if(o->stage==2){while(o->read<focus->count){if(!focus->entries[o->read].box)return focus_fail(o,ENODATA);
-   e=ssx3_replay_frame_read(f,focus->entries[o->read].registered_position,16);if(e)return focus_fail(o,e);focus->entries[o->read].registered_published=1;++o->read;}
-  focus->enabled=1;o->read=0;o->stage=3;}
+ if(o->stage==1){
+  e=ssx3_replay_frame_read(f,p,4);if(e)return focus_fail(o,e);
+  uint32_t bits=focus_read_word(p);int32_t current;memcpy(&current,&bits,4);
+  unsigned all=(1u<<focus->count)-1u,published=all;uint8_t enabled=1;
+  if(f->timing==SSX3_FRAME_RECOVERY){
+   unsigned char state[3];e=ssx3_replay_frame_read(f,state,sizeof state);if(e)return focus_fail(o,e);
+   if(state[0]!=focus->count||(state[1]&~all)||(current>=0&&state[1]!=all))return focus_fail(o,EILSEQ);
+   published=state[1];enabled=state[2];
+  }
+  for(size_t i=0;i<focus->count;i++){
+   struct ssx3_player_focus_entry *entry=&focus->entries[i];if(!entry->box)return focus_fail(o,ENODATA);
+   if(published&(1u<<i)){e=ssx3_replay_frame_read(f,entry->registered_position,16);if(e)return focus_fail(o,e);}
+   entry->registered_published=(published>>i)&1u;
+  }
+  focus->current=current;focus->enabled=enabled;o->stage=3;
+ }
  if(o->stage==3){e=ssx3_replay_frame_read(f,p,4);if(e)return focus_fail(o,e);o->count=focus_read_word(p);if(o->count>512)return focus_fail(o,ERANGE);
   if(o->count){o->objects=calloc(o->count,sizeof *o->objects);o->flags=calloc(o->count,sizeof *o->flags);if(!o->objects||!o->flags)return focus_fail(o,ENOMEM);}o->stage=4;}
  while(o->read<o->count){e=ssx3_replay_frame_read(f,p,4);if(e)return focus_fail(o,e);

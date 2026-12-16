@@ -7,6 +7,16 @@ and [plan](knowledge/Development%20plan.md). The owner handles gameplay.
 Handle frontend work personally. Menu passes are complete. Preserve media,
 saves, installed title, recovery archives and unrelated sky notes. Local commits only.
 
+## Rendering performance
+
+The [Snow Jam profile](knowledge/presentation/Frame%20pacing.md#snow-jam-at-1080p-with-ssaa)
+covers one minute per setting on desktop Linux. The next step is to
+separate scene rendering from draw fence waits on Deck. Keep visibility
+results, ownership and submission order intact. Check SSAA resize and
+brightness repaint separately. For authorized automated runs on a Steam
+host use an in-process SDL controller. System-wide virtual input can
+activate other applications even with a separate headless display.
+
 ## Steam Deck reliability
 
 The owner requested local Linux testing of the Deck reports. See
@@ -26,11 +36,16 @@ moved smoothly on Linux. Check board travel at touchdown and other moving props 
 [Held punches](knowledge/behavior/Input%20and%20pause%20fixes.md#held-punches)
 survived snow contact on Default. Check Pro and handplant priority at a lip.
 [Quit during a course crossing](knowledge/behavior/Input%20and%20pause%20fixes.md#quitting-during-a-course-crossing)
-returned to Press Start without saving at 60 Hz. Check chained Über tricks
-and the Peak 3 camera just after the movie. Complete
-the later peaks with earned progress and check connected routes. Keep the separate
-challenge event-intro investigation open. No further launch or release is
-authorized by this note.
+returned to Press Start without saving at 60 Hz. The [Crow's Nest chain](knowledge/behavior/Racing%20and%20Replay%20fixes.md#chained-uber-tricks)
+passed on Default at both rates on Linux. Check Pro and short-jump timing.
+
+[Course scripts](knowledge/behavior/Presentation%20and%20audio%20fixes.md#conquer-the-mountain-intro)
+now reload on travel. At 90 Hz on Linux the Peak 3 camera cleared the
+summit and both Snow Jam and Metro-City played their Career introductions
+through to racing. Xemu supplied the Peak 3 and Snow Jam references.
+Check other event gates and paired challenge prompts separately, then
+complete the later peaks with earned progress. No further launch or release
+is authorized by this note.
 
 ## Portable setup
 
@@ -107,8 +122,16 @@ remain open. Preserve the private art and original comparison captures.
 
 ## Current checkpoint
 
+[Career results](knowledge/gameplay/Gameplay%20status.md#career-results) reached
+standings, Next Heat and a new profile save and reload on Linux at 90 Hz.
+[Save Replay](knowledge/replay/Replay%20UI.md#save-replay-failure) wrote two
+separate slots. Live playback returned to results and a loaded file returned
+to Press Start.
+
 [Draw, timing and audio repairs](knowledge/behavior/Presentation%20and%20audio%20fixes.md#draw-rejection-input-timing-and-sound-recovery)
-passed both builds and component checks. The racing stop remains unconfirmed.
+passed both builds and component checks. Two consecutive [Snow Jam races](knowledge/gameplay/Gameplay%20status.md#consecutive-snow-jam-races)
+finished at 90 Hz with Next Event between them. Automatic Replay passed
+tick 3,441 and confirmed Quit returned to Press Start.
 [Timed Autoload](knowledge/replay/File%20publication%20and%20playback.md#timed-file-publication) now accepts
 validated files with compatible rider bindings. The [computer input](knowledge/behavior/Input%20and%20pause%20fixes.md#player-input)
 and [high-pass filter](knowledge/behavior/Save%20and%20playback%20fixes.md#software-voice-high-pass-filter)
@@ -116,39 +139,36 @@ repairs need owner observation.
 
 ## Next checkpoint
 
-On the next authorized run, verify [Snow Jam standings](knowledge/behavior/Racing%20and%20Replay%20fixes.md#final-standings)
-before and after cancelling Quit. [Confirmed Quit](knowledge/behavior/Racing%20and%20Replay%20fixes.md#confirmed-quit-during-automatic-replay)
-should return to Press START. Check World cleanup diagnostics and the
-save prompt with a disposable profile. No additional game run is authorized.
-
+Verify podium rewards and unlocks after reloading a disposable Career
+save. Check remaining event gates and investigate the [dotted line on
+Snow Jam](knowledge/presentation/Terrain%20rendering.md#evidence-and-remaining-work).
 Check motion with delayed input, pause and resume, repeated shadow views,
-character speech retries and World audio teardown. Test [disposable Replay slots](knowledge/behavior/Save%20and%20playback%20fixes.md#numbered-replay-saves).
+character speech retries and World audio teardown. Check Replay overwrite
+and cancellation with disposable slots.
 Qualify [low-space handling](knowledge/Implementation%20gaps.md#free-space-and-save-recovery)
 with disposable saves, including backup failures and return from Free More Blocks.
 Check [extended Replay rejection and retry](knowledge/behavior/Save%20and%20playback%20fixes.md#extended-replay-validation)
 with disposable files, including Save Failed after a rejected capture.
 Verify [timed publication](knowledge/replay/File%20publication%20and%20playback.md#timed-file-publication)
-with the loaded roster, busy retry, camera controls and exit.
+with busy retry and camera controls.
 
-Compare a second race past tick 9,121 at 90 Hz, 1080p, no AA and a 240 FPS
-limit. Check `NATIVE_SIM_FAILURE`, moving object exits, shadows, combined
-clears and frame intervals at the new limit.
+Compare GPU work and fence waits with the same 1080p setup and limit.
+Check moving object exits and shadows on hardware.
 
 Check Snow Jam Look Back and Idle, overrides, return, Lazy and Direction N.
 Qualify original class 22 import, re-save and reload with an authentic file.
 Trace [player statistics](knowledge/behavior/Racing%20and%20Replay%20fixes.md#world-script-player-statistics)
 and check interrupted streaming capture.
 
-Check [Snow Jam fireworks](knowledge/behavior/Scene%20and%20menu%20fixes.md#audible-fireworks-without-a-visible-burst)
-at the first ramp and after restart. Inspect lights behind scenery, shadows
+[Snow Jam fireworks](knowledge/behavior/Scene%20and%20menu%20fixes.md#audible-fireworks-without-a-visible-burst)
+appeared at the second orange ramp on entry and restart at both rates on Linux.
+Check audio alignment and shared particle effects on hardware.
+Inspect lights behind scenery, shadows
 at a distance and under bridges. Compare the intro and countdown with
 143.5 and 143.7 FPS at 90 Hz. Check High and Maximum terrain, 4K up to
 240 FPS, pause spacing, resume and countdown shutdown.
 
-Check [Next Event](knowledge/behavior/Racing%20and%20Replay%20fixes.md#next-event-during-results-playback)
-after timed playback with moving objects. Confirm a second race and cleanup.
-Separately let [automatic Replay](knowledge/behavior/Racing%20and%20Replay%20fixes.md#snow-jam-automatic-replay-camera)
-cross tick 3,441 and return to results. Compare flight and landings at both
+Identify the active [automatic Replay camera](knowledge/behavior/Racing%20and%20Replay%20fixes.md#snow-jam-automatic-replay-camera) at each trigger. Compare flight and landings at both
 physics rates. Keep unsupported cameras and incompatible roster changes
 guarded. Preserve the [Replay storage](knowledge/replay/Recording%20and%20storage.md#replay-storage)
 guideline of 2–6 MiB. See L1 for host library differences.

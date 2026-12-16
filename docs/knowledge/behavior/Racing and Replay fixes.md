@@ -79,7 +79,29 @@ and 11 at 90 Hz differed from the recorded Xbox values by less than
 before landing. Captures showed the grab unfolding into the riding pose.
 [Animation](../../../tests/native/player/test_player_animation_timing.c)
 and [pose](../../../tests/native/frontend/test_menu_physics_pose.c) checks
-also covered both rates. Chained Über tricks and hardware Deck play remain open.
+also covered both rates. Hardware Deck play remains open.
+
+## Chained Über tricks
+
+The original game in Xemu linked Can Opener to Late Counter Point with
+Zoë at Crow's Nest. Use Single Event, enable Start with full boost and
+leave No uber tricks off. Score on the first jump to activate the meter.
+The initial full bar alone allowed ordinary tweaks. On the second jump,
+keep the modifier down and change Indy to Mute. On the port's Default
+preset, hold X and switch B to Y. Release early enough for the board
+to return before touchdown.
+
+The original trace moved directly from the first release into the next
+entry. With boost into the second ramp, Linux at both 60 and 90 Hz
+played clips 116 and 128, reached both hold markers, returned to the
+landing animation and awarded the chain. Both shorter unboosted attempts
+entered the second trick but wiped out at touchdown. The [chain
+transition](../../../src/game/physics/air/air_frame.c) and [landing
+check](../../../src/game/physics/air/air_physics.c) use separate animation
+markers. A released button alone does not establish safe contact. The
+Xbox trace also captured a wipeout with a trick still in progress. No
+timing or controller change was needed for the successful pair. Exact
+short-jump parity, other rider combinations and Pro remain unverified.
 
 ## Motion crossings during catch-up
 
@@ -113,7 +135,10 @@ loop rejected a nonpositive count before the next exit callback could run.
 now checks the actual binding, retirement state, controller owner and path.
 A bound actor can move until the normal script boundary decides its lifetime.
 The CPU check covers leave, two intervals at zero, signed underflow, reentry
-and ownership refusals. Confirm the race with the owner. A further stop
+and ownership refusals. In two consecutive Linux Single Event races on
+Snow Jam, physics step 13,681 completed at tick 9,121 both times. The
+Player and World steps matched without gaps through each racing interval.
+The original refusal remains unidentified. A further stop
 records the [simulation stage](../../../src/game/gameplay/session/schedule.c)
 and available actor, bucket or Replay input state.
 
@@ -198,8 +223,9 @@ The private copy needed before restoring results then failed with
 `ENOTSUP` on a moving class 1 object. After a wrap, one pair of positions
 can omit a crossing or falsely report movement through the gap. The
 [recovery frame](../replay/Seek%20and%20recovery.md#timed-seek-and-recovery) now carries every
-retained interval. Check a later stop during playback and entry into the
-next event in an owner run.
+retained interval. On Linux at 90 Hz, Next Event stopped automatic
+playback at tick 1,177 after cancelling Quit. The course picker opened
+and a second Snow Jam race started in the same session.
 
 ## Final standings
 
@@ -211,6 +237,13 @@ finish overlay showed fifth place and 03:49. The original reads the
 and for the two-player winner message. Both reads now use that count.
 Freestyle and challenge screens keep their own row limits. The sorted slots,
 rider assignments, times and DNF flags still come from the event.
+
+The port also displayed full roster names over the first score column.
+Xbox uses the short rider label or selected variant. The event preview
+and standings now use [that lookup](../../../src/game/frontend/riders/character_process.c).
+Both Crow's Nest qualifier heats showed separate names and scores at
+1080p. The second heat showed Zoe's 4,580 points in both the heat and
+total columns after a scoreless first heat.
 
 ## Confirmed Quit during automatic Replay
 
@@ -325,7 +358,9 @@ The Xbox dispatch table sends several selections to the same three
 chase camera constructors. The native [camera factory](../../../src/game/gameplay/views/algorithm.c)
 rejected those aliases. Both admission and creation now resolve them,
 including the standard chase camera for zero. Failures record the camera
-and step. Check the crossing and return from results in an owner run.
+and step. On Linux, automatic playback after the second [Snow Jam race](../gameplay/Gameplay%20status.md#consecutive-snow-jam-races)
+passed tick 3,441. Confirmed Quit at tick 4,237 returned to Press Start
+and the window closed cleanly. The run did not establish which trigger fired.
 Two other Snow Jam triggers request [Look Back and Idle](../Implementation%20gaps.md#replay-cameras).
 The factory used to reject both. It now admits them, including requests
 deferred by a Replay override. Both passed component dispatch and motion

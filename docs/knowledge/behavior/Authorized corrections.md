@@ -150,8 +150,10 @@
   failures, including return from Replay. The native gates incorrectly read a
   separately copied character snapshot; the original reads the live mode. Keep
   queued prompt ownership until UI context registration succeeds. These connected
-  corrections are source-reviewed and production-title compiled; the reported floating
-  tip and missing event intro are not yet established as fixed.
+  corrections are source-reviewed and production-title compiled. Paired prompts
+  still need a runtime check.
+- Reload the destination filter and script archive on course entry. This restores
+  the [Peak 3 camera and Career event introductions](Presentation%20and%20audio%20fixes.md#conquer-the-mountain-intro).
 - Restore the original shared first-channel base for looping stereo Microtalk
   byte offsets. Per-channel bases rejected the authentic Metro City Sewer bank
   before its event voice could start. Failed acquisition now retains any voice
@@ -483,8 +485,8 @@ The source-resize wait cycle has an isolated repair: already-admitted display
 work can complete while the resize gate is held, without admitting new work.
 Sustained restore waits log their real phase and state. MSAA reintegration retains
 both changes; source review and optimized Debug production compilation passed. No new
-agent game run is authorized. MSAA runtime acceptance, remaining windowed stalls,
-Snow Jam finish failure and final ice-tunnel slowdown remain open. See
+agent game run is authorized. The owner confirms the final Snow Jam ice tunnel slowdown is resolved.
+The [Career finish](../gameplay/Gameplay%20status.md#career-results) reached standings. MSAA runtime acceptance and windowed stalls remain separate checks. See
 [presentation](../presentation/Anti-aliasing.md#anti-aliasing).
 
 The optional simulation profiler used the updates-since-draw counter for periodic
