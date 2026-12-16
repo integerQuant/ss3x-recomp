@@ -373,22 +373,34 @@ static int sampled_views(void)
      ssx3_game_view_history_frame(&resume,1016666667,0,92,90,anchor,&sample)!=EAGAIN||
      ssx3_game_view_history_frame_rate(&resume,1016666667,0,60,61,60,anchor,&sample)!=EAGAIN)return 0;
   if(ssx3_game_view_history_frame(&resume,1016666667,0,91,90,anchor,&sample)||
-     sample.source_ns!=anchor||sample.step!=90||fabsf(sample.alpha-0.25f)>1e-6f||
+     sample.source_ns!=anchor||sample.step!=90||fabsf(sample.alpha-0.5f)>1e-6f||
      sample.views.count!=2||sample.views.camera[1].position[0]!=0)return 0;
   struct ssx3_game_view_history later_camera=resume;
   end=views;end.camera[1].position[0]=80;
   if(ssx3_game_view_history_publish_step(&resume,&end,91,90,basis)||
      ssx3_game_view_history_frame(&resume,1016666667,1,91,90,anchor,&sample)||
-     sample.step!=90||fabsf(sample.alpha-0.25f)>1e-6f||fabsf(sample.views.camera[1].position[0]-20)>1e-4f||
+     sample.step!=90||fabsf(sample.alpha-0.5f)>1e-6f||fabsf(sample.views.camera[1].position[0]-40)>1e-4f||
      ssx3_game_view_history_frame(&resume,1027777778,0,92,90,anchor,&sample)||
-     sample.step!=90||fabsf(sample.alpha-0.75f)>1e-6f||fabsf(sample.views.camera[1].position[0]-60)>1e-4f||
+     sample.step!=90||fabsf(sample.alpha-5.0f/6)>1e-6f||fabsf(sample.views.camera[1].position[0]-200.0f/3)>1e-4f||
      ssx3_game_view_history_frame(&resume,1033333334,0,93,90,anchor,&sample)||
      sample.step!=91||sample.alpha>1e-6f||sample.source_ns!=1011111112)return 0;
   if(ssx3_game_view_history_publish_step(&later_camera,&end,92,90,basis)||
      ssx3_game_view_history_frame(&later_camera,1016666667,0,91,90,anchor,&sample)!=EAGAIN||
      ssx3_game_view_history_frame(&later_camera,1027777778,1,92,90,anchor,&sample)||
-     sample.step!=90||sample.source_ns!=anchor||fabsf(sample.alpha-0.75f)>1e-6f||
-     fabsf(sample.views.camera[1].position[0]-30)>1e-4f)return 0;
+     sample.step!=90||sample.source_ns!=anchor||fabsf(sample.alpha-5.0f/6)>1e-6f||
+     fabsf(sample.views.camera[1].position[0]-100.0f/3)>1e-4f)return 0;
+  for(unsigned lag=0;lag<=1;lag++){
+   struct ssx3_game_view_history countdown={0};
+   if(ssx3_game_view_history_publish_step(&countdown,&views,270-lag,90,basis)||
+      ssx3_game_view_history_publish_step(&countdown,&end,271,90,basis))return 0;
+   uint64_t camera_ns=countdown.elapsed[0];
+   for(unsigned n=1;n<=3;n++){
+    uint64_t elapsed=((270u+n)*UINT64_C(1000000000)+89)/90;
+    if(ssx3_game_view_history_frame(&countdown,elapsed,n!=2,270+n,270,camera_ns,&sample)||
+       sample.step!=270+n/3||fabsf(sample.alpha-(n%3)/3.0f)>1e-6f||
+       fabsf(sample.views.camera[1].position[0]-80*(lag+n/3.0f)/(1+lag))>1e-4f)return 0;
+   }
+  }
   end.controller[1]++;
   if(ssx3_game_view_history_publish_step(&resume,&end,92,90,basis)||resume.count!=1||
      ssx3_game_view_history_frame(&resume,1027777778,0,92,90,anchor,&sample)!=EAGAIN)return 0;

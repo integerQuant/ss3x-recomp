@@ -354,13 +354,36 @@ done:
  if(replay.constructed&&ssx3_native_replay_close(&replay))ok=0;
  free(o);free(m);free(g);return ok;
 }
+static int timed_results_close(void)
+{
+ struct ssx3_native_replay replay={0};
+ struct ssx3_replay_frame external={0};
+ int ok=0;
+ if(ssx3_native_replay_construct(&replay)||ssx3_native_replay_initialize_recording(&replay,1))goto done;
+ for(unsigned pass=0;pass<2;pass++){
+  struct ssx3_replay_frame *frame=replay.frames.available.first;
+  struct ssx3_replay_timed_state *position=calloc(1,sizeof *position);
+  replay.timed_position=position;
+  if(!position||!frame||ssx3_replay_frame_bind_native(&position->loan,frame,frame->payload,frame->bytes)||
+     ssx3_replay_frame_bind_native(&external,frame,frame->payload,frame->bytes))goto done;
+  if(ssx3_native_replay_close(&replay)!=EBUSY||replay.timed_position!=position||frame->reference_borrowers!=2||
+     ssx3_replay_frame_close(&external))goto done;
+  if(pass?ssx3_native_replay_close(&replay):ssx3_native_replay_reset_recording(&replay,1))goto done;
+  if(replay.timed_position||frame->reference_borrowers)goto done;
+ }
+ ok=1;
+done:
+ if(ssx3_replay_frame_close(&external))ok=0;
+ if(replay.constructed&&ssx3_native_replay_close(&replay))ok=0;
+ return ok;
+}
 int ssx3_test_replay_input_origin(void)
 {
  struct ssx3_native_replay replay={0};struct ssx3_replay_input_channel *channel=NULL,*second_channel=NULL;
  struct ssx3_native_replay_input_outcome outcome={0};
  const struct ssx3_replay_input_record live={UINT32_C(0x12345000),UINT32_C(0x34567890)};
  struct ssx3_replay_input_record packet=live;int ok=0;
- if(!packet_history()||!timed_results_stop()||ssx3_native_replay_construct(&replay)||ssx3_replay_input_history_acquire(&replay.input,&channel)||!channel)goto done;
+ if(!packet_history()||!timed_results_stop()||!timed_results_close()||ssx3_native_replay_construct(&replay)||ssx3_replay_input_history_acquire(&replay.input,&channel)||!channel)goto done;
  if(ssx3_native_replay_input_typed(&replay,channel,&packet,&outcome)||!outcome.source_selected||memcmp(&packet,&live,sizeof packet))goto done;
  if(ssx3_native_replay_frame_admit90(&replay))goto done;
  for(int state=0;state<=15;state++){

@@ -467,6 +467,13 @@ int ssx3_native_replay_frame(struct ssx3_native_replay *r,struct ssx3_native_gam
  ++r->reset_3c4;return 0;
 }
 
+static int release_playback_frames(struct ssx3_native_replay *r)
+{
+ int e=ssx3_replay_frames_can_close_after_loan(&r->frames,r->timed_position?&r->timed_position->loan:NULL);if(e)return e;
+ e=ssx3_replay_timed_state_close(&r->timed_position);if(e)return e;r->timed_request=NULL;
+ e=ssx3_replay_timed_return_close(r);if(e)return e;
+ return ssx3_replay_frames_can_close(&r->frames);
+}
 int ssx3_native_replay_reset_recording(struct ssx3_native_replay *r,int32_t human_count)
 {
  if(!r||!r->constructed)return EINVAL;
@@ -478,9 +485,7 @@ int ssx3_native_replay_reset_recording(struct ssx3_native_replay *r,int32_t huma
  if(human_count<0||human_count>2)return ERANGE;
  for(unsigned i=0;i<10;i++)if(!r->frames.frame[i].payload||
     (r->frames.frame[i].capacity!=0x14000u&&r->frames.frame[i].capacity!=SSX3_REPLAY_TIMED_FRAME_CAPACITY))return ENODATA;
- int error=ssx3_replay_frames_can_close(&r->frames);if(error)return error;
- error=ssx3_replay_timed_state_close(&r->timed_position);if(error)return error;r->timed_request=NULL;
- error=ssx3_replay_timed_return_close(r);if(error)return error;
+ int error=release_playback_frames(r);if(error)return error;
  r->file_publish_error=0;r->file_publish_wait=0;
  ssx3_replay_timing_close(&r->physical_inputs);r->physical_generation=r->resume_epoch=0;r->resume_tick=0;
  r->checkpoint_mask[0]=r->checkpoint_mask[1]=0;
@@ -718,9 +723,7 @@ int ssx3_native_replay_close(struct ssx3_native_replay *owner)
  if(!owner->constructed)return 0;
  if(owner->physical_writer||owner->physical_inputs.pending_active||owner->physical_inputs.read_mask)return EBUSY;
  if(owner->file_capture||owner->saved_restore||owner->seek||owner->timeline||owner->control_exit_pending||owner->timeline_observer||owner->player_borrowers||owner->recording_pending||owner->recording_frame_error)return EBUSY;
- int error=ssx3_replay_frames_can_close(&owner->frames);if(error)return error;
- error=ssx3_replay_timed_state_close(&owner->timed_position);if(error)return error;owner->timed_request=NULL;
- error=ssx3_replay_timed_return_close(owner);if(error)return error;
+ int error=release_playback_frames(owner);if(error)return error;
  error=ssx3_replay_input_history_close(&owner->input);if(error)return error;
  ssx3_native_replay_release_statistics(owner);
  error=ssx3_replay_frames_close(&owner->frames);if(error)return error;

@@ -151,14 +151,36 @@ gate extra frames on gameplay state and available history. Review found
 no course-specific limit. The Green Station FAQ and message list ran at
 60 FPS for 18.6 seconds while the player clock was stopped.
 
-Metro-City, R&B, Ruthless Ridge, Style Mile, Gravitude, Much-2-Much and
-Perpendiculous each repeated one rider timestamp at physics step 270,
-player tick 182. No later repeats appeared during the sampled rides.
-Check the countdown handoff separately from the display limit.
+## Countdown handoff
 
-After Launch Time expired, automatic Replay repeated the recorded run.
-The screen showed Loading and controller input did not return to the
-frontend. Closing that window cancelled presentation and cleanup returned
-`EBUSY`. The remaining entries ran in a separate session that returned
-to Press Start. Its validation wrapper exited early, so the last entries
-use the game's own timing log and controller captures.
+At the cut to the riding camera, physics could advance one step after
+the last camera update. The renderer then sampled step 270 twice.
+[Camera history](../../../src/game/gameplay/views/frame.c) now handles
+both timings. It advances the rider from the live pose to the next pose
+over three display intervals and uses the actual camera timestamps for
+the blend. This restores the usual two-step delay without changing physics.
+
+The [pose test](../../../tests/native/frontend/test_menu_physics_pose.c)
+covers both camera timings. Linux retests on Metro-City, R&B, Ruthless
+Ridge, Style Mile, Gravitude, Much-2-Much and Perpendiculous averaged
+90 FPS through countdown and early riding at 90 Hz physics. All 12,090
+rider samples advanced in time and riders agreed on each frame.
+
+## Launch Time results
+
+Automatic Replay plays behind the standings. When the recorded run
+finished, the [state scheduler](../../../src/game/gameplay/states/state_transition.c)
+entered the live finish sequence again. That closed the results menu and
+enabled Loading immediately before rewind. The scheduler now consumes
+the repeated finish request during automatic playback. The initial finish
+still opens results. In a Linux run the menu stayed visible through a
+complete replay wrap and confirmed Quit returned to Press Start.
+
+On window close, [Replay](../../../src/game/replay/replay_owner.c) must
+release its own reference to the recorded frame before freeing the frame
+pool. [Input tests](../../../tests/native/input/test_input_delivery.c)
+check that another borrower still blocks release. The
+[game module](../../../src/game/gameplay/session/production_game_module.c)
+also services pending loader callbacks for up to two seconds after a
+window close cancels drawing. A direct window close during Launch Time
+playback then exited successfully with no pending clock work.

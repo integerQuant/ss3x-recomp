@@ -53,5 +53,6 @@ void ssx3_replay_frames_construct(struct ssx3_replay_frames *);
 int ssx3_replay_frames_allocate(struct ssx3_replay_frames *);
 int ssx3_replay_frames_rebuild_available(struct ssx3_replay_frames *);
 int ssx3_replay_frames_can_close(const struct ssx3_replay_frames *);
+int ssx3_replay_frames_can_close_after_loan(const struct ssx3_replay_frames *,const struct ssx3_replay_frame *);
 int ssx3_replay_frames_close(struct ssx3_replay_frames *);
 #endif

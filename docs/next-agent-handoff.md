@@ -15,8 +15,9 @@ for verified routes and limitations. Check Steam Input after Settings,
 the two Happiness physics rates and Snow Jam wall frame times on a Deck.
 All 20 Single Events reached riding at 90 FPS on Linux using a fresh
 profile on Peak 1 and a separate all-peaks save on Peaks 2 and 3.
-Check the repeated rider timestamp just after countdown and the Launch
-Time automatic Replay loop with Loading visible. Complete the later
+All seven affected countdowns passed locally. Launch Time kept results
+through a Replay wrap, returned to Press Start on confirmed Quit and
+passed a separate window close during playback. Complete the later
 peaks with earned progress and check connected routes. Keep the separate
 challenge event-intro investigation open. No further launch or release is
 authorized by this note.

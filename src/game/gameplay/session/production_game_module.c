@@ -7,6 +7,7 @@
 #include "platform/common/frame_profile.h"
 #include "platform/common/video_settings.h"
 #include "services/process/game_loop.h"
+#include "services/process/fixed_clock.h"
 #include "gameplay/session/loader.h"
 #include "gameplay/session/owner.h"
 #include "rendering/frames/gameplay_actor_registry.h"
@@ -646,8 +647,20 @@ static struct ssx3_native_game_state_result stop_common(struct ssx3_native_game_
 {
  struct ssx3_native_game_state_result r=admit(s);if(r.native_error)return r;
  struct production_module *m=module(s);
+ uint64_t close_started=0;
  for(;;){int pending=0;r=stop_step(s,&pending,aborting);
-  if(!pending||aborting)return r;
+  if(!pending)return r;
+  if(aborting){
+   if(!m->frame_host_cancelled||m->stop_stage!=5||m->cleanup_error||m->independent_operation_error)return r;
+   uint64_t now=0;
+   if(ssx3_native_fixed_clock_now(&now)||!now)return r;
+   if(!close_started){
+    close_started=now;
+    if(ssx3_frame_profile_enabled())ssx3_frame_profile_log("NATIVE_MODULE_CLOSE_WAIT course=%u post=%u sound=%u error=%d\n",
+     m->loader.prefix.close_stage,m->loader.post_menu.retire_stage,m->loader.post_menu.sound_retire_stage,r.native_error);
+   }
+   if(now-close_started>=UINT64_C(2000000000))return r;
+  }
   int native=0;struct ssx3_native_file_pump_outcome pump={0};
   if(!ssx3_native_file_pump_actor_continue(m->gameplay.process->frontend->files,&native,&pump)){
    int error=native?native:EIO;
@@ -836,7 +849,13 @@ struct ssx3_native_game_state_result ssx3_native_production_game_module_abort_co
  if(!ssx3_native_production_game_module_is(s))return (struct ssx3_native_game_state_result){.native_error=EINVAL};
  struct ssx3_native_game_state_result r=admit(s);if(r.native_error)return r;
  r=destroy_common(s,1,out);
- if(!r.consumed)module_retirement_result(module(s),out);
+ if(!r.consumed){
+  struct production_module *m=module(s);
+  module_retirement_result(m,out);
+  if(r.native_error!=EAGAIN)fprintf(stderr,"MODULE_CLOSE_RETAINED error=%d stop=%u course=%u post=%u sound=%u players=%u replay=%u operation=%d cleanup=%d\n",
+   r.native_error,m->stop_stage,m->loader.prefix.close_stage,m->loader.post_menu.retire_stage,m->loader.post_menu.sound_retire_stage,
+   m->gameplay.players!=NULL,m->gameplay.replay!=NULL,out->other_operation_error,out->cleanup_error);
+ }
  return r;
 }
 struct ssx3_native_game_state_result ssx3_native_production_game_module_abort(struct ssx3_native_game_state *s)

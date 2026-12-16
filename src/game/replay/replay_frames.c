@@ -166,7 +166,19 @@ int ssx3_replay_frames_rebuild_available(struct ssx3_replay_frames *frames)
  for(int32_t i=0;i<frames->frame_count;i++)ssx3_replay_frame_list_append(&frames->available,&frames->frame[i]);return 0;
 }
 int ssx3_replay_frames_can_close(const struct ssx3_replay_frames *frames)
-{if(!frames)return EINVAL;if(frames->frame_count<0||frames->frame_count>16)return ERANGE;for(unsigned i=0;i<16;i++){if(frames->frame[i].reference_borrowers||frames->frame[i].reference_owner)return EBUSY;int e=references_valid(&frames->frame[i]);if(e)return e;}return 0;}
+{return ssx3_replay_frames_can_close_after_loan(frames,NULL);}
+int ssx3_replay_frames_can_close_after_loan(const struct ssx3_replay_frames *frames,const struct ssx3_replay_frame *loan)
+{
+ if(!frames)return EINVAL;
+ if(frames->frame_count<0||frames->frame_count>16)return ERANGE;
+ for(unsigned i=0;i<16;i++){
+  const struct ssx3_replay_frame *f=&frames->frame[i];
+  unsigned owned=loan&&loan->reference_owner==f;
+  if(f->reference_borrowers!=owned||f->reference_owner)return EBUSY;
+  int e=references_valid(f);if(e)return e;
+ }
+ return 0;
+}
 int ssx3_replay_frames_close(struct ssx3_replay_frames *frames)
 {
  int e=ssx3_replay_frames_can_close(frames);if(e)return e;
