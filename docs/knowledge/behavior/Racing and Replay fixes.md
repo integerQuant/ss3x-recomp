@@ -2,6 +2,20 @@
 
 [Known behavior](../Known%20behavior.md)
 
+## Sideways slide at touchdown
+
+After a 900 on Crow's Nest, Zoe moved sideways at touchdown and slid
+back over the next few frames. Her orientation stayed continuous. The
+[landing blend](../gameplay/Airborne%20motion.md#airborne-presentation)
+counted the spin pivot displacement twice. It now starts from the
+rider position recorded after contact.
+
+On Linux at 90 FPS the sideways jump in a 960 × 600 capture went from
+about 22 pixels to less than one pixel between frames. The board kept
+moving downhill through the 900 at both physics rates. The 540 with a
+flip and 720 with two flips also passed at 90 Hz. The camera still moves
+vertically on impact.
+
 ## Spin recovery and rider stutter
 
 On Happiness the rider bounced vertically while the board coordinates

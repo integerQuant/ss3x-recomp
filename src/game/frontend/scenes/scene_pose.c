@@ -226,18 +226,18 @@ static void sampled_bone_matrix(float out[16],const float bone[8])
  _mm_storeu_ps(out+8,_mm_setr_ps(wy+xz,yz-wx,1-xx-yy,0));
  _mm_storeu_ps(out+12,_mm_setr_ps(bone[0],bone[1],bone[2],1));
 }
-static void carry_bone(float carried[8],const float start[8],const struct ssx3_menu_pose_anchor *a,
- const struct ssx3_menu_pose_anchor *b,const float *rotation)
+static void carry_bone(float carried[8],const float start[8],const float origin[4],
+ const float destination[4],const float *rotation)
 {
  float offset[4]={0};
- for(unsigned i=0;i<3;i++)offset[i]=start[i]-a->position[i];
+ for(unsigned i=0;i<3;i++)offset[i]=start[i]-origin[i];
  if(rotation){
   rotate(carried,rotation,offset);
   quaternion_product(carried+4,rotation,start+4);
  }else{
   memcpy(carried,offset,sizeof offset);memcpy(carried+4,start+4,4*sizeof(float));
  }
- for(unsigned i=0;i<3;i++)carried[i]+=b->position[i];
+ for(unsigned i=0;i<3;i++)carried[i]+=destination[i];
  carried[3]=start[3];
 }
 static void reorient_bone(float bone[8],const float pivot[4],const float rotation[4])
@@ -255,6 +255,8 @@ static int sample_pose(const struct ssx3_menu_physics_pose *previous,const struc
  const struct ssx3_menu_pose_snapshot *a=previous->display?previous->display:previous->pose;
  const struct ssx3_menu_pose_snapshot *b=current->display?current->display:current->pose;
  float rotation[4]={0,0,0,1};
+ int landing=returning&&previous->anchor.submode==5&&current->anchor.submode!=5;
+ const float *carry_origin=landing?previous->rider.position:previous->anchor.position;
  int turn=returning&&previous->anchor.submode==current->anchor.submode&&previous->anchor.stance==current->anchor.stance;
  unsigned hips=returning?current->anchor.hips_index_plus_one:0;
  if(hips&&hips!=previous->anchor.hips_index_plus_one)return EINVAL;
@@ -272,7 +274,7 @@ static int sample_pose(const struct ssx3_menu_physics_pose *previous,const struc
   if(hips>a->count||!a->bones||!b->bones)return EINVAL;
   const float *next=b->bones[hips-1];
   float from[4],to[4];
-  carry_bone(pivot,a->bones[hips-1],&previous->anchor,&current->anchor,turn?rotation:NULL);
+  carry_bone(pivot,a->bones[hips-1],carry_origin,current->anchor.position,turn?rotation:NULL);
   sample_coordinates(center,pivot,next,3,alpha);
   int e=ssx3_pose_sample_quaternion(pivot+4,next+4,1,to);if(e)return e;
   e=ssx3_pose_sample_quaternion(pivot+4,next+4,0,from);if(e)return e;
@@ -308,7 +310,7 @@ static int sample_pose(const struct ssx3_menu_physics_pose *previous,const struc
   for(size_t i=0;i<p->count;i++){
    const float *start=a->bones[i];float carried[8];
    if(returning){
-    carry_bone(carried,start,&previous->anchor,&current->anchor,turn?rotation:NULL);
+    carry_bone(carried,start,carry_origin,current->anchor.position,turn?rotation:NULL);
     if(hips)reorient_bone(carried,pivot,align);
     start=carried;
    }

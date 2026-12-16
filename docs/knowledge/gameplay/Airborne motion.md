@@ -48,6 +48,14 @@ heading only within the same stance and movement mode. It aligns the hips
 before blending the limbs, then applies the shared part of the turn around
 the moving hips. Opposite ends of a turn can otherwise pull the limbs
 through the body when blended in world coordinates.
+
+On [touchdown](../behavior/Racing%20and%20Replay%20fixes.md#sideways-slide-at-touchdown)
+the last airborne skeleton already includes the rotation around the hips.
+[Leaving the spin](../../../src/game/player/state/transition.c) folds the
+same pivot offset into the rider position after skeleton composition.
+For the first ground blend, the sampler measures travel from that
+[post-contact position](../../../src/game/player/physics/physics_history.c)
+to the new pose origin. Later steps use the two composition origins.
 A detached board, wipeout, incompatible skeleton, scale change or history
 cut prevents carryover. Rendering samples both endpoints at the view time.
 CPU checks cover both rates, early clip changes, stance reversal, release,

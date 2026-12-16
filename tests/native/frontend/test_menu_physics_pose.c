@@ -1059,13 +1059,16 @@ static int spin_finish(unsigned rate,int landing)
    memcpy(scene->bone_transforms[j],bone,sizeof bone);
   }
   if(!ssx3_menu_scene_update_pose_matrices(scene)||ssx3_menu_scene_physics_prepare(scene,&time,&record))goto done;
-  record.rider.valid=1;
+  record.rider.valid=1;record.rider.position[0]=x;
   record.anchor.valid=1;record.anchor.position[0]=x;record.anchor.orientation[3]=1;
+  if(landing&&!i){record.anchor.position[0]+=32;record.anchor.position[1]-=18;}
   record.anchor.hips_index_plus_one=1;record.anchor.submode=landing&&i?0:5;
   record.anchor.stance=!landing&&i;record.anchor.clip=i?0x120:0x10d;
   if(ssx3_menu_physics_pose_settle(&scene->physics_history.current,&record))goto done;
   if(i&&i<span){
    if(!record.display||record.settle!=i||record.settle_span!=span)goto done;
+   const float *hips=record.display->bones[0];
+   if(fabsf(hips[0]-x)>0.001f||fabsf(hips[1])>0.001f)goto done;
    const float *tip=record.display->bones[1];
    float t=(float)i/span,angle=3.14159265f*t*t*(3-2*t);
    if(fabsf(tip[0]-x-3*cosf(angle))>0.001f||fabsf(tip[1]-3*sinf(angle))>0.001f||
