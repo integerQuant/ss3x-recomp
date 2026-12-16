@@ -1,3 +1,4 @@
+#include "platform/common/frame_profile.h"
 #include "rendering/scene/grid_crowd2d.h"
 #include "replay/grid_replay_object.h"
 #include "grid/class4/controller.h"
@@ -1002,7 +1003,10 @@ int ssx3_wscript_invoke_native(struct ssx3_wscript_process *p,unsigned index,con
   if(!p->actor_services||!p->actor_services->process)return ENODATA;
   struct ssx3_native_game_process_context *process=p->actor_services->process;
   if(!process->frontend||!process->frontend->services)return ENODATA;
-  int e=ssx3_game_services_overlay_request(process->frontend->services,process);if(e)return e;
+  int e=ssx3_game_services_overlay_request(process->frontend->services,process);
+  if(ssx3_frame_profile_enabled())ssx3_frame_profile_log("NATIVE_MESSAGE_CONTACT object=%x player=%d request=%d error=%d\n",
+   p->current_object?p->current_object->draw.lighting_subject.handle:UINT32_MAX,p->selected_player,process->message_center_request,e);
+  if(e)return e;
 
  } else if(index>=101&&index<=104){
   /* 1645D0/1647E0/1649D0/164BC0, indexed by 3045F0. */
@@ -1279,6 +1283,8 @@ int ssx3_wscript_invoke_native(struct ssx3_wscript_process *p,unsigned index,con
    uint32_t slot=characters->active_selections[0];if(slot>=6)return ERANGE;
    result=(data->current_selections[slot].flags&8u)==0;
   }
+  if(ssx3_frame_profile_enabled())ssx3_frame_profile_log("NATIVE_MESSAGE_MARKER object=%x session=%d event=%d enabled=%u\n",
+   p->current_object?p->current_object->draw.lighting_subject.handle:UINT32_MAX,process->game_mode.selection.session,process->game_mode.selection.event,result);
   struct ssx3_world_map_value value={.type=1,.value.bits=result};ssx3_world_map_value_assign(out,&value);return 0;
  } else if(index==32){
   uint32_t words[3]={UINT32_MAX,0,0};

@@ -1,0 +1,127 @@
+# Course entry, Lodge and rider timing
+
+[Known behavior](../Known%20behavior.md) · [Work checklist](../Work%20checklist.md#steam-deck-reliability)
+
+## Opening movies and Settings
+
+The native player enabled its input check only for the game intro. All three
+[opening movies](../../../src/game/frontend/startup/frame.c) now accept the
+same skip controls. Playback, audio completion and cleanup still belong to
+the movie player. A Linux run logged a separate skip for each movie.
+
+[Settings](../../../src/game/rendering/display/fe_video_settings.c) used to poll
+the controller and desktop again after handing an accepted close to the UI.
+It now consumes that update. B from the overview, several subpages, an
+unapplied display edit and a confirmed frame limit change all allowed further
+navigation. The reported loss of input did not reproduce locally before the
+change. Check again with Steam Input.
+
+## Transport and Lodge
+
+A [course sound transition](../../../src/game/audio/gameplay/sound_gameplay_events.c)
+returned busy between the first and second rider loop without leaving a pending
+operation. Both loops now finish through their own backend completion paths.
+The [map handoff](../../../src/game/gameplay/states/state_transition.c) accepts
+both map producers and the same special course reloads that the selection
+logic requests. Ordinary same-course requests still use the restart path.
+
+For a live timed recording, selecting transport while paused could dispatch
+the transition with physics work outstanding. The [simulation](../../../src/game/gameplay/session/simulation_frame.c)
+lets that row finish. The [scheduler](../../../src/game/gameplay/session/schedule.c)
+stops the recording before releasing the clock and transferring input.
+Playback, pending writers and incomplete checkpoints retain their guards.
+
+The Lodge omitted the return action when the player declined saving.
+Both paths now use the [same selection and loading sequence](../../../src/game/frontend/menus/context_factory.c).
+Gameplay filters equipment down to a smaller catalog. A frontend profile reset
+could use that subset and lose valid equipment references. The
+[character service](../../../src/game/frontend/riders/character_process.c)
+retains the complete catalog and prepares all 30 bindings before switching
+back. It keeps the live equipment entries and releases the unused catalog on
+return or shutdown.
+
+Closing gameplay while a cinematic effect was active could leave Press
+Start and later gameplay vertically compressed. The [viewport effect](../../../src/game/gameplay/views/viewport_effect.c)
+now restores the saved factors on release after its last child closes.
+The return to Press Start after the Lodge used the full picture.
+
+## Rider motion
+
+Happiness can request riding on the update that opens Replay recording.
+Waiting for an update without a pending transition missed the start of the
+90 Hz recording. This path now checks the pending transition, roster and
+recording readiness together. The authored 60 Hz logic clock stays intact.
+
+The [player renderer](../../../src/game/player/manager/draw.c) samples the
+camera and all riders at one instant. At 90 FPS and 90 Hz the camera history
+occasionally ended before the requested fraction of a step. This produced
+a short movement followed by a longer one. Matching rates now use the step
+boundary. At other supported high rates, adjacent presentation slots can keep
+the previous phase within the same physics interval and a quarter of one
+presentation period. A gap or change of owner or epoch resets that choice.
+
+On the single-player starting wall the existing opponent shadow cache also
+covers the human during the intro. Countdown keeps the human shadow live.
+The first 325 Snow Jam updates before and after the change showed a median
+of eight and zero extra-frame shadow draws respectively. The initial intro
+averaged 89.9 presentations per second at a 90 FPS limit. These are local
+Linux measurements with 1280 × 800 internal resolution and 2× supersampling.
+They do not establish Steam Deck performance.
+
+## Green Station and the yellow question mark
+
+Riding into Green Station from above takes a different path from transport.
+It switches directly from state 4 to 11, clears the pending request and
+resets Replay. The timed simulation kept its player references, blocking
+the next roster rebuild. The [game module](../../../src/game/gameplay/session/production_game_module.c)
+now releases the simulation after the last complete update. During ordinary
+riding in the loaded area, the existing camera and rider histories supply
+extra views. This section measured 60.0 FPS over 51.6 seconds before the
+presentation change and 89.99 FPS over 36.5 seconds afterward at a 90 FPS
+limit. The original input and game logic rates remain in place.
+
+The yellow question mark sits above the transport drop-off. The global
+object selects an eligibility script and a separate contact script. This
+interaction is independent of the green and white challenge prompts.
+The [nearby impact query](../../../src/game/physics/contacts/nearby_impact.c)
+was passing the caller's false argument directly to the object filter.
+The original query maps false to selector 1 and true to selector 2.
+Zero skipped the custom collision box even though the marker was enabled.
+With the original selection restored, the rider triggered the marker and
+opened FAQ 1, message 37, about unlocking other peaks. B returned to the
+message list and a second B resumed riding.
+
+## Local verification
+
+The Linux run used an isolated profile, Remix, controller input and a
+90 FPS limit. Normal menu navigation reached every Single Event choice
+available on a fresh Peak 1 profile.
+
+| Mode | Entries checked |
+| --- | --- |
+| Race | Snow Jam, Metro-City, Happiness |
+| Freestyle | R&B, Crow's Nest, The Junction, Happiness Jam |
+| Conquer the Mountain | Happiness, Green Station, Blue Station, Lodge on Peak 1 |
+
+These checks cover loading, reaching gameplay and leaving. They do not
+qualify race completion, later peaks, all unlocks or actual Deck performance.
+The checks spanned several builds. Repeat on SteamOS with Steam Input and
+both supported physics rates. Include saving to a disposable profile.
+
+At 90 Hz physics the old sequence sometimes drew the same step twice,
+then skipped one. The counter could still read 90 FPS. A live update now
+waits for its next required physics step when the preceding presentation
+already used the current one. Input still wakes the loop. Playback, paused
+screens and other frame limits keep their own scheduling.
+
+| Happiness Race at 90 FPS | Samples per rider | Non-increasing timestamps |
+| --- | ---: | ---: |
+| 90 Hz before the scheduling correction | 1,058 | 96 |
+| 90 Hz with the correction | 1,112 | 0 |
+| 60 Hz with the sampling correction | 1,510 | 0 |
+
+The final build passed both Happiness checks. A separate run measured 90.02 FPS over 31 seconds
+entering Green Station and 90 FPS over the first 20 seconds of riding after
+leaving the Lodge. A brief transition into Career stayed near 60 FPS.
+Metro-City and R&B each had one repeated sample at the countdown handoff.
+These samples measure timing. They cannot rule out all visible stutter.

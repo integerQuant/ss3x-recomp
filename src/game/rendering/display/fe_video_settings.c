@@ -397,7 +397,8 @@ static int poll_context(struct video_context *v)
  if(v->closing&&s.phase==SSX3_HOST_VIDEO_IDLE){
   e=ssx3_host_video_settings_revert(backend(v),s.generation);if(e){v->error=e;return 0;}
   if(v->context.base.engine->first_primary_context==&v->context.base){v->closing=0;
-   if(ssx3_ui_engine_request_close_primary(v->context.base.engine,1)!=SSX3_UI_ENGINE_OK)v->error=EIO;}}
+   if(ssx3_ui_engine_request_close_primary(v->context.base.engine,1)!=SSX3_UI_ENGINE_OK)v->error=EIO;
+   return 1;}}
  else if(v->closing&&s.phase!=SSX3_HOST_VIDEO_CLOSING)close_request(v,&s);
  return 0;
 }
@@ -525,7 +526,8 @@ static int desktop_input(struct video_context *v,struct ssx3_native_ui_input *in
 static int input(struct ssx3_native_ui_input *in,struct ssx3_ui_context *base)
 {
  if(!in||!base)return 0;struct video_context *v=(void *)base;struct ssx3_host_video_snapshot s;int e=refresh(v,&s);if(e){v->error=e;return 0;}
- poll_context(v);int used=0,error=0;if(!desktop_input(v,in,&s,&used,&error)){if(!base->engine->native_error)base->engine->native_error=error?error:EIO;return 0;}
+ if(poll_context(v))return 1;
+ int used=0,error=0;if(!desktop_input(v,in,&s,&used,&error)){if(!base->engine->native_error)base->engine->native_error=error?error:EIO;return 0;}
  if(used)return 1;
  return ssx3_native_ui_input_fe_update(in,base);
 }

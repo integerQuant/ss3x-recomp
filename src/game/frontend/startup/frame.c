@@ -63,10 +63,11 @@ static int open_movie(struct ssx3_native_first_state *s)
    if(!((configuration->current.flags>>22)&7u)){
     intro_dj=sound->intro_voice_available!=0;sound->intro_voice_available=0;
    }
-   selected=4;s->movie_pending=1;
+   selected=4;
    s->movie_path=intro_dj?"data\\movies\\intro_dj.mad":"data\\movies\\intro.mad";
   }
   if(!selected)return ENOTSUP;
+  s->movie_pending=1;
   *p->movie_requests=requests&~selected;p->movie_current=selected;s->movie_open_phase=3;
  }
  if(s->movie_open_phase==3){
@@ -188,6 +189,7 @@ struct ssx3_native_game_state_result ssx3_native_first_state_update(struct ssx3_
    if(s->movie_pending){stage="movie skip input";error=skip_movie(p,&finished);if(error)goto fail;}
   }
   if(finished){
+   if(ssx3_frame_profile_enabled())ssx3_frame_profile_log("NATIVE_STARTUP_MOVIE id=%u skipped=%d\n",(unsigned)p->movie_current,!s->movie->complete);
    stage="movie retirement";
    if(!ssx3_native_movie_close(&s->movie,&error)){if(!error)error=EIO;goto fail;}
    if(error)goto fail;

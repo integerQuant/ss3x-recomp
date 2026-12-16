@@ -7,6 +7,7 @@ still requires investigation before removing its guard.
 
 ## Corrections by subject
 
+- [Course entry, Lodge and rider timing](behavior/Course%20entry%20and%20rider%20timing.md)
 - [Host and installation fixes](behavior/Host%20and%20installation%20fixes.md)
 - [Presentation and audio fixes](behavior/Presentation%20and%20audio%20fixes.md)
 - [Save and playback fixes](behavior/Save%20and%20playback%20fixes.md)

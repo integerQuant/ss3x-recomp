@@ -156,7 +156,9 @@ static int update_frame(struct production_module *m,int *completed)
   e=ssx3_gameplay_schedule_input_begin(g);if(e)return update_frame_error(g,e,(e==EAGAIN||e==EBUSY)&&!g->schedule.error);
   if(!g->schedule.active&&!g->schedule.starting&&!g->update_frame.handoff_generation&&g->schedule.frame_limit>60&&
      g->state_service.current_present&&!g->state_service.pending&&!g->state_service.entry_incomplete&&
-     (g->state_service.current==3||g->state_service.current==4)&&(g->players->state==4||g->players->state==5)){
+     (g->state_service.current==3||g->state_service.current==4||
+      (g->state_service.current==11&&g->state_service.phase_present&&g->course_phase.state==5&&!g->course_phase.leaving))&&
+     (g->players->state==4||g->players->state==5)){
    g->schedule.presentation_active=g->schedule.row_active=1;
    g->schedule.camera_mask=g->schedule.aligned=0;
   }else if(!g->schedule.active)ssx3_gameplay_presentation_reset(&g->schedule);
@@ -208,6 +210,9 @@ static int update_frame(struct production_module *m,int *completed)
   int highlight=g->replay&&g->replay->state==0&&g->replay->statistics_request_60e&&g->replay->highlight_active&&
     !g->replay->input_gate_601&&!g->replay->input_gate_602&&g->replay->physical_inputs.count;
   int transition=g->state_service.pending;
+  if(g->state_service.current_present&&g->state_service.current==11&&g->state_service.previous_present&&
+     g->state_service.previous==4&&!g->state_service.entry_incomplete&&!g->players->domain_timing.playback)
+   transition=11;
   if(g->schedule.active&&!g->schedule.releasing&&g->update_frame.physics_allowed&&!highlight&&
      transition==4&&g->state_service.current==3){
    e=ssx3_gameplay_schedule_race_admit(g);if(e)return update_frame_error(g,e,0);
@@ -383,7 +388,7 @@ static int timing_boundary(struct production_module *m,int completed)
   fprintf(stderr,"NATIVE_SIM_DEFERRED requested=90 phase=%d replay=%d reason=recording_already_open\n",g->players->state,r->state);
   m->timing_deferred=1;
  }
- if(!completed||!r||loop->next||g->state_service.pending||g->state_service.entry_incomplete||
+ if(!completed||!r||loop->next||(g->state_service.pending&&!ssx3_gameplay_schedule_direct_start(g))||g->state_service.entry_incomplete||
     g->pause_restart_inflight||g->process->camera.frame_flags||g->update_frame.handoff_generation||
     g->replay_restore_damaged||g->replay_restore_active||r->timed_position||r->resume_epoch){
   ssx3_gameplay_presentation_reset(s);return 0;
@@ -748,9 +753,13 @@ static int deadline(struct ssx3_native_game_state *s,uint64_t *value,int *armed,
   const struct ssx3_player_domain_timing *domain=&g->players->domain_timing;
   if(domain->owner==schedule&&!domain->error&&!domain->closing&&!domain->input_terminal&&
      domain->generation==g->players->physics_generation&&domain->epoch==g->players->physics_epoch&&
-     domain->clock.completed==schedule->committed&&g->players->physics_steps==schedule->committed)
+     domain->clock.completed==schedule->committed&&g->players->physics_steps==schedule->committed){
    *present_after=ssx3_native_present_after(&schedule->present_window,&domain->clock,domain->generation,
     domain->epoch,schedule->input_row,schedule->frame_limit);
+   if(*armed==SSX3_DEADLINE_REPLAY_STEP&&!domain->playback&&schedule->frame_limit==schedule->physics_hz&&
+      schedule->presented_step&&schedule->presented_step==schedule->committed&&!g->state_service.pending)
+    *present_after=*value;
+  }
  }
  if(!e&&*armed==SSX3_DEADLINE_NONE&&m->physics_request==90)*armed=SSX3_DEADLINE_SEEDED;
  return e;

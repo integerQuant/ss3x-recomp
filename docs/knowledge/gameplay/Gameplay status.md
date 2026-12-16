@@ -126,17 +126,12 @@ Physical feedback, disconnect/reconnect and complete normal shutdown remain open
   pauses its music sequence until the movie completes. No missing soundtrack
   join has been demonstrated. The authored introduction Script groups are queued
   behind the movie, and Sound/Speech updates run on both movie and ordinary draws.
-- Crossing the floating 3D question-mark tip produces no apparent response.
-  Event approach skips the expected intro. Authentic hub/course Script metadata
-  contains five paired challenge-prompt producers. Challenge construction, request
-  and failure gates incorrectly used a copied character-mode snapshot; they now
-  read the live mode, including course entry and Replay return. Prompt registration
-  retains the queued message on failure. These changes are source-reviewed and
-  production-title compiled; the exact crossed object and missing event-intro cause
-  remain unproved, so both observed reports remain open. Authentic name/model joins
-  identify the known contact pair as green/white challenge markers. The named
-  question-mark object uses a separate global model; ABC1 has no direct reference
-  to it in its object table. Indirect use and the owner-observed object remain unknown.
+- The [yellow question mark above Green Station](../behavior/Course%20entry%20and%20rider%20timing.md#green-station-and-the-yellow-question-mark)
+  now opens the FAQ in the Message Center. The global object uses a custom
+  collision box and its own contact script. The five paired green and white
+  challenge prompts use different scripts. They read the live game mode
+  and keep messages queued on registration failure. The separate event
+  approach that skips its expected introduction remains open.
 - The **trick-boost pickup** makes the rider transparent with a purple wireframe
   aura. A reversed pair of native rider-effect flags applied its special raster
   to the wrong mesh groups; their original argument order is restored. The

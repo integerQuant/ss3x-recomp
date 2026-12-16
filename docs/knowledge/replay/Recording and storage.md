@@ -7,7 +7,10 @@
 The [scheduler](../../../src/game/gameplay/session/schedule.c) accepts
 a guarded recording start after the original transition from Replay state 11
 to 12. State two can put Player in state three at this boundary. A countdown
-can instead leave Player in state four. Entry requires a completed Player
+can instead leave Player in state four. Without a countdown, a pending
+transition from state three to four is eligible at Replay state 12 when
+the timed roster checks pass and no course phase is active or pending.
+Entry requires a completed Player
 pose, empty Replay channels, all ten available frames and no outstanding loans.
 It never discards a previous recording to switch clocks.
 

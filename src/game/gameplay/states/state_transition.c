@@ -219,15 +219,18 @@ int ssx3_gameplay_state_abort_four_from_three(struct ssx3_native_gameplay_state 
 
 /* CAC90's state-11 arm and D5E70. Phase callbacks and previous state-11
  * updates are separate methods, so they remain admitted only with backing. */
+static int special_course(int32_t course)
+{return course>=14&&course<=16;}
 static int state14_course_transport_ready(const struct ssx3_native_gameplay_state *g)
 {
  if(!g||!g->course||!g->state_service.current_present||g->state_service.current!=14||
-    !g->state_fourteen.active||g->state_fourteen.argument!=1||g->state_fourteen.phase!=3||
+    !g->state_fourteen.active||(g->state_fourteen.argument!=1&&g->state_fourteen.argument!=2)||g->state_fourteen.phase!=3||
     !g->state_fourteen.preload_owned||g->state_fourteen.preload_started||!g->state_fourteen.script||
     !g->course->requests.transition_caller_active||g->course->requests.transition_state!=1||
     g->state_fourteen.target!=g->course->mapping.selection||g->state_service.course_transition_stage!=1)return 0;
  int32_t course=g->process->game_mode.selection.course;
- return course>=0&&course<23&&g->state_fourteen.target!=g->process->game_mode.map_catalog.course_id[course];
+ if(course<0||course>=23)return 0;
+ return special_course(g->state_fourteen.target)||g->state_fourteen.target!=g->process->game_mode.map_catalog.course_id[course];
 }
 static int request_eleven(struct ssx3_native_gameplay_state *g)
 {
@@ -983,7 +986,7 @@ int ssx3_gameplay_state_update_fourteen(struct ssx3_native_gameplay_state *g)
   if(g->state_fourteen.update_stage==1||g->state_fourteen.update_stage==5){int present=0;e=ssx3_game_services_kind_access(services,0,&present);if(e)return e;if(!present)return ENODATA;
    int32_t course=g->process->game_mode.selection.course;if(course<0||course>=23||!g->process->game_mode.prepared)return ENODATA;
    int32_t current=g->process->game_mode.map_catalog.course_id[course],target=g->state_fourteen.target;
-   int target_special=target>=14&&target<=16,current_special=current>=14&&current<=16;
+   int target_special=special_course(target),current_special=special_course(current);
    if(current==target&&!target_special)g->state_fourteen.update_stage=2;
    else {if(target_special&&!g->process->game_mode.selection.session)g->state_fourteen.ready=0;
     g->state_fourteen.fade=!target_special&&!current_special;g->state_fourteen.update_stage=4;}}

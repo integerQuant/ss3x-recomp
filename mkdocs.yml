@@ -83,6 +83,7 @@ nav:
   - Implementation gaps: knowledge/Implementation gaps.md
   - Known behavior:
       - Overview: knowledge/Known behavior.md
+      - Course entry and rider timing: knowledge/behavior/Course entry and rider timing.md
       - Host and installation fixes: knowledge/behavior/Host and installation fixes.md
       - Presentation and audio fixes: knowledge/behavior/Presentation and audio fixes.md
       - Save and playback fixes: knowledge/behavior/Save and playback fixes.md

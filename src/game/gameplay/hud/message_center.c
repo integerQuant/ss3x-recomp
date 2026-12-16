@@ -1,3 +1,4 @@
+#include "platform/common/frame_profile.h"
 #include "gameplay/hud/message_center.h"
 #include "audio/process/sound_cancel_outcome.h"
 #include "gameplay/session/owner.h"
@@ -419,7 +420,9 @@ static int message_apply(struct ssx3_ui_context *base,int requested,int *error)
    if(id==37){position=(int32_t)i;break;}}
   if(!ssx3_ui_menu_select_index(menu,position<0?255:(uint8_t)position,error))return 0;
   if(!ssx3_ui_node_set_active(m->menu,1,error))return 0;
-  e=message_open_popup(m,37,UINT32_MAX);if(e){*error=e;return 0;}return 1;
+  e=message_open_popup(m,37,UINT32_MAX);
+  if(ssx3_frame_profile_enabled())ssx3_frame_profile_log("NATIVE_MESSAGE_POPUP mode=%d item=37 error=%d\n",m->mode,e);
+  if(e){*error=e;return 0;}return 1;
  }
  return ssx3_ui_node_set_active(m->menu,1,error);
 }

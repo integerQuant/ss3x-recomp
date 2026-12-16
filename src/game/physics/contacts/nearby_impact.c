@@ -19,7 +19,7 @@ int ssx3_player_nearby_collect_impacts(const struct ssx3_player_nearby_query *ne
  int e=ssx3_player_nearby_functional(nearby);if(e)return e;
  e=ssx3_player_world_query_initialize(q,body,&owner->surfaces,owner->world->render->zero_vector,zero_direction);
  if(e)return e;
- q->object_filter=0; /* 28FF8 pushes the real all-material selector. */
+ q->object_filter=1;
  for(int32_t i=0;i<nearby->object_count;i++){
   struct ssx3_grid_object *object=nearby->objects[i];if(!object)return ENODATA;
   uint32_t flags=object->spatial.kind;

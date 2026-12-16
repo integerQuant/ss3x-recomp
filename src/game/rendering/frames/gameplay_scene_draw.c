@@ -1,3 +1,4 @@
+#include "replay/replay_owner.h"
 #include "gameplay/ui/overlay.h"
 #include "rendering/frames/drain.h"
 #include "player/presentation/presentation.h"
@@ -410,8 +411,8 @@ int ssx3_native_gameplay_scene_draw(struct ssx3_native_gameplay_state *g)
     uint32_t total=0,distance=0,remaining=0,position[3]={0};int32_t segment=-1;
     if(known){memcpy(&total,&progress->geometry->total_distance,4);memcpy(&distance,&progress->rows[i].distance,4);segment=progress->rows[i].segment;}
     memcpy(&remaining,&player->track.course_remaining,4);memcpy(position,player->motion.position,sizeof position);
-    ssx3_frame_profile_log("NATIVE_COURSE_MARKER gameplay=%llu renderer=%llu course=%llu cycle=%u monotonic_ns=%llu player=%d player_tick=%u manager_state=%d transition=%u progress_known=%u progress_dirty=%u segment=%d total_bits=%08x distance_bits=%08x remaining_bits=%08x x_bits=%08x y_bits=%08x z_bits=%08x\n",
-     (unsigned long long)(uintptr_t)g,(unsigned long long)(uintptr_t)r,(unsigned long long)(uintptr_t)g->course,r->frame_sequence,(unsigned long long)end.wall_ns,i,g->players->tick,g->players->state,g->scene_frame.transition,known,progress->rows[i].dirty,segment,total,distance,remaining,position[0],position[1],position[2]);
+    ssx3_frame_profile_log("NATIVE_COURSE_MARKER gameplay=%llu renderer=%llu course=%llu cycle=%u monotonic_ns=%llu player=%d player_tick=%u manager_state=%d transition=%u progress_known=%u progress_dirty=%u segment=%d total_bits=%08x distance_bits=%08x remaining_bits=%08x x_bits=%08x y_bits=%08x z_bits=%08x state=%d pending=%d replay=%d course_phase=%d course_stage=%d flags=%u\n",
+     (unsigned long long)(uintptr_t)g,(unsigned long long)(uintptr_t)r,(unsigned long long)(uintptr_t)g->course,r->frame_sequence,(unsigned long long)end.wall_ns,i,g->players->tick,g->players->state,g->scene_frame.transition,known,progress->rows[i].dirty,segment,total,distance,remaining,position[0],position[1],position[2],g->state_service.current,g->state_service.pending,g->replay?g->replay->state:-1,g->course_phase.state,g->state_service.course_state,g->process->camera.frame_flags);
    }
   }
  }

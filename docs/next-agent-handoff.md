@@ -7,6 +7,16 @@ and [plan](knowledge/Development%20plan.md). The owner handles gameplay.
 Handle frontend work personally. Menu passes are complete. Preserve media,
 saves, installed title, recovery archives and unrelated sky notes. Local commits only.
 
+## Steam Deck reliability
+
+The owner requested local Linux testing of the Deck reports. See
+[course entry, Lodge and rider timing](knowledge/behavior/Course%20entry%20and%20rider%20timing.md)
+for verified routes and limitations. Check Steam Input after Settings,
+the two Happiness physics rates and Snow Jam wall frame times on a Deck.
+Complete the later peaks with legitimate progress. Keep the separate
+challenge event-intro investigation open. No further launch or release is
+authorized by this note.
+
 ## Portable setup
 
 The [ss3x-recomp installers](knowledge/host/Native%20installation.md#portable-setup)

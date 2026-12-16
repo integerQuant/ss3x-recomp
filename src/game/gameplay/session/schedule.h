@@ -15,7 +15,7 @@ struct ssx3_gameplay_schedule {
  uint64_t presentation_generation,presentation_epoch;
  uint32_t boundary_tick;uint64_t boundary_input_end,boundary_input_row,boundary_generation,boundary_epoch;
  uint64_t cutoff_ns,sequence,world_before,committed;
- uint64_t input_end,input_row;
+ uint64_t input_end,input_row,presented_step;
  struct ssx3_game_view_history cameras;
  struct ssx3_player_effect_history *effects;
  const struct ssx3_replay_frame *checkpoint_writer;
@@ -36,6 +36,7 @@ struct ssx3_gameplay_schedule {
 };
 void ssx3_gameplay_presentation_reset(struct ssx3_gameplay_schedule *);
 void ssx3_gameplay_presentation_update(struct ssx3_native_gameplay_state *,uint64_t,uint64_t,uint64_t);
+int ssx3_gameplay_schedule_direct_start(const struct ssx3_native_gameplay_state *);
 int ssx3_gameplay_schedule_start90(struct ssx3_native_gameplay_state *,int *);
 int ssx3_gameplay_schedule_deadline(struct ssx3_native_gameplay_state *,uint64_t *,int *);
 int ssx3_gameplay_schedule_step(struct ssx3_native_gameplay_state *,int *);
