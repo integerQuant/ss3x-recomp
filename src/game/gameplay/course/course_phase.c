@@ -122,7 +122,7 @@ static void career_music_source(void *value)
   if(child.cleanup_error&&!p->retirement_error)p->retirement_error=child.cleanup_error;
   if(child.completed)p->career_music_owned=0;else call->pending=child.pending&&!child.operation_error&&!child.cleanup_error;return;
  }
- int retained=0;call->error=ssx3_sound_gameplay_load_program_owned_continue(sound,4,401,p,&retained,&child);
+ int retained=0;call->error=ssx3_sound_gameplay_load_program_owned_continue(sound,4,1,p,&retained,&child);
  p->career_music_owned=retained;
  if(child.operation_error&&!p->retirement_operation_error)p->retirement_operation_error=child.operation_error;
  if(child.cleanup_error&&!p->retirement_error)p->retirement_error=child.cleanup_error;
@@ -397,12 +397,22 @@ static int phase_release_script(struct ssx3_native_gameplay_state *g,struct ssx3
  if(leave)p->state=5;
  p->entry_stage=p->leaving=p->update_stage=p->course_reset_kind=0;p->transport_loan=0;memset(&p->course_caller_advance,0,sizeof p->course_caller_advance);return 0;
 }
+int ssx3_gameplay_course_phase_from_ride(const struct ssx3_native_gameplay_state *g)
+{
+ if(!g||!g->state_service.current_present||g->state_service.current!=11||
+    !g->state_service.previous_present||g->state_service.previous!=4||g->course_phase.transport_loan)return 0;
+ if(!g->state_service.phase_present)
+  return g->state_service.phase_pending==10&&!g->course_phase.script;
+ return g->state_service.phase==10&&!g->state_service.phase_pending&&
+        g->course_phase.script&&g->course_phase.script==g->script_channels;
+}
 static int shutdown_phase_channels(struct ssx3_native_gameplay_state *g,struct ssx3_gameplay_course_phase *p,int *done)
 {
  *done=0;if(!g||!p||!g->process)return EINVAL;if(!p->script){int e=career_retire(g,p);if(e)return e;*done=1;return 0;}
  if(g->state_service.current_present&&(!g->module_stop_active||
     (g->state_service.current!=10&&g->state_service.current!=1&&
-     !(p->transport_loan&&(g->state_service.current==11||g->state_service.current==14)))))return EBUSY;
+     !(p->transport_loan&&(g->state_service.current==11||g->state_service.current==14))&&
+     !(p==&g->course_phase&&ssx3_gameplay_course_phase_from_ride(g)))))return EBUSY;
  if(g->state_service.entry_incomplete||g->state_service.state_one_stage||g->state_service.state_one_update_stage||
     g->state_service.state_one_source_owner||g->state_service.state_one_update_error)return EBUSY;
  struct ssx3_native_script_runtime *r=p->script;if(g->script_channels!=r)return EINVAL;

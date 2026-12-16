@@ -318,13 +318,11 @@ static int channel_activate(struct ssx3_native_script_runtime *r,unsigned index,
  return 0;
 }
 int ssx3_script_course_activate(struct ssx3_native_script_runtime *r,unsigned index,const struct ssx3_script_selection_services *services)
-{return channel_activate(r,index,services,0);}
-int ssx3_script_course_activate_live(struct ssx3_native_script_runtime *r,unsigned index,const struct ssx3_script_selection_services *services)
 {
- if(!r||!services||!r->course.channels_constructed||index>=2)return EINVAL;
+ if(!r||!services||!services->render||!r->course.channels_constructed||index>=2)return EINVAL;
  struct ssx3_script_channel *ch=&r->course.channels[index];if(ch->owner!=r||ch->queue_read>=5||ch->queue_write>=5)return EINVAL;
  if(ch->cancel_all_active||ch->cancel_stage)return EBUSY;
- if(ch->activation_stage)return channel_activate(r,index,services,0);
+ if(ch->activation_stage&&ch->activation_stage!=2)return channel_activate(r,index,services,0);
  if(ch->state==1){if(!ch->queue_full&&ch->queue_read==ch->queue_write)return ENODATA;struct ssx3_script_channel_item *item=&ch->queue[ch->queue_read];
   if(item->filter_group>28)ch->state=2;
   else {if(item->handle<0||item->handle>=16)return EINVAL;struct ssx3_native_script_context *context=&r->contexts[item->handle];int native=0;
@@ -940,7 +938,7 @@ int ssx3_script_course_transition_begin(struct ssx3_native_gameplay_state *g,str
  if(op->stage==3){if(!first&&!op->renderer_written){if(!g->world->render->renderer){e=ENODATA;goto append_failed;}g->world->render->renderer->skip_present_once=1;op->renderer_written=1;}
   int single=g->players->human_count==1;e=transport_append(r,ch,op,&selection,first?(single?20:21):(single?14:15),8,!first&&single);if(e)goto append_failed;op->stage=4;}
  r->frame_services=NULL;
- if(op->stage==4){e=ssx3_script_course_activate_live(r,1,&selection);if(e)goto failed;op->stage=5;}
+ if(op->stage==4){e=ssx3_script_course_activate(r,1,&selection);if(e)goto failed;op->stage=5;}
  if(op->stage==5){int pending=0;e=ssx3_script_course_play_attempt(r,1,0,1,&selection,&pending);if(e){op->pending=pending;goto failed;}op->stage=6;}
  if(op->stage==6){struct ssx3_native_game_audio *audio=g->process->frontend->audio;
   if(!audio||!audio->owner){e=ENODATA;goto failed;}
@@ -1669,5 +1667,5 @@ int ssx3_script_course_wscript_command(struct ssx3_native_gameplay_state *g,int3
    }
   }
  }
- return ssx3_script_course_activate_live(r,0,&selection);
+ return ssx3_script_course_activate(r,0,&selection);
 }

@@ -23,7 +23,7 @@
 #include <stdlib.h>
 struct ssx3_fe_lodge {struct ssx3_fe_ui_context context;struct ssx3_fe_lodge **slot;struct ssx3_native_first_state *frontend;
  struct ssx3_ui_screen *screen;struct ssx3_ui_context *successor;struct ssx3_autoload_popup *confirm[2];struct ssx3_fe_profile_context *profile;
- unsigned phase,transfer,dialog,modal_phase;int saved,accepted,pending_second;};
+ unsigned phase,transfer,dialog,modal_phase,return_phase;int saved,accepted,pending_second;};
 static const struct ssx3_ui_context_ops ops;
 static int destroy(struct ssx3_ui_context_owner *owner,struct ssx3_ui_context *base)
 {struct ssx3_fe_lodge *o=(void *)base;if(!o||owner!=&o->frontend->context_owner)return 0;int e=0;return ssx3_fe_lodge_close(&o,&e);}
@@ -83,6 +83,7 @@ static int notice(struct ssx3_ui_context *b,struct ssx3_ui_object *v,uint32_t co
   struct ssx3_ui_context *child=ssx3_fe_profile_context_ui(o->profile);enum ssx3_ui_engine_status status=ssx3_ui_engine_register_primary(b->engine,child);
   if(status!=SSX3_UI_ENGINE_OK){*error=b->engine->native_error?b->engine->native_error:EINVAL;return 0;}o->profile=NULL;return 1;}
  if(!o->transfer){if(!action(o,"TransitionOut",error))return 0;o->transfer=1;}
+ if(!command)return ssx3_fe_delegate_return_from_lodge(o->frontend,&o->return_phase,error);
  if(o->transfer==1){if(!ssx3_fe_delegate_create_next(o->frontend,b,command,&o->successor,error))return 0;if(!o->successor){o->transfer=0;return 1;}o->transfer=2;}
  if(o->transfer==2){enum ssx3_ui_engine_status status=ssx3_ui_engine_register_primary(b->engine,o->successor);if(status!=SSX3_UI_ENGINE_OK){*error=b->engine->native_error?b->engine->native_error:EINVAL;return 0;}o->transfer=3;}return 1;
 }

@@ -56,7 +56,7 @@ enum ssx3_bolt_result ssx3_bolt_catalog_decode(struct ssx3_bolt_catalog *,const 
 enum ssx3_bolt_result ssx3_bolt_catalog_load(struct ssx3_bolt_catalog *,struct ssx3_native_file_channel *,const int *live_priority);
 /* Real decoded-memory teardown after loading/file ownership has retired. */
 /* Replace decoded arrays after all equipment bindings have been staged. */
-enum ssx3_bolt_result ssx3_bolt_catalog_replace(struct ssx3_bolt_catalog *,struct ssx3_bolt_catalog *);
+enum ssx3_bolt_result ssx3_bolt_catalog_exchange(struct ssx3_bolt_catalog *,struct ssx3_bolt_catalog *);
 enum ssx3_bolt_result ssx3_bolt_catalog_close_decoded(struct ssx3_bolt_catalog *);
 enum ssx3_bolt_result ssx3_bolt_catalog_close(struct ssx3_bolt_catalog *,struct ssx3_native_file_channel *);
 #endif

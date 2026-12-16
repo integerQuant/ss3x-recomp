@@ -70,32 +70,7 @@ static int return_back(struct ssx3_save_context_base *b,int *error)
  struct ssx3_fe_profile_context *p=(void *)b;
  struct ssx3_native_first_state *f=b->frontend;
  if(p->continuation==1){
-  struct ssx3_native_first_state_process *process=f->process;
-  struct ssx3_game_services_owner *services=process->services;
-  if(!process->startup_flag){*error=EINVAL;return 0;}
-  if(p->return_phase==0){int result=0;
-   if(!ssx3_game_services_mode_category(services,4,&result,error))return 0;
-   p->return_phase=1;
-  }
-  if(p->return_phase==1){int result=0;
-   if(!ssx3_game_services_mode_event(services,12,&result,error))return 0;
-   p->return_phase=2;
-  }
-  if(p->return_phase==2){uint32_t value;int32_t course;
-   if(!ssx3_game_services_selection_filter_value(services,0,&value,error))return 0;
-   memcpy(&course,&value,sizeof course);
-   if(!ssx3_game_services_mode_course(services,course,error))return 0;
-   p->return_phase=3;
-  }
-  if(p->return_phase==3){*process->startup_flag=1;p->return_phase=4;}
-  if(p->return_phase==4){
-   if(!ssx3_game_services_restore_active_selection_snapshot(services,error))return 0;
-   p->return_phase=5;
-  }
-  if(p->return_phase==5){
-   if(!ssx3_fe_delegate_start_game(f,error))return 0;
-   p->return_phase=6;
-  }
+  if(!ssx3_fe_delegate_return_from_lodge(f,&p->return_phase,error))return 0;
   b->flag_46d=1;return 1;
  }
  if(p->continuation==2){

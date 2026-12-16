@@ -48,6 +48,7 @@ static struct ssx3_game_effect_result destroy(struct ssx3_game_effect_node *n)
  if(!o->game||o->game->viewport_effect!=o||!o->renderer||!o->renderer->viewport_limit_borrowers)
   return (struct ssx3_game_effect_result){.native_error=EINVAL};
  if(o->children)return (struct ssx3_game_effect_result){.native_error=EBUSY};
+ if(o->state)write_state(o->renderer,&o->saved);
  ssx3_game_effect_node_remove(n);o->game->viewport_effect=NULL;
  --o->renderer->viewport_limit_borrowers;free(o);
  return (struct ssx3_game_effect_result){.consumed=1};

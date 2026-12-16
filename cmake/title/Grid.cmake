@@ -32,6 +32,7 @@ set(grid_actors
   "${SSX3_NATIVE_GAME_DIR}/grid/world/view_frustum.c"
   "${SSX3_NATIVE_GAME_DIR}/grid/actors/actor_process.c"
   "${SSX3_NATIVE_GAME_DIR}/grid/actors/actor_draw.c"
+  "${SSX3_NATIVE_GAME_DIR}/grid/actors/draw_history.c"
   "${SSX3_NATIVE_GAME_DIR}/grid/effects/impulse_attachment.c"
   "${SSX3_NATIVE_GAME_DIR}/grid/motion/roller_controller.c"
   "${SSX3_NATIVE_GAME_DIR}/grid/effects/attachment_extra.c"

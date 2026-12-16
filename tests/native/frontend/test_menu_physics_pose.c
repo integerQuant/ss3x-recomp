@@ -1,3 +1,4 @@
+#include "grid/actors/draw_history.h"
 #include "gameplay/views/view.h"
 #include "gameplay/views/layout.h"
 #include "gameplay/session/owner.h"
@@ -373,22 +374,34 @@ static int sampled_views(void)
      ssx3_game_view_history_frame(&resume,1016666667,0,92,90,anchor,&sample)!=EAGAIN||
      ssx3_game_view_history_frame_rate(&resume,1016666667,0,60,61,60,anchor,&sample)!=EAGAIN)return 0;
   if(ssx3_game_view_history_frame(&resume,1016666667,0,91,90,anchor,&sample)||
-     sample.source_ns!=anchor||sample.step!=90||fabsf(sample.alpha-0.25f)>1e-6f||
+     sample.source_ns!=anchor||sample.step!=90||fabsf(sample.alpha-0.5f)>1e-6f||
      sample.views.count!=2||sample.views.camera[1].position[0]!=0)return 0;
   struct ssx3_game_view_history later_camera=resume;
   end=views;end.camera[1].position[0]=80;
   if(ssx3_game_view_history_publish_step(&resume,&end,91,90,basis)||
      ssx3_game_view_history_frame(&resume,1016666667,1,91,90,anchor,&sample)||
-     sample.step!=90||fabsf(sample.alpha-0.25f)>1e-6f||fabsf(sample.views.camera[1].position[0]-20)>1e-4f||
+     sample.step!=90||fabsf(sample.alpha-0.5f)>1e-6f||fabsf(sample.views.camera[1].position[0]-40)>1e-4f||
      ssx3_game_view_history_frame(&resume,1027777778,0,92,90,anchor,&sample)||
-     sample.step!=90||fabsf(sample.alpha-0.75f)>1e-6f||fabsf(sample.views.camera[1].position[0]-60)>1e-4f||
+     sample.step!=90||fabsf(sample.alpha-5.0f/6)>1e-6f||fabsf(sample.views.camera[1].position[0]-200.0f/3)>1e-4f||
      ssx3_game_view_history_frame(&resume,1033333334,0,93,90,anchor,&sample)||
      sample.step!=91||sample.alpha>1e-6f||sample.source_ns!=1011111112)return 0;
   if(ssx3_game_view_history_publish_step(&later_camera,&end,92,90,basis)||
      ssx3_game_view_history_frame(&later_camera,1016666667,0,91,90,anchor,&sample)!=EAGAIN||
      ssx3_game_view_history_frame(&later_camera,1027777778,1,92,90,anchor,&sample)||
-     sample.step!=90||sample.source_ns!=anchor||fabsf(sample.alpha-0.75f)>1e-6f||
-     fabsf(sample.views.camera[1].position[0]-30)>1e-4f)return 0;
+     sample.step!=90||sample.source_ns!=anchor||fabsf(sample.alpha-5.0f/6)>1e-6f||
+     fabsf(sample.views.camera[1].position[0]-100.0f/3)>1e-4f)return 0;
+  for(unsigned lag=0;lag<=1;lag++){
+   struct ssx3_game_view_history countdown={0};
+   if(ssx3_game_view_history_publish_step(&countdown,&views,270-lag,90,basis)||
+      ssx3_game_view_history_publish_step(&countdown,&end,271,90,basis))return 0;
+   uint64_t camera_ns=countdown.elapsed[0];
+   for(unsigned n=1;n<=3;n++){
+    uint64_t elapsed=((270u+n)*UINT64_C(1000000000)+89)/90;
+    if(ssx3_game_view_history_frame(&countdown,elapsed,n!=2,270+n,270,camera_ns,&sample)||
+       sample.step!=270+n/3||fabsf(sample.alpha-(n%3)/3.0f)>1e-6f||
+       fabsf(sample.views.camera[1].position[0]-80*(lag+n/3.0f)/(1+lag))>1e-4f)return 0;
+   }
+  }
   end.controller[1]++;
   if(ssx3_game_view_history_publish_step(&resume,&end,92,90,basis)||resume.count!=1||
      ssx3_game_view_history_frame(&resume,1027777778,0,92,90,anchor,&sample)!=EAGAIN)return 0;
@@ -992,12 +1005,17 @@ static int trick_return(struct ssx3_menu_mesh_scene *scene,unsigned rate,unsigne
   record.rider.valid=1;
   record.anchor.valid=1;record.anchor.position[0]=x;record.anchor.orientation[i?2:3]=1;
   record.anchor.submode=i&&variant==1?(i==1?0:2):5;
-  if(i&&variant>=4)record.anchor.submode=variant==4?7:variant==5?1:8;
+  if(i&&variant>=4&&variant<=6)record.anchor.submode=variant==4?7:variant==5?1:8;
   record.anchor.stance=variant==2&&i;record.anchor.trick_phase=variant==3&&i?5:0;
   record.anchor.clip=!i||variant==3?0x10du:i>1?0x128u:variant==2?0x120u:0x11fu;
+  record.anchor.trick_motion=variant==7||variant==2||variant==1;
+  if(variant==7){
+   record.anchor.trick_phase=!i?2:i==1?5:0;
+   record.anchor.clip=i<2?72:i==2?0x11fu:0x131u;
+  }
   record.rider.position[0]=0;record.rider.orientation[2]=0;record.rider.orientation[3]=1;
   if(ssx3_menu_physics_pose_settle(&scene->physics_history.current,&record))goto done;
-  if(i&&i<span&&variant!=6){
+  if(i&&i<span&&variant<6){
    float t=(float)i/span,expected=x-(1-t)*(1-t)*(1+2*t);
    if(!record.display||record.settle!=i||fabsf(record.display->bones[0][0]-expected)>0.0001f||
       fabsf(fabsf(record.display->bones[0][6])-1)>0.0001f||record.pose->bones[0][0]!=x||
@@ -1007,13 +1025,104 @@ static int trick_return(struct ssx3_menu_mesh_scene *scene,unsigned rate,unsigne
   if(variant==6&&i==1){ok=1;goto done;}
   if(i==2&&ssx3_menu_scene_physics_pair(scene,&a,&b))goto done;
  }
- if(ssx3_menu_scene_physics_cut(scene)||!a.display||!b.display||
+ if(ssx3_menu_scene_physics_cut(scene))goto done;
+ if(variant==7){
+  if(a.display||b.display||ssx3_menu_physics_sample(&a,&b,0.5f,&sample)||
+     fabsf(sample->bones[0][0]-15.0f)>0.0001f)goto done;
+  ok=1;goto done;
+ }
+ if(!a.display||!b.display||
     ssx3_menu_physics_sample(&a,&b,0.5f,&sample)||
     fabsf(sample->bones[0][0]-(a.display->bones[0][0]+b.display->bones[0][0])*0.5f)>0.0001f)goto done;
  ok=1;
 done:
  ssx3_menu_scene_pose_release(&sample);ssx3_menu_physics_pose_release(&record);
  ssx3_menu_physics_pose_release(&a);ssx3_menu_physics_pose_release(&b);return ok;
+}
+static int spin_finish(unsigned rate,int landing)
+{
+ struct ssx3_menu_mesh_scene *scene=NULL;
+ struct ssx3_menu_physics_pose record={0};
+ struct ssx3_native_physics_stamp time={.owner=1,.epoch=3,.rate=rate,.legacy_tick=9};
+ unsigned span=(unsigned)ceilf(3.14159265f*rate/12);
+ int ok=0;
+ if(!ssx3_menu_mesh_scene_construct(&scene))goto done;
+ scene->pose_count=2;scene->pose_current=calloc(2,sizeof *scene->pose_current);
+ scene->scaled_pose=calloc(2,sizeof *scene->scaled_pose);scene->bone_transforms=calloc(2,sizeof *scene->bone_transforms);
+ if(!scene->pose_current||!scene->scaled_pose||!scene->bone_transforms)goto done;
+ scene->ready=1;
+ for(unsigned k=0;k<4;k++)scene->scale[k]=1;
+ for(unsigned i=0;i<=span;i++){
+  time.step=i+1;
+  float x=20.0f*i;
+  for(unsigned j=0;j<2;j++){
+   float bone[8]={x+(i?-3:3)*(float)j,0,0,1,0,0,i?1:0,i?0:1};
+   memcpy(scene->bone_transforms[j],bone,sizeof bone);
+  }
+  if(!ssx3_menu_scene_update_pose_matrices(scene)||ssx3_menu_scene_physics_prepare(scene,&time,&record))goto done;
+  record.rider.valid=1;record.rider.position[0]=x;
+  record.anchor.valid=1;record.anchor.position[0]=x;record.anchor.orientation[3]=1;
+  if(landing&&!i){record.anchor.position[0]+=32;record.anchor.position[1]-=18;}
+  record.anchor.hips_index_plus_one=1;record.anchor.submode=landing&&i?0:5;
+  record.anchor.stance=!landing&&i;record.anchor.clip=i?0x120:0x10d;
+  if(ssx3_menu_physics_pose_settle(&scene->physics_history.current,&record))goto done;
+  if(i&&i<span){
+   if(!record.display||record.settle!=i||record.settle_span!=span)goto done;
+   const float *hips=record.display->bones[0];
+   if(fabsf(hips[0]-x)>0.001f||fabsf(hips[1])>0.001f)goto done;
+   const float *tip=record.display->bones[1];
+   float t=(float)i/span,angle=3.14159265f*t*t*(3-2*t);
+   if(fabsf(tip[0]-x-3*cosf(angle))>0.001f||fabsf(tip[1]-3*sinf(angle))>0.001f||
+      fabsf(tip[6]-sinf(angle*0.5f))>0.001f||record.pose->bones[1][0]!=x-3)goto done;
+  }else if(record.display||record.settle)goto done;
+  ssx3_menu_scene_physics_commit(scene,&record);if(record.pose)goto done;
+ }
+ ok=1;
+done:
+ ssx3_menu_physics_pose_release(&record);
+ if(scene){ssx3_menu_mesh_scene_close(scene);free(scene);}
+ return ok;
+}
+static int prop_motion(unsigned rate)
+{
+ struct ssx3_grid_draw_history *history=NULL,*clone=NULL;
+ struct ssx3_grid_draw_time time={.owner=1,.epoch=1,.step=10,.rate=rate,.delay=rate==90?2:1};
+ float pose[2][16]={{1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1},{1,0,0,0,0,1,0,0,0,0,1,0,1,0,0,1}};
+ const float (*live)[16]=(const float (*)[16])pose;
+ const float (*out)[16]=NULL;
+ int ok=0;
+ for(unsigned i=0;i<6;i++,time.step++){
+  pose[0][12]=10.0f*i;pose[1][12]=10.0f*i+1;
+  if(i==1){pose[1][0]=pose[1][5]=0;pose[1][1]=1;pose[1][4]=-1;}
+  if(ssx3_grid_draw_sample(&clone,&time,live+1,1,&out))goto done;
+  for(unsigned k=0;k<=2;k++){
+   time.alpha=k*0.5f;
+   float expected=i<time.delay?0:10*(i-time.delay+time.alpha);
+   if(ssx3_grid_draw_sample(&history,&time,live,2,&out)||
+      out[0][12]!=expected||out[1][12]!=expected+1||pose[0][12]!=10.0f*i)goto done;
+   if(i==time.delay&&k==1&&(fabsf(out[1][0]-0.70710678f)>0.00001f||
+      fabsf(out[1][4]+0.70710678f)>0.00001f||fabsf(out[1][10]-1)>0.00001f))goto done;
+  }
+ }
+ time.alpha=0.25f;time.step+=2;pose[0][12]=200;
+ if(ssx3_grid_draw_sample(&history,&time,live,2,&out)||out[0][12]!=200)goto done;
+ time.step++;time.epoch++;pose[0][12]=-100;
+ if(ssx3_grid_draw_sample(&history,&time,live,2,&out)||out[0][12]!=-100)goto done;
+ if(ssx3_grid_draw_sample(&history,&time,live+1,1,&out)||out[0][12]!=pose[1][12])goto done;
+ if(ssx3_grid_draw_sample(&history,NULL,live,2,&out)||out!=live||history)goto done;
+ if(rate==90){
+  const unsigned steps[]={20,22,23,25,26};
+  time.alpha=0.5f;
+  for(unsigned k=0;k<sizeof steps/sizeof *steps;k++){
+   time.step=steps[k];pose[0][12]=10.0f*steps[k];
+   float expected=k?10.0f*(steps[k]-2)+5:200;
+   if(ssx3_grid_draw_sample(&history,&time,live,2,&out)||out[0][12]!=expected)goto done;
+  }
+ }
+ ok=1;
+done:
+ ssx3_grid_draw_release(&history);ssx3_grid_draw_release(&clone);
+ return ok;
 }
 int ssx3_test_menu_physics_pose(void)
 {
@@ -1103,7 +1212,9 @@ int ssx3_test_menu_physics_pose(void)
  }
  time.step=1;if(ssx3_menu_scene_physics_prepare(scene,&time,&stale)||ssx3_menu_scene_physics_admit(scene,&stale)!=ESTALE)goto done;
  ssx3_menu_physics_pose_release(&stale);
- for(unsigned variant=0;variant<7;variant++)if(!trick_return(scene,60,variant)||!trick_return(scene,90,variant))goto done;
+ if(!prop_motion(60)||!prop_motion(90))goto done;
+ for(int landing=0;landing<=1;landing++)if(!spin_finish(60,landing)||!spin_finish(90,landing))goto done;
+ for(unsigned variant=0;variant<8;variant++)if(!trick_return(scene,60,variant)||!trick_return(scene,90,variant))goto done;
  ssx3_menu_mesh_scene_close(scene);
  if(old.pose->bones[0][0]!=0.0f||current.pose->bones[0][0]!=10.0f||
     ssx3_menu_physics_sample(&old,&current,0.5f,&sample)||fabsf(sample->bones[0][0]-5.0f)>0.0001f)goto done;

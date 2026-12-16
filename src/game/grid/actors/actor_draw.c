@@ -1,4 +1,5 @@
 #include "grid/actors/actor_draw.h"
+#include "grid/actors/draw_history.h"
 #include "grid/motion/controller_draw.h"
 #include "grid/actors/actor_binding.h"
 #include "grid/objects/class0_owner.h"
@@ -41,8 +42,24 @@ static int attachment_draw_inputs(struct ssx3_grid_class4_attachments *a,struct 
   if(!bindings&&count)return ENODATA;q->bindings=bindings;q->binding_count=count;q->binding_owner=a->texture;}
  return 0;
 }
-/* 1DCA30/1E39F0; unsupported child/actor classes retain their own guards. */
+static int submit_actor(struct ssx3_renderer *r,struct ssx3_patch_source_world *world,
+ struct ssx3_patch_model_request *q,struct ssx3_grid_draw_history **history,const struct ssx3_grid_draw_time *time)
+{
+ if(history){
+  const float (*sample)[16]=NULL;
+  int parts=q->part_transforms!=NULL;
+  const float (*live)[16]=parts?q->part_transforms:(const float (*)[16])q->transform;
+  int e=ssx3_grid_draw_sample(history,time,live,parts?q->part_transform_count:1,&sample);
+  if(e)return e;
+  if(parts)q->part_transforms=sample;
+  else q->transform=sample[0];
+ }
+ return ssx3_renderer_submit_patch_model(r,world,q)?0:EIO;
+}
 int ssx3_grid_actor_draw_common(struct ssx3_grid_actor *a,struct ssx3_renderer *r,struct ssx3_patch_source_world *world)
+{return ssx3_grid_actor_draw_timed(a,r,world,NULL);}
+/* 1DCA30/1E39F0; unsupported child/actor classes retain their own guards. */
+int ssx3_grid_actor_draw_timed(struct ssx3_grid_actor *a,struct ssx3_renderer *r,struct ssx3_patch_source_world *world,const struct ssx3_grid_draw_time *time)
 {
  if(!a||!a->bound||!a->object||!r||!world)return EINVAL;
  struct ssx3_grid_object *o=a->object;struct ssx3_grid_class4_attachments *attached=NULL;
@@ -83,7 +100,7 @@ int ssx3_grid_actor_draw_common(struct ssx3_grid_actor *a,struct ssx3_renderer *
     if(e){fprintf(stderr,"ACTOR_COMMON_FAILURE line=%d class=%u id=%u error=%d key=%08x object_flags=%08x attached=%d controller=%d particles=%d native=%d\n",__LINE__,a->source_class,a->source_id,e,o->key,o->draw.lighting_subject.flags,attached!=NULL,attached&&attached->controller?(int)attached->controller->kind:-1,attached&&attached->particles!=NULL,r->native_error);return e;}
     struct ssx3_patch_model_request q={.object=&o->draw,.bindings=o->model->bindings,.binding_count=o->model->binding_count,.transform=render->identity_matrix,.blend=a->draw_blend,.part_transforms=(const float (*)[16])c->part_matrices,.part_transform_count=c->part_count,.flags=visible?0x420u:0x400u};
     float uv[16];e=attachment_draw_inputs(attached,&q,uv);if(e){fprintf(stderr,"ACTOR_COMMON_FAILURE line=%d class=%u id=%u error=%d key=%08x object_flags=%08x attached=%d controller=%d particles=%d native=%d\n",__LINE__,a->source_class,a->source_id,e,o->key,o->draw.lighting_subject.flags,attached!=NULL,attached&&attached->controller?(int)attached->controller->kind:-1,attached&&attached->particles!=NULL,r->native_error);return e;}
-    if(!ssx3_renderer_submit_patch_model(r,world,&q))return EIO;
+    e=submit_actor(r,world,&q,&c->records[i].draw_history,time);if(e)return e;
    }
    if(c->enabled){e=ssx3_grid_controller_draw_path(c,r);if(e){fprintf(stderr,"ACTOR_COMMON_FAILURE line=%d class=%u id=%u error=%d key=%08x object_flags=%08x attached=%d controller=%d particles=%d native=%d\n",__LINE__,a->source_class,a->source_id,e,o->key,o->draw.lighting_subject.flags,attached!=NULL,attached&&attached->controller?(int)attached->controller->kind:-1,attached&&attached->particles!=NULL,r->native_error);return e;}}
   }else if(c&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_FIXED&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_FOLLOW&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_PATH1&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_CUSTOM&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT&&c->kind!=SSX3_GRID_CLASS4_CONTROLLER_ROLLER)return ENOTSUP;
@@ -106,7 +123,10 @@ int ssx3_grid_actor_draw_common(struct ssx3_grid_actor *a,struct ssx3_renderer *
  }else {e=ssx3_grid_class0_root(common,&root);if(e){fprintf(stderr,"ACTOR_COMMON_FAILURE line=%d class=%u id=%u error=%d key=%08x object_flags=%08x attached=%d controller=%d particles=%d native=%d\n",__LINE__,a->source_class,a->source_id,e,o->key,o->draw.lighting_subject.flags,attached!=NULL,attached&&attached->controller?(int)attached->controller->kind:-1,attached&&attached->particles!=NULL,r->native_error);free(parts);return e;}}
  struct ssx3_patch_model_request q={.object=&o->draw,.bindings=o->model->bindings,.binding_count=o->model->binding_count,.transform=root,.blend=a->draw_blend,.part_transforms=part_matrices,.part_transform_count=count,.flags=visible?0x420u:0x400u};
  float uv[16];e=attachment_draw_inputs(attached,&q,uv);if(e){fprintf(stderr,"ACTOR_COMMON_FAILURE line=%d class=%u id=%u error=%d key=%08x object_flags=%08x attached=%d controller=%d particles=%d native=%d\n",__LINE__,a->source_class,a->source_id,e,o->key,o->draw.lighting_subject.flags,attached!=NULL,attached&&attached->controller?(int)attached->controller->kind:-1,attached&&attached->particles!=NULL,r->native_error);free(parts);return e;}
- int result=ssx3_renderer_submit_patch_model(r,world,&q)?0:EIO;free(parts);return result;
+ struct ssx3_grid_class4_controller *controller=attached?attached->controller:NULL;
+ struct ssx3_grid_draw_history **history=controller&&controller->records&&controller->object_count?
+  &controller->records[0].draw_history:controller||animated||rigid?&a->draw_history:NULL;
+ int result=submit_actor(r,world,&q,history,time);free(parts);return result;
 }
 
 /* 1E2280: +78 is the drawable and 1C2370 reads the first material

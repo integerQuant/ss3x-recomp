@@ -38,7 +38,7 @@
 
 /*38D90/3A8A0 ->20DB60/20D7F0: record+0 is category. The final
  * 20F680(1) writes playback rate (+90), NOT the node's blend gain. */
-static int leave_contact_animation(struct ssx3_player *p,const struct ssx3_player_reset_services *s)
+static int leave_contact_animation(struct ssx3_player *p,const struct ssx3_player_reset_services *s,int requested)
 {
  struct ssx3_menu_animation_owner *a=p->load_prefix.animation.animation;
  if(!a||!a->lists||!s->animations||!s->animations->metadata_initialized)return ENODATA;
@@ -46,8 +46,11 @@ static int leave_contact_animation(struct ssx3_player *p,const struct ssx3_playe
  if(current>=SSX3_ANIMATION_SELECTION_COUNT)return EINVAL;
  uint32_t category=s->animations->metadata[current].category;
  if(category!=3&&category!=13)return 0;
- int error=ssx3_menu_animation_list_fade(a,0,0.1f);if(error)return error;
  if(!a->lists[1].head)return ENODATA;
+ if(category==13&&p->local_human_index>=0&&!p->reset.running&&
+    ((p->physics.submode==0&&requested==4&&p->physics.mode==1)||
+     (p->physics.submode==4&&requested==0&&p->physics.mode==0)))return 0;
+ int error=ssx3_menu_animation_list_fade(a,0,0.1f);if(error)return error;
  float rate=1.0f;memcpy(&a->lists[1].head->transform_parameter,&rate,sizeof rate);return 0;
 }
 static float rotation_magnitude(float value)
@@ -123,10 +126,10 @@ static int leave_rotation(struct ssx3_player *p,const struct ssx3_player_reset_s
   p->rotation_348=ssx3_native_original_negate_f32(p->rotation_348);
  return 0;
 }
-static int leave_submode(struct ssx3_player *p,const struct ssx3_player_reset_services *s)
+static int leave_submode(struct ssx3_player *p,const struct ssx3_player_reset_services *s,int requested)
 {
  switch(p->physics.submode){
-  case 0:case 4:return leave_contact_animation(p,s);
+  case 0:case 4:return leave_contact_animation(p,s,requested);
   case 1:{
    if(!s->module||!s->module->process)return ENODATA;
    /*36BB0 addresses the virtual base 0x14 bytes before Player: +3AC is
@@ -348,12 +351,12 @@ int ssx3_player_physics_change_submode(struct ssx3_player *p,const struct ssx3_p
  if(requested==6){
   /*39310 is already the real complete entry. Preserve its publish-before-
    * entry ordering without pretending that other exit states were cleared. */
-  int e=leave_submode(p,s);if(e)return e;
+  int e=leave_submode(p,s,requested);if(e)return e;
   if(!s->render_world)return ENODATA;
   return ssx3_player_start_physics_enter(p,s->animations,s->catalog,s->random,
    s->render_world->identity_transform,s->render_world->homogeneous_origin,s->render_world->unit_axes[2]);
  }
- int error=leave_submode(p,s);if(error)return error;p->physics.submode=requested;
+ int error=leave_submode(p,s,requested);if(error)return error;p->physics.submode=requested;
  if(requested==2){
   p->channels[SSX3_PLAYER_CHANNEL_1].target=0.0f;
   p->channels[SSX3_PLAYER_CHANNEL_1].step=0x1.111112p-5f;

@@ -2,6 +2,85 @@
 
 [Known behavior](../Known%20behavior.md)
 
+## Plane stutter on Crow's Nest
+
+The original grid draw used the latest model transforms. At 60 Hz physics
+and 90 FPS the port reused those transforms on extra frames while the camera
+kept moving. The plane advanced twice and then appeared to stop for a frame.
+[Moving scenery](../gameplay/Gameplay%20frames.md#moving-scenery) now follows
+the same presentation time as the rider.
+
+In Linux captures, the plane moved less than two pixels horizontally in 23
+of 70 tracked intervals before the change. Afterward that count fell to zero
+in 66 intervals. At 90 Hz physics the plane also cleared that threshold in
+all 72 intervals at 90 FPS and all 47 at 60 FPS.
+
+## Sideways slide at touchdown
+
+After a 900 on Crow's Nest, Zoe moved sideways at touchdown and slid
+back over the next few frames. Her orientation stayed continuous. The
+[landing blend](../gameplay/Airborne%20motion.md#airborne-presentation)
+counted the spin pivot displacement twice. It now starts from the
+rider position recorded after contact.
+
+On Linux at 90 FPS the sideways jump in a 960 × 600 capture went from
+about 22 pixels to less than one pixel between frames. The board kept
+moving downhill through the 900 at both physics rates. The 540 with a
+flip and 720 with two flips also passed at 90 Hz. The camera still moves
+vertically on impact.
+
+## Spin recovery and rider stutter
+
+On Happiness the rider bounced vertically while the board coordinates
+advanced smoothly. The [avalanche draw](../../../src/game/gameplay/session/final_managers.c)
+restored the latest simulation camera over the sampled view before the
+rider drew. Keeping the sampled camera eliminated the alternating vertical
+motion in the matching Linux captures at both physics rates.
+
+In Xemu, ending a full spin cleared the target while retaining the completed
+turn. A half turn could fold into the opposite stance. The port keeps
+[those rules](../../../src/game/physics/air/air_frame.c) and now blends
+[large corrections around the hips](../gameplay/Airborne%20motion.md#airborne-presentation).
+The pose check covers a half turn during both flight and landing.
+
+At a 90 FPS cap on Linux, Zoe landed a 900 and a 540 with one flip
+on Crow's Nest at both 60 and 90 Hz. Both ended in switch stance.
+At 90 Hz a 720 with two flips and an Indy returned to the starting
+stance. The recordings showed no sudden reversal. The exact input
+sequence behind the reported reversal is unknown.
+
+### Diagonal spins with LT
+
+On Crow's Nest at 90 FPS, full LT produced a Method grab at both 60 and
+90 Hz physics. With up-right on the D-pad, Zoe landed a BS Misty Method
+in switch stance. With down-left she landed an FS Double Back Flip 720
+Method in her starting stance. Neither landing showed the sideways slide
+or a sudden reversal. Holding LT through contact on the same 720 kept the
+grab active and led to a wipeout at both rates.
+
+## Returning from an airborne grab
+
+On Happiness, the original Xbox game in Xemu reversed a short grab.
+For a completed Indy it faded the hold overlay over 330 ms. The main
+animation continued after the trick state reset. Its final pose faded
+out over 230 ms even when landing preparation immediately replaced
+the neutral clip. [Trick progression](../../../src/game/physics/air/air_frame.c)
+and the native clip weights follow that sequence.
+
+The port also eased the displayed skeleton for about 67 ms on release
+and again on a change to a recovery clip. That could delay the start of
+an already blended movement and then accelerate it. [Pose history](../gameplay/Airborne%20motion.md#airborne-presentation)
+now uses the game's blend directly while the outgoing trick is present.
+Scoring, animation events and input timing stay unchanged.
+
+With Zoe on Linux at a 90 FPS cap, 30 matched animation weights at 60 Hz
+and 11 at 90 Hz differed from the recorded Xbox values by less than
+0.00001 at equal times. The comparison covers the overlapping portions
+before landing. Captures showed the grab unfolding into the riding pose.
+[Animation](../../../tests/native/player/test_player_animation_timing.c)
+and [pose](../../../tests/native/frontend/test_menu_physics_pose.c) checks
+also covered both rates. Chained Über tricks and hardware Deck play remain open.
+
 ## Motion crossings during catch-up
 
 A long frame could fill the sixteen pending movement ranges for a basic
@@ -193,8 +272,9 @@ or ground pose also gets a short visual blend. Input, contact, animation
 events and scoring retain their simulation timing. In two 60 Hz races the
 owner reported smoother tricks with occasional flips. All 15,979 recorded
 air and return samples advanced within their histories, but 17 clip or mode
-changes ended an active blend early. The revised carry and stance handling
-need visual review. The trace cannot tie each visible flip to a blend exit.
+changes ended an active blend early. That trace cannot tie each visible flip to a blend exit.
+[Spin recovery](#spin-recovery-and-rider-stutter) covers the additional
+motion and camera checks.
 
 ## Replay restore and draw storage
 

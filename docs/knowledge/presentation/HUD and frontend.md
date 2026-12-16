@@ -68,9 +68,10 @@ animated geometry for its original action icons. With the optional
 [Remix sheet](../host/Native%20installation.md#remix-v0), only the active command
 icons are replaced. Selection turns the icon orange. Both styles keep the
 original sliding panel and labels. The five to seven actions stay 40 units
-apart. The panel and list shift left by the full widescreen margin, keeping
-the same distance from the edge as at 4:3. The footer keeps the diagonal
-button arrangement.
+apart. The [layout](../../../src/game/frontend/menus/menu_layout.h) shifts
+the panel and labels left by 1.8 times the capped side margin. Remix icons
+use 30 units on widescreen and retain 37 at 4:3. The footer keeps the
+diagonal button arrangement.
 
 [Pause Options](../../../src/game/gameplay/ui/pause_options.c)
 keeps the arrows with the controls. Solo play uses a single localized camera

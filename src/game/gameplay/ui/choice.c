@@ -620,7 +620,7 @@ static int choice_mail_draw(struct choice_context *s,struct ssx3_renderer *rende
  if(object)object->color[0]=alpha;return 0;
 }
 static void pause_tile(struct ssx3_renderer *r,struct ssx3_command_banks *banks,
- int32_t selector,unsigned col,unsigned row,float x,float y,float alpha)
+ int32_t selector,unsigned col,unsigned row,float x,float y,float size,float alpha)
 {
  float u=col*0.125f,v=row*0.25f;
  struct ssx3_ui_texture_element texture={.texture_selector=selector,
@@ -630,7 +630,6 @@ static void pause_tile(struct ssx3_renderer *r,struct ssx3_command_banks *banks,
  sprite.texture=&texture;
  struct ssx3_ui_object *o=&sprite.object;
  o->flags=(o->flags&~0x1f00u)|(12u<<8);
- const float size=37.0f;
  o->parameters[0]=o->parameters[1]=size;o->color[0]=alpha;
  o->node_ops->draw(o,r,banks,x-size*0.5f,y-size*0.5f);
 }
@@ -655,8 +654,9 @@ static void pause_draw(struct choice_context *s,struct ssx3_renderer *r,struct s
   items[i]=item;
  }
  static const unsigned tile[14]={6,0,1,3,2,4,4,1,4,4,5,6,7,4};
- float move=ssx3_fe_menu_offset(screen->asset_id,rail->identifier,ssx3_fe_menu_margin(r));
- float x=screen->root.position[0]+rail->position[0]+move+6.0f;
+ float margin=ssx3_fe_menu_margin(r);
+ float move=ssx3_fe_menu_offset(screen->asset_id,rail->identifier,margin);
+ float x=screen->root.position[0]+rail->position[0]+move+(margin>0.0f?0.0f:6.0f);
  float y=screen->root.position[1]+rail->position[1];
  uint32_t flags[8];
  for(unsigned i=0;i<s->pause_count;i++){
@@ -671,7 +671,7 @@ static void pause_draw(struct choice_context *s,struct ssx3_renderer *r,struct s
   float alpha=s->allowed[o->command]?1.0f:0.48f;
   if(o->command==12&&s->mail_alpha>0.0f)alpha*=0.65f+0.35f*s->mail_alpha;
   pause_tile(r,banks,atlas,tile[o->command],o==menu->selected,
-   x+icons[i]->position[0],y+icons[i]->position[1],alpha);
+   x+icons[i]->position[0],y+icons[i]->position[1],ssx3_fe_pause_icon_size(margin),alpha);
  }
 }
 static void choice_draw(struct ssx3_ui_context *base,struct ssx3_renderer *renderer,struct ssx3_command_banks *banks)

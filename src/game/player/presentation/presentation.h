@@ -4,6 +4,8 @@
 #include "player/physics/physics_stamp.h"
 struct ssx3_native_gameplay_state;
 struct ssx3_player_presentation;
+struct ssx3_grid_draw_time;
+int ssx3_player_presentation_grid_time(const struct ssx3_player_presentation *,struct ssx3_grid_draw_time *);
 struct ssx3_rider_pose;
 struct ssx3_player;
 void ssx3_player_capture_rider_pose(const struct ssx3_player *,struct ssx3_rider_pose *);

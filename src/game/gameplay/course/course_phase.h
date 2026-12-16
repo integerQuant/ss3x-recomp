@@ -24,6 +24,7 @@ void ssx3_gameplay_course_phase_construct(struct ssx3_gameplay_course_phase *);
 /* Acquire before publishing the selected phase into the scheduler. */
 int ssx3_gameplay_course_phase_acquire(struct ssx3_native_gameplay_state *,struct ssx3_gameplay_course_phase *);
 int ssx3_gameplay_course_phase_enter(struct ssx3_native_gameplay_state *,struct ssx3_gameplay_course_phase *);
+int ssx3_gameplay_course_phase_from_ride(const struct ssx3_native_gameplay_state *);
 int ssx3_gameplay_course_phase_shutdown_channels_continue(struct ssx3_native_gameplay_state *,struct ssx3_gameplay_course_phase *,struct ssx3_sound_cancel_outcome *);
 int ssx3_gameplay_course_phase_shutdown_channels(struct ssx3_native_gameplay_state *,struct ssx3_gameplay_course_phase *);
 int ssx3_gameplay_course_phase_leave_continue(struct ssx3_native_gameplay_state *,struct ssx3_gameplay_course_phase *,struct ssx3_sound_cancel_outcome *);

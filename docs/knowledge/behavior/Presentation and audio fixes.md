@@ -2,6 +2,61 @@
 
 [Known behavior](../Known%20behavior.md)
 
+## Conquer the Mountain intro
+
+The Xbox movies contain only video. All three use the separate `pktrans`
+sequence. The [music loader](../../../src/game/audio/music/countdown_music.c)
+stores 401 as its identifier for later music and speech checks. The three
+peaks use playlist events 1, 2 and 3. [Career entry](../../../src/game/gameplay/course/course_phase.c)
+used to send 401 as the first event as well, leaving Peak 1 silent. It
+now sends 1 and resumes playback as the movie starts.
+
+On first visits to the later peaks, Transport can still be playing a
+script when the movie is queued. The [script channel](../../../src/game/scripts/runtime/script_course.c)
+treated a second activation as an error and stopped the title at Ruthless.
+The original game polls a loading channel, keeps an active channel and
+starts a new selection only when idle. The port now follows that order
+and preserves any pending prefetch.
+
+The [movie owner](../../../src/game/audio/movie/owner.c) used to start
+the clock while the course was loading. This cut about five seconds from
+each later movie, including the opening title. Like the Xbox game, it now
+queues the file early and waits for the script to start playback before
+decoding the first frame or starting audio and timing. Startup movies
+still start immediately.
+
+The original Xbox game in Xemu and the Linux port with Remix produced
+matching Peak 1 soundtrack cues. On Linux, Zoe used the isolated PEAK
+save and Transport to reach Ruthless and The Throne. Captured audio
+matched distinct sections of the original transition music. Each movie
+ran through the scripted drop into riding. Reloading the unchanged slot
+and pressing A during each movie also returned control to the rider.
+
+| First visit | Decoded frames | Time on screen | A to skip |
+| --- | ---: | ---: | --- |
+| Peak 1 · Happiness | 850 | 28.42 s | Passed |
+| Peak 2 · Ruthless | 927 | 30.93 s | Passed |
+| Peak 3 · The Throne | 928 | 30.96 s | Passed |
+
+These timings cover the video alone. One view early in the following
+Peak 3 drop showed a close-up of blue geometry before the plane came
+into view. Its appearance on Xbox remains unchecked. Access came from
+the test save. Earning the passes and hardware checks on Deck remain open.
+
+## Widescreen Transport menu
+
+The original menu puts the map frame beside the destination list. On
+widescreen the list moved right, but the frame stayed at its original
+position and covered letters in all three lists. The [group draw](../../../src/game/frontend/ui/group.c)
+now keeps both frames with the map. Moving the list separately left too much
+space on wider screens. The [list offset](../../../src/game/frontend/menus/menu_layout.h)
+now follows the map with at most 24 extra logical units for locks and
+checkboxes. Selection bars extend to the left edge and end beside the labels.
+The 4∶3 positions stay unchanged.
+
+Live review on Linux at 1280 × 800 with Remix covered the seven pause actions,
+locked peaks, goals, Freeride and Race lists, confirmation and cancellation.
+
 ## Widescreen menu snow
 
 The original `snowanim` screen has 20 sprite tracks. Nineteen finish with
@@ -94,8 +149,11 @@ recorded endpoint starvation. The source of audible crackle remains open.
 The original [pause panel](../presentation/HUD%20and%20frontend.md#widescreen-menus) reaches
 the left edge at 4:3. The early widescreen offset left a gap, and Remix v0.6
 replaced the panel with individual bars. The v0.7 layout restores the panel
-and anchors it together with the action list. The [layout test](../../../tests/native/platform/test_video_preferences.c)
-checked both offsets at 4:3, 16:10 and 16:9. Live appearance remains open.
+and anchors it together with the action list. The original inset left the
+icons too far right on widescreen and the replacement art nearly filled
+each row. The panel now sits farther left and the smaller [Remix icons](../../../src/game/gameplay/ui/choice.c)
+stay centered on the white strip. The [layout test](../../../tests/native/platform/test_video_preferences.c)
+checked offsets and icon size at 4:3, 16:10 and 16:9. The [live 16∶10 check](#widescreen-transport-menu) covered the Career pause panel.
 
 The initial desktop launch stalled during a change from the default render
 size to the desktop size. A fresh installation now uses the validated desktop

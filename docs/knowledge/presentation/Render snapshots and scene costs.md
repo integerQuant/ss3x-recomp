@@ -82,8 +82,10 @@ retains each opponent's shadow image and projection at a single-player
 wall. An extra view skips preparation and capture only for the same
 update, phase, input row, generation, epoch, controller, rider, scene,
 cut, mode, renderer and target. Replacement, update and shutdown release
-image readers. Visible rider meshes and the human shadow still render
-on each draw. Split views and racing keep independent captures.
+image readers. Visible rider meshes still render on each draw. The
+[intro also reuses the human shadow](../behavior/Course%20entry%20and%20rider%20timing.md#rider-motion)
+within one update. The human shadow stays live during countdown.
+Split views and racing keep independent captures.
 
 In two [owner intros](../gameplay/Gameplay%20status.md#independent-timing), every
 extra view reused all five opponent shadows. The first intro still had

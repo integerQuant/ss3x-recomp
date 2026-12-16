@@ -1,4 +1,6 @@
 #include "grid/class4/controller.h"
+#include "grid/actors/draw_history.h"
+#include <math.h>
 #include "player/physics/step_time.h"
 #include "grid/actors/actor_process.h"
 #include "grid/motion/roller_controller.h"
@@ -63,6 +65,8 @@ int ssx3_grid_class4_controller_update_pose(struct ssx3_grid_class4_controller *
   else {enum ssx3_numeric_order high=ssx3_native_original_compare_f32(current,c->path.total);
    if(high==SSX3_NUM_EQUAL||high==SSX3_NUM_GREATER)current=ssx3_native_pc24_store_extended(ssx3_native_pc24_sub_extended(current,c->path.total));}
   struct ssx3_grid_class4_controller_record *r=&c->records[i];
+  if(fabsf(current-r->draw_distance)>c->path.total*0.5f)ssx3_grid_draw_release(&r->draw_history);
+  r->draw_distance=current;
   int e=ssx3_grid_controller_path_sample(&c->path,current,r->point,r->tangent,r->extra);if(e)return e;
   if(!c->objects[i])return ENODATA;
   r->tangent_x_squared=ssx3_native_original_mul_f32(r->tangent[0],r->tangent[0]);

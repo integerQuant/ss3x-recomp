@@ -1,4 +1,5 @@
 #include "grid/class4/controller.h"
+#include "grid/actors/draw_history.h"
 #include "grid/motion/roller_controller.h"
 #include "replay/replay_frames.h"
 #include "grid/class4/owner.h"
@@ -261,6 +262,7 @@ int ssx3_grid_class4_controller_close(struct ssx3_grid_class4_controller **slot)
   if(game&&game->actor_registry&&game->actor_registry->queue_bound){int e=ssx3_grid_actor_change_remove_object(&game->actor_registry->changes,c->objects[i]);if(e){if(e!=EBUSY&&e!=EAGAIN&&!c->retire_cleanup_error)c->retire_cleanup_error=e;return e;}}
   int pending=0,e=ssx3_grid_dynamic_object_release_continue(c->pool,&c->objects[i],c->scene,&pending);if(e){if(e!=EBUSY&&e!=EAGAIN&&!c->retire_cleanup_error)c->retire_cleanup_error=e;c->retire_pending=pending&&!c->retire_operation_error&&!c->retire_cleanup_error&&c->follow_object!=c->objects[i];return e;}
  }
+ if(c->records)for(size_t i=0;i<c->object_count;i++)ssx3_grid_draw_release(&c->records[i].draw_history);
  ssx3_grid_roller_close(&c->roller);
  if(c->follow_object)ssx3_grid_object_query_release(c->follow_object);
  ssx3_grid_controller_path_close(&c->path);free(c->part_matrices);free(c->records);free(c->objects);free(c);*slot=NULL;return 0;

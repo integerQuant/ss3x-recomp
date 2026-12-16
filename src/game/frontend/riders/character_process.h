@@ -37,7 +37,7 @@ struct ssx3_character_process {
  struct ssx3_character_rewards rewards;
  struct ssx3_ui_file database_file;
  struct ssx3_native_file_channel *channel;
- struct ssx3_bolt_catalog *catalog;
+ struct ssx3_bolt_catalog *catalog,*frontend_catalog;
  unsigned profiles_initialized;
  int priority;
 };
@@ -69,7 +69,7 @@ struct ssx3_character_equipment_selectors {
 enum ssx3_bolt_result ssx3_character_prepare_game_equipment(struct ssx3_character_process *,
  const struct ssx3_character_equipment_selectors *,int *native_error);
 /* 4D230 restores live active bits from saved flags across all 30 owners. */
-void ssx3_character_process_restore_active(struct ssx3_character_process *);
+int ssx3_character_process_restore_active(struct ssx3_character_process *);
 struct ssx3_character_settings *ssx3_character_profile_mode(
  struct ssx3_character_process *,unsigned profile,unsigned mode);
 const struct ssx3_character_metadata *ssx3_character_selected_metadata(

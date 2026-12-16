@@ -60,8 +60,9 @@ The original Default map used X for both boost and Method. Holding boost
 through takeoff could select a grab. At the owner's request, the
 [action compiler](../../../src/game/scripts/actions/codegen.c) exchanges
 X and LT in every positive and negative term of the 15 Default grab expressions
-and in Tweak. Ground boost stays on X and left punch stays on LT. Pro retains
-its original expressions. Menu input, raw device events and Replay packet
+and in Tweak. Ground boost stays on X. Pro retains its original grab and
+boost expressions. Both presets use [bumper punches](../behavior/Input%20and%20pause%20fixes.md#held-punches).
+Menu input, raw device events and Replay packet
 fields are unchanged. See [both presets](Controller%20mappings.md).
 
 The [input encoder](../../../src/game/physics/control/input.c) reads

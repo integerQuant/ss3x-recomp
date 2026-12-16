@@ -18,6 +18,22 @@ native dependencies before review and minimal verification. Source review or a
 successful build never establishes runtime acceptance or closes a parent service.
 Keep detailed behavior and evidence limits in the linked system notes.
 
+## Steam Deck reliability
+
+[Local results and remaining checks](behavior/Course%20entry%20and%20rider%20timing.md) cover a disposable Linux installation.
+
+- [x] SD1 — Skip EA BIG, THX and the intro, then navigate Main Menu after B from Settings. Local controller paths passed. The owner’s Steam Input lock needs a Deck check.
+- [x] SD2 — Reach riding on all seven fresh-profile Peak 1 Single Events. Enter Conquer the Mountain, take transport to Green and Blue, and return from the Lodge twice without saving.
+- [x] SD3 — Check both Happiness riders at 60 and 90 Hz physics, measure Snow Jam wall shadows and verify high-rate riding through the Green Station approach.
+- [x] SD4 — Reach the yellow question mark from uphill, open FAQ 1 and return to riding through the message list. Confirmed on Linux and in Xemu.
+- [ ] SD5 — Check locked routes on Peaks 2 and 3 with legitimate progress. Repeat on Deck with Steam Input, including Settings, a saved Lodge return, rider pacing and intro performance.
+- [x] SD6 — Verify an isolated all-peaks save and measure early riding on [all 20 Single Events](behavior/Course%20entry%20and%20rider%20timing.md#all-three-peaks) at 90 FPS and 90 Hz physics on Linux.
+- [x] SD7 — Correct the [countdown handoff](behavior/Course%20entry%20and%20rider%20timing.md#countdown-handoff) and verify all seven affected starts at 90 FPS on Linux.
+- [x] SD8 — Keep [Launch Time results](behavior/Course%20entry%20and%20rider%20timing.md#launch-time-results) interactive through automatic Replay. Verify confirmed Quit and direct window close separately.
+- [x] SD8a — Fix [widescreen Transport](behavior/Presentation%20and%20audio%20fixes.md#widescreen-transport-menu) and check the pause icons, all three lists and confirmation on Linux.
+- [x] SD8b — Tighten the gap between courses and the map, move the pause panel left and verify seven [Remix actions](behavior/Presentation%20and%20audio%20fixes.md#remix-presentation) at 1280 × 800 on Linux.
+- [ ] SD9 — Check connected Career routes for sustained limits and the brief transition into Career.
+
 ## Native installation
 
 - [x] N1 — Import the USA disc once and load a private game package without console files. Both import paths passed offline verification.
@@ -39,6 +55,7 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] N5b — Add [installer CI](../build.md#continuous-integration) for full Linux and Windows x64 builds, setup checks and downloadable Classic artifacts. Keep release publication separate.
 - [x] N5c — Check both [Classic installers](host/Native%20installation.md#portable-setup) for private content and verify ISO imports byte for byte on Arch and under Wine.
 - [x] N5d — Add an opt-in [Steam shortcut](host/Native%20installation.md#portable-setup) after verified Linux setup. Checked opt-out, cancellation, retry and isolated dispatch through the Steam launcher. Live client testing remains under [L5](Port%20backlog.md#release-preparation).
+- [x] N5e — Prepare the [v0.3.2 patch notes](../release-notes.md) and update the Classic installer links for Windows and Linux.
 - [ ] N5a — **Open.** Qualify desktop dialogs, cancellation, Play and offline relocation on Windows and SteamOS. Check updates and repair separately under [L2](Port%20backlog.md#release-preparation).
 
 See [native installation](host/Native%20installation.md) for usage and evidence limits.
@@ -187,13 +204,14 @@ Details: [gameplay status](gameplay/Gameplay%20status.md), [runtime](host/Runtim
 
 Details: [rider loading](gameplay/Rider%20loading.md), [terrain rendering](presentation/Terrain%20rendering.md).
 
-- [ ] T7f — **Partial:** Career intro playback and State 10 → State 1 admission are implemented/compiled. The later owner-run Career session loads into gameplay and reaches the Snow Jam finish; State 7 results, movie soundtrack, authored tip/event-intro interactions and full return remain open. See [gameplay status](gameplay/Gameplay%20status.md).
+- [ ] T7f — **Partial:** Career reaches gameplay and the Snow Jam finish. State 7 results, the Peak 3 drop camera, authored tip/event introductions and full return remain open. See [gameplay status](gameplay/Gameplay%20status.md).
+- [x] T7f0 — Restore the [Career intros](behavior/Presentation%20and%20audio%20fixes.md#conquer-the-mountain-intro). All three played with music and reached riding both normally and after A on Linux. Compared Peak 1 with Xemu.
 - [ ] T7f1 — **Partial:** incremental assets preserve file/attachment/decode failures and typed close waits using the module's actual loading context.
 - [ ] T7f2 — **Partial:** special reset uses published Human readiness; populated cancellation joins every Human scope before releasing slots.
 - [ ] T7f3 — **Partial:** populated loading receives actual Player-reset pending; service refusals remain terminal and autoload owners stay separate.
 - [ ] T7f4 — **Active:** teardown consumes completed failures, includes Mission scopes and continues after synchronous record errors. Reviewed/compiled repairs complete captured error retirement; career/variant/reentry qualification remains open.
-- [ ] T7f5 — **Partial:** Career challenge construction/request/failure now use the original live game-mode category, including course entry and Replay return; prompt messages remain queued on failed UI registration. Connected source review and production-title compilation passed; runtime acceptance open. Authentic paired contact producers are identified, but the exact crossed object and missing event-intro cause remain unresolved. Movie music pause and post-movie Script queue ordering match the original; no new audio is invented. See [gameplay status](gameplay/Gameplay%20status.md).
-- [x] T7f5a — Career live-mode challenge gates and failed prompt-registration ownership corrected, source-reviewed and production-title compiled. Observed tip/event-intro behavior remains T7f5.
+- [ ] T7f5 — Career event introductions and challenge prompts still need runtime checks. The Green Station question mark is a separate Message Center trigger, verified in SD4. See [gameplay status](gameplay/Gameplay%20status.md).
+- [x] T7f5a — Career live-mode challenge gates and failed prompt-registration ownership corrected, source-reviewed and production-title compiled. Event-intro behavior remains T7f5.
 - [ ] T7g — **Partial:** Phase 3 Runs 09–11b verified world textures/foliage (`rendering/renderer/owner.c`), player occlusion (`grid/world/occlusion_volume.c`), frontend UI alpha-blending (`rendering/startup/initial_raster.c`), ground/world-object occlusion (`sphere_blocked()` in `rendering/frames/gameplay_lens_collect.c`), and chase-camera follow (`ssx3_game_view_adjust_transition` in `gameplay/views/adjust.c`; retail audit also confirmed SSX3 has no gameplay right-analog camera orbit/look-behind). Run 11b exposed PS1-like mid-range terrain geometry shifting ("low quality until close"), and the owner also reported course-selection peak/track highlighting showing all mountain strips red instead of only the selected strip/group red and unselected strips orange/gold. Root-cause fixes for both are now **implemented, source-reviewed, and compiled (awaiting runtime verification)**: (1) fixed the right-edge vertex index typo in `edge_index()` (`rendering/renderer/grid_cache.c`, mapping column-7 right-edge vertices `15/31/39/55` instead of interior column-1 vertices `17/33/41/57` on 7 of 15 high-detail terrain strip families) and wired `ssx3_renderer_grid_set_fade()` before `ssx3_renderer_grid_enqueue()` (`rendering/frames/gameplay_lens_collect.c`); (2) implemented retail virtual `set_color` on `struct ssx3_ui_node_ops` (`ssx3_ui_node_set_color` in `frontend/ui/object.h/.c`) and the `UIMesh` override (`ssx3_ui_mesh_set_color` in `frontend/ui/mesh.h/.c`, scaling `color[0..3]` by `255.0f` via x87 PC24 truncation and broadcasting into all `mesh->colors[i]`), routing `frontend/mountain/map_ui.c` (`ssx3_frontend_map_paths`, `ssx3_frontend_map_goal_style`, `ssx3_frontend_map_notice`) and other frontend color writers (`frontend/equipment/equipment.c`, `frontend/options/audio_menus.c`, `frontend/menus/gallery.c`, `frontend/riders/rider_uber.c`) through `ssx3_ui_node_set_color`. A codebase-wide x87 FP comparison audit across rendering, culling, camera, physics, avalanche, and sound found no additional inverted comparisons. Runtime verification remains open. Later owner clarification identifies trick-boost-pickup transparency/purple aura, square/tiling artifacts, texture seams and arrow-ramp gaps; the rider-effect flag reversal is source-corrected, production-title compiled and owner-confirmed for the trick-boost pickup; square artifacts/seams/ramp gaps remain unresolved in [gameplay status](gameplay/Gameplay%20status.md#current-owner-observations-and-source-boundary).
 - [ ] T7g2 — **Partial:** owner-requested 1280×960 internal rendering and matching default window at 4:3, including logical viewport, loading UI, target budgets, captures and presentation. Compiled and owner-confirmed playable on Snow Jam and Metro City; broader capture/lifecycle and resolution variants remain unqualified.
 - [x] T7g2a — 1280×960 internal/default-window rendering at 4:3 implemented and compiled; owner confirms playable Snow Jam and Metro City. Wider lifecycle/resolution acceptance remains T7g2.
@@ -271,7 +289,12 @@ Details: [controller input](input/Controller%20input.md), [gameplay status](game
 - [ ] T7p1 — Confirm physical 8BitDo controls and eligible Über tricks on both [presets](input/Controller%20mappings.md). Default keeps X boost, uses X for the airborne modifier and LT for Method. Both Xbox maps passed CPU packet checks.
 - [ ] T7p2 — **Source-corrected:** primary skinned mesh palette now uses scaled pose matrices, as the original; secondary draw retains its original unscaled palette. Candidate for reported foot/board clipping; production-title compilation passed, appearance verification pending. See [riders/world](gameplay/Riders%20and%20world.md#rider-pose-discrepancies).
 - [ ] T7p3 — Confirm [starting wall riders](behavior/Scene%20and%20menu%20fixes.md#starting-wall-riders) appear during Snow Jam and stand clear of the floor in Metro City. The script axis correction passed CPU checks for six headings. Check the visible shot against culling and published bone heights.
-- [ ] T7p4 — **Investigated, unresolved:** intermittent airborne trick-release snap to neutral. Reviewed trick phases, event advancement/completion and ordinary interval semantics match original; exact transition/reproduction remains unknown.
+- [x] T7p4 — Trace [airborne grab release](behavior/Racing%20and%20Replay%20fixes.md#returning-from-an-airborne-grab) in Xemu, remove the second pose blend and verify on Happiness at 60 and 90 Hz on Linux.
+- [x] T7p4a — Trace Xbox spin exits, align the rider and camera in the effects pass and check [spin recovery](behavior/Racing%20and%20Replay%20fixes.md#spin-recovery-and-rider-stutter) on Happiness and Crow's Nest at both physics rates on Linux.
+- [x] T7p4b — Prevent a second sideways displacement on [touchdown](behavior/Racing%20and%20Replay%20fixes.md#sideways-slide-at-touchdown) and check the board path on Crow's Nest at both rates.
+- [x] T7p4c — Match moving scenery to the rider presentation time and compare the [Crow's Nest plane](behavior/Racing%20and%20Replay%20fixes.md#plane-stutter-on-crows-nest) at both physics rates.
+- [x] T7p4d — Check [diagonal spins with LT](behavior/Racing%20and%20Replay%20fixes.md#diagonal-spins-with-lt) held through takeoff and rotation at both physics rates on Crow's Nest.
+- [x] T7p4e — Bind [held punches](behavior/Input%20and%20pause%20fixes.md#held-punches) to LB and RB on both presets, retain handplant input and check both punches through snow contact and release on Default at both physics rates.
 
 ## 3. Complete event loop and presentation
 
@@ -297,6 +320,7 @@ Details: [HUD/frontend](presentation/HUD%20and%20frontend.md), [riders/world](ga
 - [x] E4d2a — Real Zoe/Snow Jam Pause Return advances timer10/course5% to timer13/course7%; audio fidelity, restart and full event/return excluded.
 - [x] E4d2b — Verified [cancelling and confirming Quit during Replay](behavior/Racing%20and%20Replay%20fixes.md#confirmed-quit-during-automatic-replay) at 90 Hz, Main Menu via Start, race reentry and Pause Quit without a profile.
 - [ ] E4d2c — Verify the save prompt with a disposable profile and check World cleanup diagnostics on return to Press START.
+- [x] E4d2d — Verify [Quit without saving during a course crossing](behavior/Input%20and%20pause%20fixes.md#quitting-during-a-course-crossing) and normal window close at Press Start on Linux.
 - [x] E4d3 — Alternate-Pause mode flag statically closed for retail: its sole setter has zero callers or references in the USA retail executable (zeroed BSS, copied/restored only in snapshot); defensive guard retained.
 - [ ] E4d4 — **Partial:** State4 event and competition restart, active CourseInput nested ownership and Module preflight admission are implemented and source-reviewed; runtime restart/return acceptance remains open.
 

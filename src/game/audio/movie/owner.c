@@ -10,7 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { OPEN_SETUP=1,OPEN_FIRST,OPEN_DECODER,OPEN_AUDIO,OPEN_CLOCK,OPEN_IMAGE,OPEN_READY };
+enum { OPEN_SETUP=1,OPEN_QUEUED,OPEN_FIRST,OPEN_DECODER,OPEN_AUDIO,OPEN_CLOCK,OPEN_IMAGE,OPEN_READY };
 /* Original process-lifetime BSS 36C054. Movie image transfers are Source-actor serialized. */
 static uint32_t active_movies;
 uint32_t ssx3_native_movie_active_count(void){return active_movies;}
@@ -143,9 +143,7 @@ int ssx3_native_movie_open(struct ssx3_native_movie *m,
  }
  e=ssx3_native_strm_enqueue_owned(m->video_stream,video,0,0,&m->video_request);if(e)return setup_fail(m,e);
  e=ssx3_native_strm_start(m->video_stream);if(e)return setup_fail(m,e);
- e=priorities(m->video_stream,151,51);if(e)return setup_fail(m,e);
- if(m->audio_stream){e=priorities(m->audio_stream,151,51);if(e)return setup_fail(m,e);}
- m->phase=OPEN_FIRST;
+ m->phase=OPEN_QUEUED;
  return ssx3_native_movie_resume_open(m);
 }
 int ssx3_native_movie_allocate(struct ssx3_native_movie **out,struct ssx3_native_game_scheduler *scheduler,
@@ -175,6 +173,12 @@ static int resume_open_step(struct ssx3_native_movie *m)
 {
  if(!m||!m->phase||m->closing)return EINVAL;if(!source_actor(m))return EPERM;if(m->failure)return m->failure;
  int e;
+ if(m->phase==OPEN_QUEUED){
+  if(m->defer_playback)return 0;
+  e=priorities(m->video_stream,151,51);if(e)return setup_fail(m,e);
+  if(m->audio_stream){e=priorities(m->audio_stream,151,51);if(e)return setup_fail(m,e);}
+  m->phase=OPEN_FIRST;
+ }
  if(m->phase==OPEN_FIRST){
   for(;;){
    if(m->first_packet&&!mad(m->first_packet)){e=first_return(m);if(e)return fail(m,e);}
@@ -217,7 +221,6 @@ static int resume_open_step(struct ssx3_native_movie *m)
   e=ssx3_native_movie_clock_set_rate(&m->clock,4096);if(e)return fail(m,e);
   m->phase=OPEN_IMAGE;
  }
- if(m->phase==OPEN_IMAGE&&m->defer_image_start)return 0;
  if(m->phase==OPEN_IMAGE){
   /* 170480 pauses the real audio/clock while 171300 creates its image,
    * then resumes them before returning the first decoded frame. */
@@ -243,8 +246,9 @@ int ssx3_native_movie_start_deferred(struct ssx3_native_movie *m)
 {
  if(!m)return EINVAL;
  if(m->failure)return m->failure;
- if(!m->defer_image_start||m->phase!=OPEN_IMAGE)return EINVAL;
- m->defer_image_start=0;return ssx3_native_movie_resume_open(m);
+ if(!m->defer_playback||m->phase!=OPEN_QUEUED||m->closing)return EINVAL;
+ if(!source_actor(m))return EPERM;
+ m->defer_playback=0;return ssx3_native_movie_resume_open(m);
 }
 static int poll_finished(struct ssx3_native_movie *m,int *complete)
 {

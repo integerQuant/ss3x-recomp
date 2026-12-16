@@ -451,7 +451,7 @@ static int event_locked(struct ssx3_native_sound_context *s,const void *caller,i
   if(o->stage==20){int done=0;e=ssx3_sound_clock_cancel_callback_attempt(&s->inherited.clock,event_clock,s,&done);if(e)return failed(o,e);if(!done)return EBUSY;o->stage=3;}
   if(o->stage==3){
    e=ssx3_sound_surface_stop(s,ssx3_process_sound_surface_stop_seconds);if(e)return failed(o,e);o->stage=4;}
-  if(o->stage==4||o->stage==5){unsigned slot=o->stage-4;struct ssx3_player *p=m->players[0];
+  while(o->stage==4||o->stage==5){unsigned slot=o->stage-4;struct ssx3_player *p=m->players[0];
    if(!p)return failed(o,ENODATA);if(p->loop_sound[slot]>=0){struct ssx3_sound_monitor_outcome out={0};
     e=ssx3_sound_inherited_stop_monitor(&s->inherited,1,p->loop_sound[slot],0.75f,&out);
     if(!e||out.backend_completed){p->loop_sound[slot]=-1;++o->stage;}

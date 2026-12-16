@@ -7,6 +7,31 @@ and [plan](knowledge/Development%20plan.md). The owner handles gameplay.
 Handle frontend work personally. Menu passes are complete. Preserve media,
 saves, installed title, recovery archives and unrelated sky notes. Local commits only.
 
+## Steam Deck reliability
+
+The owner requested local Linux testing of the Deck reports. See
+[course entry, Lodge and rider timing](knowledge/behavior/Course%20entry%20and%20rider%20timing.md)
+for verified routes and limitations. Check Steam Input after Settings,
+the two Happiness physics rates and Snow Jam wall frame times on a Deck.
+All 20 Single Events reached riding at 90 FPS on Linux using a fresh
+profile on Peak 1 and a separate all-peaks save on Peaks 2 and 3.
+All seven affected countdowns passed locally. Launch Time kept results
+through a Replay wrap, returned to Press Start on confirmed Quit and
+passed a separate window close during playback. All [three peak intros](knowledge/behavior/Presentation%20and%20audio%20fixes.md#conquer-the-mountain-intro)
+played with music and passed A skips on Linux. The Green Station FAQ
+matched Xemu. [Rider motion and spin recovery](knowledge/behavior/Racing%20and%20Replay%20fixes.md#spin-recovery-and-rider-stutter)
+and [switch landings](knowledge/behavior/Racing%20and%20Replay%20fixes.md#sideways-slide-at-touchdown)
+passed locally at both rates. The [Crow's Nest plane](knowledge/behavior/Racing%20and%20Replay%20fixes.md#plane-stutter-on-crows-nest)
+moved smoothly on Linux. Check board travel at touchdown and other moving props on Deck.
+[Held punches](knowledge/behavior/Input%20and%20pause%20fixes.md#held-punches)
+survived snow contact on Default. Check Pro and handplant priority at a lip.
+[Quit during a course crossing](knowledge/behavior/Input%20and%20pause%20fixes.md#quitting-during-a-course-crossing)
+returned to Press Start without saving at 60 Hz. Check chained Über tricks
+and the Peak 3 camera just after the movie. Complete
+the later peaks with earned progress and check connected routes. Keep the separate
+challenge event-intro investigation open. No further launch or release is
+authorized by this note.
+
 ## Portable setup
 
 The [ss3x-recomp installers](knowledge/host/Native%20installation.md#portable-setup)
@@ -71,7 +96,8 @@ and qualification. Preserve the installed title, original inputs and saves. No g
 [Remix v0.8](knowledge/host/Native%20installation.md#remix-v0) keeps the
 original left panel and replaces only the pause icons. Preserve the diagonal
 prompts with wider spacing. The [panel alignment](knowledge/presentation/HUD%20and%20frontend.md#widescreen-menus)
-passed layout checks and a solo Snow Jam capture. Longer lists remain open.
+passed layout checks and a seven-action Career capture at 1280 × 800.
+Check six actions and revisit the shorter Snow Jam list at 1080p.
 [Loading fades](knowledge/behavior/Scene%20and%20menu%20fixes.md#loading-screens-and-overlay-labels)
 and start gate flags were checked at 1080p with 60 and 144 FPS caps. The
 brief dark loading intervals and the World close diagnostic remain.

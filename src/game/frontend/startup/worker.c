@@ -52,7 +52,7 @@ static int load_worker(struct ssx3_native_first_state *s)
    * 4CE50's 57C80 sees the loaded catalog and returns without reloading. */
   int error=0;
   if(!ssx3_game_services_characters(p->services,&characters,&error))return error?error:EIO;
-  ssx3_character_process_restore_active(characters);s->worker_phase=2;
+  error=ssx3_character_process_restore_active(characters);if(error)return error;s->worker_phase=2;
  }
  if(s->worker_phase==2){
   int error=0;if(!ssx3_native_first_state_locale_frontend(s,&error))return error?error:EIO;

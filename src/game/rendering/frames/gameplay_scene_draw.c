@@ -1,6 +1,8 @@
+#include "replay/replay_owner.h"
 #include "gameplay/ui/overlay.h"
 #include "rendering/frames/drain.h"
 #include "player/presentation/presentation.h"
+#include "grid/actors/draw_history.h"
 #include "gameplay/states/transition_manager.h"
 #include "gameplay/views/snapshot.h"
 #include "rendering/frames/gameplay_scene_draw.h"
@@ -70,6 +72,8 @@ static int scene_views(struct ssx3_native_gameplay_state *g,struct ssx3_player_p
  int e=extra?0:ssx3_native_gameplay_lens_set_view_count(g,cameras.count);if(e){fprintf(stderr,"SCENE_VIEW_FAILURE stage=lens_view_count error=%d active=%u camera_count=%u\n",e,cameras.count,views->camera_count);return e;}r->view_count=cameras.count;
  struct ssx3_patch_source_world patch={0};e=ssx3_native_gameplay_patch_world(g,&patch);if(e){fprintf(stderr,"SCENE_VIEW_FAILURE stage=patch_world error=%d active=%u camera_count=%u\n",e,cameras.count,views->camera_count);return e;}
  struct ssx3_game_effect_draw_context effects={.gameplay=g,.renderer=r,.banks=&rp->renderer->commands,.view=&rp->view,.world=&patch,.extra=extra};
+ struct ssx3_grid_draw_time grid_time;
+ if(ssx3_player_presentation_grid_time(sample,&grid_time))effects.grid_time=&grid_time;
  if(g->surface_effects&&g->schedule.frame_limit>60&&!g->pause_frame.stack_owned){
   if(ssx3_native_fixed_clock_now(&effects.sample_ns))effects.sample_ns=0;
  }
@@ -205,7 +209,7 @@ static void movie_overlay_load_on_source(void *context)
  struct ssx3_native_sound_context *sound=p->frontend->audio->owner;
  if(!sound->process||!sound->process->scheduler){c->error=ENODATA;return;}
  e=ssx3_native_movie_allocate(&o->movie,sound->process->scheduler,p->frontend->files,p->frontend->renderer);if(e){c->error=e;return;}
- o->movie->defer_image_start=1;
+ o->movie->defer_playback=1;
  c->error=ssx3_native_movie_open(o->movie,sound->process->scheduler,sound->process->device.stream_registry,p->frontend->files,p->frontend->renderer,c->path,NULL,0,10);
 }
 static void movie_overlay_resume_load_on_source(void *context)
@@ -410,8 +414,8 @@ int ssx3_native_gameplay_scene_draw(struct ssx3_native_gameplay_state *g)
     uint32_t total=0,distance=0,remaining=0,position[3]={0};int32_t segment=-1;
     if(known){memcpy(&total,&progress->geometry->total_distance,4);memcpy(&distance,&progress->rows[i].distance,4);segment=progress->rows[i].segment;}
     memcpy(&remaining,&player->track.course_remaining,4);memcpy(position,player->motion.position,sizeof position);
-    ssx3_frame_profile_log("NATIVE_COURSE_MARKER gameplay=%llu renderer=%llu course=%llu cycle=%u monotonic_ns=%llu player=%d player_tick=%u manager_state=%d transition=%u progress_known=%u progress_dirty=%u segment=%d total_bits=%08x distance_bits=%08x remaining_bits=%08x x_bits=%08x y_bits=%08x z_bits=%08x\n",
-     (unsigned long long)(uintptr_t)g,(unsigned long long)(uintptr_t)r,(unsigned long long)(uintptr_t)g->course,r->frame_sequence,(unsigned long long)end.wall_ns,i,g->players->tick,g->players->state,g->scene_frame.transition,known,progress->rows[i].dirty,segment,total,distance,remaining,position[0],position[1],position[2]);
+    ssx3_frame_profile_log("NATIVE_COURSE_MARKER gameplay=%llu renderer=%llu course=%llu cycle=%u monotonic_ns=%llu player=%d player_tick=%u manager_state=%d transition=%u progress_known=%u progress_dirty=%u segment=%d total_bits=%08x distance_bits=%08x remaining_bits=%08x x_bits=%08x y_bits=%08x z_bits=%08x state=%d pending=%d replay=%d course_phase=%d course_stage=%d flags=%u\n",
+     (unsigned long long)(uintptr_t)g,(unsigned long long)(uintptr_t)r,(unsigned long long)(uintptr_t)g->course,r->frame_sequence,(unsigned long long)end.wall_ns,i,g->players->tick,g->players->state,g->scene_frame.transition,known,progress->rows[i].dirty,segment,total,distance,remaining,position[0],position[1],position[2],g->state_service.current,g->state_service.pending,g->replay?g->replay->state:-1,g->course_phase.state,g->state_service.course_state,g->process->camera.frame_flags);
    }
   }
  }

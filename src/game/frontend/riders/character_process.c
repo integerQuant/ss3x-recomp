@@ -108,10 +108,41 @@ int ssx3_character_profile_reset_mode_slots(struct ssx3_character_process *p,uns
  return 1;
 }
 
-void ssx3_character_process_restore_active(struct ssx3_character_process *p)
+static enum ssx3_bolt_result exchange_equipment_catalog(struct ssx3_character_process *p,struct ssx3_bolt_catalog *next)
 {
+ struct ssx3_bolt_binding bindings[30]={{0}};
+ enum ssx3_bolt_result result=SSX3_BOLT_OK;
+ for(unsigned i=0;i<30;i++){
+  struct ssx3_bolt_equipment *equipment=&p->profiles[i/10][i%10].equipment;
+  if(equipment->catalog!=p->catalog){result=SSX3_BOLT_INVALID;break;}
+  result=ssx3_bolt_equipment_prepare_binding(equipment,next,&bindings[i]);
+  if(result!=SSX3_BOLT_OK)break;
+ }
+ if(result==SSX3_BOLT_OK)result=ssx3_bolt_catalog_exchange(p->catalog,next);
+ for(unsigned i=0;i<30;i++){
+  if(result==SSX3_BOLT_OK)ssx3_bolt_equipment_commit_binding(&p->profiles[i/10][i%10].equipment,&bindings[i]);
+  else ssx3_bolt_equipment_discard_binding(&bindings[i]);
+ }
+ return result;
+}
+static int release_frontend_catalog(struct ssx3_character_process *p)
+{
+ if(!p->frontend_catalog)return 0;
+ if(ssx3_bolt_catalog_close_decoded(p->frontend_catalog)!=SSX3_BOLT_OK)return EBUSY;
+ free(p->frontend_catalog);p->frontend_catalog=NULL;return 0;
+}
+int ssx3_character_process_restore_active(struct ssx3_character_process *p)
+{
+ if(!p||!p->catalog||p->profiles_initialized!=30)return EINVAL;
+ if(p->frontend_catalog){
+  if(p->catalog->borrowers||p->catalog->equipment_owners!=30)return EBUSY;
+  enum ssx3_bolt_result result=exchange_equipment_catalog(p,p->frontend_catalog);
+  if(result!=SSX3_BOLT_OK)return result==SSX3_BOLT_NOMEM?ENOMEM:EINVAL;
+  int e=release_frontend_catalog(p);if(e)return e;
+ }
  for(unsigned profile=0;profile<3;profile++)for(unsigned mode=0;mode<10;mode++)
   ssx3_bolt_equipment_restore_active(&p->profiles[profile][mode].equipment);
+ return 0;
 }
 
 enum ssx3_bolt_result ssx3_character_process_open(
@@ -308,6 +339,7 @@ int ssx3_character_process_close_result(struct ssx3_character_process *p,
 {
  if(!p)return 1;
  if(p->catalog&&p->catalog->borrowers)return 0;
+ if(release_frontend_catalog(p))return 0;
  for(unsigned profile=0;profile<3;profile++)for(unsigned mode=10;mode>0;mode--)
   ssx3_character_settings_close(&p->profiles[profile][mode-1]);
  if(p->channel&&!ssx3_ui_file_close(&p->database_file,p->channel,p->priority)){
@@ -410,7 +442,7 @@ enum ssx3_bolt_result ssx3_character_prepare_game_equipment(struct ssx3_characte
  for(unsigned mode=10;mode<30;mode++){
   result=transition_mark_mode(catalog,NULL,mode,0,marked);if(result!=SSX3_BOLT_OK)goto done;
  }
- struct ssx3_bolt_catalog next={0};struct ssx3_bolt_binding bindings[30]={{0}};
+ struct ssx3_bolt_catalog next={0};
  size_t count=0,strings=0;
  for(size_t i=0;i<catalog->record_count;i++)if(marked[i]){
   ++count;const struct ssx3_bolt_detail *d=&catalog->details[i];
@@ -453,14 +485,14 @@ enum ssx3_bolt_result ssx3_character_prepare_game_equipment(struct ssx3_characte
  for(unsigned mode=0;mode<SSX3_BOLT_MODES;mode++)if(next.primary[mode].count)
   next.action_modes[mode]=(struct ssx3_particle_action_span){next.records+next.primary[mode].first,next.primary[mode].count};
  next.loaded=1;
- for(unsigned i=0;i<30;i++){
-  result=ssx3_bolt_equipment_prepare_binding(&p->profiles[i/10][i%10].equipment,&next,&bindings[i]);
-  if(result!=SSX3_BOLT_OK)goto discard;
- }
- result=ssx3_bolt_catalog_replace(catalog,&next);if(result!=SSX3_BOLT_OK)goto discard;
- for(unsigned i=0;i<30;i++)ssx3_bolt_equipment_commit_binding(&p->profiles[i/10][i%10].equipment,&bindings[i]);
+ struct ssx3_bolt_catalog *saved=p->frontend_catalog?NULL:malloc(sizeof *saved);
+ if(!saved&&!p->frontend_catalog){result=SSX3_BOLT_NOMEM;goto discard;}
+ result=exchange_equipment_catalog(p,&next);
+ if(result==SSX3_BOLT_OK&&saved){
+  for(size_t i=0;i<next.record_count;i++)next.details[i].flags&=~0x80u;
+  *saved=next;p->frontend_catalog=saved;next=(struct ssx3_bolt_catalog){0};
+ }else free(saved);
 discard:
- for(unsigned i=0;i<30;i++)ssx3_bolt_equipment_discard_binding(&bindings[i]);
  if(next.loaded)ssx3_bolt_catalog_close_decoded(&next);
  else {free(next.records);free(next.details);free(next.strings);free(next.auxiliary[1]);}
 done:

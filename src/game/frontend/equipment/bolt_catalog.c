@@ -118,18 +118,19 @@ enum ssx3_bolt_result ssx3_bolt_catalog_close_decoded(struct ssx3_bolt_catalog *
  release_decoded(owner);return SSX3_BOLT_OK;
 }
 
-enum ssx3_bolt_result ssx3_bolt_catalog_replace(struct ssx3_bolt_catalog *owner,
+enum ssx3_bolt_result ssx3_bolt_catalog_exchange(struct ssx3_bolt_catalog *owner,
  struct ssx3_bolt_catalog *replacement)
 {
  if(!owner||!replacement||!owner->loaded||!replacement->loaded||owner->borrowers||
     owner->equipment_owners!=30||replacement->equipment_owners||replacement->borrowers||replacement->loading_file||replacement->loading_bytes)
   return SSX3_BOLT_INVALID;
- unsigned equipment_owners=owner->equipment_owners;
- unsigned char *loading_bytes=owner->loading_bytes;size_t loading_size=owner->loading_size;
- struct ssx3_native_file *loading_file=owner->loading_file;int priority=owner->loading_priority;
- struct ssx3_native_file_result failure=owner->last_failure;
- release_decoded(owner);*owner=*replacement;*replacement=(struct ssx3_bolt_catalog){0};
- owner->equipment_owners=equipment_owners;owner->loading_bytes=loading_bytes;owner->loading_size=loading_size;
- owner->loading_file=loading_file;owner->loading_priority=priority;owner->last_failure=failure;
+ struct ssx3_bolt_catalog previous=*owner;
+ *owner=*replacement;
+ owner->equipment_owners=previous.equipment_owners;
+ owner->loading_bytes=previous.loading_bytes;owner->loading_size=previous.loading_size;
+ owner->loading_file=previous.loading_file;owner->loading_priority=previous.loading_priority;
+ owner->last_failure=previous.last_failure;
+ previous.equipment_owners=0;previous.loading_bytes=NULL;previous.loading_size=0;previous.loading_file=NULL;
+ *replacement=previous;
  return SSX3_BOLT_OK;
 }

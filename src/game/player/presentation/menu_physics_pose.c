@@ -2,6 +2,7 @@
 #include "frontend/scenes/mesh_scene.h"
 #include "frontend/scenes/scene_pose.h"
 #include <errno.h>
+#include <math.h>
 #include "platform/common/frame_profile.h"
 #include <string.h>
 static int valid_stamp(const struct ssx3_native_physics_stamp *time)
@@ -16,6 +17,15 @@ static int adjacent(const struct ssx3_menu_physics_pose *a,const struct ssx3_men
   !memcmp(a->scale,b->scale,sizeof a->scale)&&!memcmp(a->pose->scale,a->scale,sizeof a->scale)&&
   !memcmp(b->pose->scale,b->scale,sizeof b->scale);
 }
+static float hip_turn(const struct ssx3_menu_pose_snapshot *a,const struct ssx3_menu_pose_snapshot *b,unsigned index)
+{
+ if(!index||index>a->count||index>b->count||!a->bones||!b->bones)return 0;
+ const float *q=a->bones[index-1]+4,*r=b->bones[index-1]+4;
+ double dot=0,qq=0,rr=0;
+ for(unsigned i=0;i<4;i++){dot+=q[i]*r[i];qq+=q[i]*q[i];rr+=r[i]*r[i];}
+ if(!(qq>0&&rr>0))return 0;
+ return (float)(2*acos(fmin(1,fabs(dot)/sqrt(qq*rr))));
+}
 int ssx3_menu_physics_pose_settle(const struct ssx3_menu_physics_pose *previous,struct ssx3_menu_physics_pose *next)
 {
  if(!previous||!next||next->display||next->settle)return EINVAL;
@@ -24,10 +34,23 @@ int ssx3_menu_physics_pose_settle(const struct ssx3_menu_physics_pose *previous,
  const struct ssx3_menu_pose_anchor *a=&previous->anchor,*b=&next->anchor;
  if(!a->valid||!b->valid||(b->submode>5&&b->submode!=7))return 0;
  int landing=a->submode==5&&b->submode!=5;
+ int release=a->trick_phase!=5&&b->trick_phase==5;
+ int recovery=a->clip!=b->clip&&(b->clip==0x11fu||b->clip==0x120u||(b->clip>=0x131u&&b->clip<=0x139u));
  int returning=a->submode==5&&b->submode==5&&
-  (a->stance!=b->stance||(a->trick_phase!=5&&b->trick_phase==5)||
-   (a->clip!=b->clip&&(b->clip==0x11fu||b->clip==0x120u||(b->clip>=0x131u&&b->clip<=0x139u))));
- unsigned step=landing?1:previous->settle?previous->settle+1:returning?1:0;
+  (a->stance!=b->stance||(!b->trick_motion&&(release||recovery)));
+ int start=landing||(returning&&!previous->settle);
+ unsigned hips=a->hips_index_plus_one==b->hips_index_plus_one?b->hips_index_plus_one:0;
+ if(hips&&(a->submode==5||previous->settle)){
+  float delta=hip_turn(previous->pose,next->pose,hips);
+  if(delta>0.5235988f)start=1;
+  if(start){
+   float gap=hip_turn(previous->display?previous->display:previous->pose,next->pose,hips);
+   unsigned frames=(unsigned)ceilf(gap*(float)next->time.rate/12.0f);
+   if(frames>span)span=frames;
+  }
+ }
+ if(!start&&previous->settle)span=previous->settle_span;
+ unsigned step=start?1:previous->settle?previous->settle+1:0;
  if(!step||step>=span)return 0;
  float t=(float)step/span,u=(float)(step-1)/span;
  float before=(1-u)*(1-u)*(1+2*u),after=(1-t)*(1-t)*(1+2*t);
@@ -36,7 +59,7 @@ int ssx3_menu_physics_pose_settle(const struct ssx3_menu_physics_pose *previous,
   ssx3_frame_profile_log("NATIVE_AIR_BLEND_SKIP step=%llu error=%d\n",(unsigned long long)next->time.step,e);
   return 0;
  }
- if(!e)next->settle=step;
+ if(!e){next->settle=step;next->settle_span=span;}
  return e;
 }
 void ssx3_menu_physics_pose_release(struct ssx3_menu_physics_pose *record)

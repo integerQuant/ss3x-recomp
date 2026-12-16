@@ -124,7 +124,8 @@ static int ai_draw(struct ssx3_game_effect_node *n,const struct ssx3_game_effect
  struct ssx3_renderer *r=c->renderer;
  if(!g->world||!g->world->render||g->world->render->renderer!=r||!g->views||!c->view||!r->globals||!r->camera||
     !ssx3_renderer_state_scope_available(r)||g->views->current_view>=g->views->camera_count||g->views->current_view>=2)return ENODATA;
- unsigned index=g->views->current_view;struct ssx3_native_game_camera *camera=g->views->cameras[index];
+ unsigned index=g->views->current_view;
+ const struct ssx3_native_game_camera *camera=c->sample_camera?c->sample_camera:g->views->cameras[index];
  if(!camera||r->current_view!=index)return ENODATA;
  struct ssx3_render_state *previous=r->current_draw_state,*state=previous+1;*state=r->globals->default_state;r->current_draw_state=state;
  state->sort_mode=(state->sort_mode&0x03ffffffu)|0x1c000000u;state->texture_id[0]=-1;

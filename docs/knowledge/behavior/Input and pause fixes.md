@@ -2,6 +2,40 @@
 
 [Known behavior](../Known%20behavior.md)
 
+## Held punches
+
+The Xbox maps assigned punches to LT and RT on Default and X and Y on Pro.
+The [action compiler](../../../src/game/scripts/actions/codegen.c) now binds
+left punch to LB and right punch to RB on [both presets](../input/Controller%20mappings.md).
+The [riding input handler](../../../src/game/physics/ground/ground_frame.c)
+checks for an eligible handplant before using a shared bumper for a punch.
+
+Leaving or regaining the snow used to fade the punch layer and resume
+the arm animation. The [transition handler](../../../src/game/player/state/transition.c)
+now keeps the local rider's punch through direct transitions between riding
+and airborne punch control. Releasing the bumper still ends the hold.
+Trick jumps, resets, wipeouts and computer riders retain their own transitions.
+
+On Linux at 90 FPS, Zoe rode off the Crow's Nest ramp on Default with
+each bumper held. Both punches kept full charge through landing and
+released normally at 60 and 90 Hz physics. CPU checks covered both maps,
+including the handplant input. An actual lip handplant remains unverified.
+
+## Quitting during a course crossing
+
+Riding across a course boundary can open the five-action pause menu.
+Confirming Quit and declining the save stopped the game during cleanup.
+The [game module](../../../src/game/gameplay/session/production_game_module.c)
+accepted the Script reference acquired by map travel. Direct riding
+acquires its reference later, when the new course phase starts.
+
+Shutdown now recognizes a [direct crossing](../../../src/game/gameplay/course/course_phase.c)
+from riding with a pending course phase or the selected phase's matching
+Script reference. It cancels course requests, drains the renderer and
+closes the Script channels before releasing the reference. On Linux at
+60 Hz, the same Happiness route and Quit choices returned to Press Start.
+Closing the window there completed normally.
+
 ## Controller request wakeups
 
 The input timer holds the Replay lock while the main thread reads the

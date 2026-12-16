@@ -10,6 +10,10 @@ static inline struct ssx3_fe_badge_layout ssx3_fe_menu_badge(float margin)
 static inline float ssx3_fe_menu_heading(float margin,int badge)
 {return ssx3_fe_menu_left(margin)+(badge&&margin>0.0f?40.0f:0.0f);}
 static inline float ssx3_fe_menu_split(float margin){return 0.39f*margin;}
+static inline float ssx3_fe_map_image_offset(float margin){return 0.72f*margin;}
+static inline float ssx3_fe_map_list_offset(float margin)
+{return ssx3_fe_map_image_offset(margin)-(margin<24.0f?margin:24.0f);}
+static inline float ssx3_fe_pause_icon_size(float margin){return margin>0.0f?30.0f:37.0f;}
 
 static inline float ssx3_fe_menu_offset(uint32_t screen,uint32_t node,float margin)
 {
@@ -43,12 +47,13 @@ static inline float ssx3_fe_menu_offset(uint32_t screen,uint32_t node,float marg
   break;
  case 0x5380:
   if(node==0x0b9d1d65||node==0x0c35a534)return left;
+  if(node==0x00535a23)return ssx3_fe_map_list_offset(margin);
   if(node==0x0ba2533b||node==0x0328a1dc||node==0x0a3f5134||node==0x07386894||
-     node==0x006bfdc0||node==0x00535a23||node==0x0f92bfd3||node==0x0c5faa7b||
-     node==0x0ec1897b||node==0x05a2a931||node==0x05a2a932)return 0.72f*margin;
+     node==0x006bfdc0||node==0x0f92bfd3||node==0x0c5faa7b||node==0x0ec1897b||
+     node==0x05a2a931||node==0x05a2a932)return ssx3_fe_map_image_offset(margin);
   break;
  case 0x05a57e05:
-  if(node==0x53c55||node==0x064e4980)return -margin;
+  if(node==0x53c55||node==0x064e4980)return -1.8f*margin;
   if(node==0x03253174)return -0.8f*margin;
   if(node==0x09cbb693)return right;
   break;
