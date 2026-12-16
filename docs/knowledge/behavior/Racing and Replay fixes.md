@@ -2,6 +2,26 @@
 
 [Known behavior](../Known%20behavior.md)
 
+## Spin recovery and rider stutter
+
+On Happiness the rider bounced vertically while the board coordinates
+advanced smoothly. The [avalanche draw](../../../src/game/gameplay/session/final_managers.c)
+restored the latest simulation camera over the sampled view before the
+rider drew. Keeping the sampled camera eliminated the alternating vertical
+motion in the matching Linux captures at both physics rates.
+
+In Xemu, ending a full spin cleared the target while retaining the completed
+turn. A half turn could fold into the opposite stance. The port keeps
+[those rules](../../../src/game/physics/air/air_frame.c) and now blends
+[large corrections around the hips](../gameplay/Airborne%20motion.md#airborne-presentation).
+The pose check covers a half turn during both flight and landing.
+
+At a 90 FPS cap on Linux, Zoe landed a 900 and a 540 with one flip
+on Crow's Nest at both 60 and 90 Hz. Both ended in switch stance.
+At 90 Hz a 720 with two flips and an Indy returned to the starting
+stance. The recordings showed no sudden reversal. The exact input
+sequence behind the reported reversal is unknown.
+
 ## Returning from an airborne grab
 
 On Happiness, the original Xbox game in Xemu reversed a short grab.
@@ -216,8 +236,9 @@ or ground pose also gets a short visual blend. Input, contact, animation
 events and scoring retain their simulation timing. In two 60 Hz races the
 owner reported smoother tricks with occasional flips. All 15,979 recorded
 air and return samples advanced within their histories, but 17 clip or mode
-changes ended an active blend early. The revised carry and stance handling
-need visual review. The trace cannot tie each visible flip to a blend exit.
+changes ended an active blend early. That trace cannot tie each visible flip to a blend exit.
+[Spin recovery](#spin-recovery-and-rider-stutter) covers the additional
+motion and camera checks.
 
 ## Replay restore and draw storage
 

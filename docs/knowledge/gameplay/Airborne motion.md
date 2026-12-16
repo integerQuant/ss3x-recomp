@@ -16,6 +16,9 @@ each view at the physics step it observed. At 90 Hz cameras can arrive one
 or two steps apart. Regular and extra draws sample both camera and rider two
 steps behind, about 22.2 ms. At 60 Hz they keep one step of history. A live
 fallback sets a lower bound for reentry. Cuts require fresh history.
+The [avalanche effect](../../../src/game/gameplay/session/final_managers.c)
+reinstalls the view before drawing particles. It uses the sampled camera
+when available so the player and terrain still see the same view afterward.
 
 Before the start gate and after the finish, [scene draws](../../../src/game/rendering/frames/gameplay_scene_draw.c)
 use the last two completed event updates. The camera and riders share one
@@ -34,11 +37,17 @@ to the rider after composition still reach physics and visibility independently.
 [trick returns](../behavior/Racing%20and%20Replay%20fixes.md#returning-from-an-airborne-grab)
 directly while the [main animation list](../../../src/game/player/animation/process.c)
 contains an active or fading grab, tweak or Über clip. Stance reversal,
-landing and returns without a trick clip still use four steps of easing
-at 60 Hz or six at 90 Hz. An intervening clip or immediate
-jump can finish the blend. A landing starts from the last displayed pose.
-The previous pose follows translation each step. It follows rotation only
-within the same stance and movement mode, avoiding a second half turn.
+landing and returns without a trick clip normally use four steps of easing
+at 60 Hz or six at 90 Hz. A hip rotation over 30 degrees in one step
+during flight or recovery starts a new blend. Its duration increases with
+the angle still visible, reaching about a quarter second for a half turn.
+
+The [pose sampler](../../../src/game/frontend/scenes/scene_pose.c) moves
+the last displayed skeleton with the rider. It carries small changes in
+heading only within the same stance and movement mode. It aligns the hips
+before blending the limbs, then applies the shared part of the turn around
+the moving hips. Opposite ends of a turn can otherwise pull the limbs
+through the body when blended in world coordinates.
 A detached board, wipeout, incompatible skeleton, scale change or history
 cut prevents carryover. Rendering samples both endpoints at the view time.
 CPU checks cover both rates, early clip changes, stance reversal, release,
@@ -46,8 +55,10 @@ landing, immediate jump, wipeout and retained snapshots after a cut.
 
 `NATIVE_AIR_LAYER` records each active or fading layer's clip time, gain,
 target and remaining fade during a trick. `NATIVE_AIR_SAMPLE` records time, stance, trick phase and sampled board
-transform for the first rider. Compare consecutive samples within one
-history. `NATIVE_AIR_BLEND_SKIP` leaves the completed pose available.
+transform for the first rider. `NATIVE_AIR_SPIN` records both rotation
+goals, angles and offsets at composition. `NATIVE_AIR_HIPS` pairs the newer
+simulation endpoint with the orientation on screen. Compare consecutive
+samples within one history. `NATIVE_AIR_BLEND_SKIP` leaves the completed pose available.
 
 [Air and boost samples](../../../src/game/player/presentation/ribbon_presentation.h)
 build bounded vertex copies from the available rings and sampled hips,

@@ -289,6 +289,7 @@ Details: [controller input](input/Controller%20input.md), [gameplay status](game
 - [ ] T7p2 — **Source-corrected:** primary skinned mesh palette now uses scaled pose matrices, as the original; secondary draw retains its original unscaled palette. Candidate for reported foot/board clipping; production-title compilation passed, appearance verification pending. See [riders/world](gameplay/Riders%20and%20world.md#rider-pose-discrepancies).
 - [ ] T7p3 — Confirm [starting wall riders](behavior/Scene%20and%20menu%20fixes.md#starting-wall-riders) appear during Snow Jam and stand clear of the floor in Metro City. The script axis correction passed CPU checks for six headings. Check the visible shot against culling and published bone heights.
 - [x] T7p4 — Trace [airborne grab release](behavior/Racing%20and%20Replay%20fixes.md#returning-from-an-airborne-grab) in Xemu, remove the second pose blend and verify on Happiness at 60 and 90 Hz on Linux.
+- [x] T7p4a — Trace Xbox spin exits, align the rider and camera in the effects pass and check [spin recovery](behavior/Racing%20and%20Replay%20fixes.md#spin-recovery-and-rider-stutter) on Happiness and Crow's Nest at both physics rates on Linux.
 
 ## 3. Complete event loop and presentation
 

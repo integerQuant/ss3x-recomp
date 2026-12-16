@@ -893,6 +893,12 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
   if(!i&&ssx3_frame_profile_enabled()&&(a->anchor.submode==5||b->anchor.submode==5||a->settle||b->settle)){
    int32_t board=p->load_prefix.binding.board_root;
    const float *bone=board>=0&&(size_t)board<entry->pose->count&&entry->pose->bones?entry->pose->bones[board]:NULL;
+   unsigned hips=b->anchor.hips_index_plus_one;
+   if(hips&&hips<=entry->pose->count&&entry->pose->bones&&b->pose->bones){
+    const float *raw=b->pose->bones[hips-1]+4,*shown=entry->pose->bones[hips-1]+4;
+    ssx3_frame_profile_log("NATIVE_AIR_HIPS slot=%llu step=%llu raw=%.8g,%.8g,%.8g,%.8g shown=%.8g,%.8g,%.8g,%.8g\n",
+     (unsigned long long)time.slot,(unsigned long long)b->time.step,raw[0],raw[1],raw[2],raw[3],shown[0],shown[1],shown[2],shown[3]);
+   }
    ssx3_frame_profile_log("NATIVE_AIR_SAMPLE epoch=%llu cut=%llu physics=%u source=%u slot=%llu step=%llu alpha_ppm=%u mode=%u clip=%u settle=%u stance=%u trick=%u board=%u xyz=%.9g,%.9g,%.9g quat=%.8g,%.8g,%.8g,%.8g\n",
     (unsigned long long)latest->epoch,(unsigned long long)history->cut,s->physics_hz,(unsigned)source,
     (unsigned long long)time.slot,(unsigned long long)sample.step,(unsigned)(sample.alpha*1000000.0f),

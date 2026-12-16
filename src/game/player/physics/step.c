@@ -138,6 +138,14 @@ int ssx3_player_step_run(struct ssx3_player_manager *m,int *completed)
      memcpy(anchor->orientation,p->orientation,sizeof anchor->orientation);
      anchor->valid=1;anchor->submode=p->physics.submode;anchor->stance=p->current_stance;
      anchor->trick_phase=p->physics.rotation_pose.trick_phase;
+     int32_t hips=p->load_prefix.binding.hips;
+     if(hips>=0&&(size_t)hips<scene->pose_count)anchor->hips_index_plus_one=(unsigned)hips+1;
+     if(!i&&anchor->submode==5&&ssx3_frame_profile_enabled()){
+      const struct ssx3_player_rotation_pose *spin=&p->physics.rotation_pose;
+      ssx3_frame_profile_log("NATIVE_AIR_SPIN step=%llu state=%d stance=%u goal=%.6f,%.6f angle=%.6f,%.6f offset=%.6f,%.6f\n",
+       (unsigned long long)m->state3_pose_frame.stamp.step,(int)spin->state,anchor->stance,spin->angle_goal[1],spin->angle_goal[0],
+       spin->angle_current[0],spin->angle_current[1],spin->angle_offset[0],spin->angle_offset[1]);
+     }
      const struct ssx3_menu_animation_owner *animation=p->load_prefix.animation.animation;
      if(animation)anchor->clip=animation->current[2];
      anchor->trick_motion=anchor->submode==5&&ssx3_animation_has_trick_motion(s.animations,animation);
