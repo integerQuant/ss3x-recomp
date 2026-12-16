@@ -27,6 +27,9 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] SD3 — Check both Happiness riders at 60 and 90 Hz physics, measure Snow Jam wall shadows and verify high-rate riding through the Green Station approach.
 - [x] SD4 — Reach the yellow question mark from uphill, open FAQ 1 and return to riding through the message list.
 - [ ] SD5 — Check locked routes on Peaks 2 and 3 with legitimate progress. Repeat on Deck with Steam Input, including Settings, a saved Lodge return, rider pacing and intro performance.
+- [x] SD6 — Verify an isolated all-peaks save and measure early riding on [all 20 Single Events](behavior/Course%20entry%20and%20rider%20timing.md#all-three-peaks) at 90 FPS and 90 Hz physics on Linux.
+- [ ] SD7 — Investigate the single repeated rider timestamp at player tick 182 on seven courses and check connected Career routes for sustained limits.
+- [ ] SD8 — Investigate the Loading overlay and blocked cleanup during automatic Replay after Launch Time. Verify results, return and shutdown.
 
 ## Native installation
 

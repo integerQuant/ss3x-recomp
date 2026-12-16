@@ -103,8 +103,7 @@ available on a fresh Peak 1 profile.
 | Freestyle | R&B, Crow's Nest, The Junction, Happiness Jam |
 | Conquer the Mountain | Happiness, Green Station, Blue Station, Lodge on Peak 1 |
 
-These checks cover loading, reaching gameplay and leaving. They do not
-qualify race completion, later peaks, all unlocks or actual Deck performance.
+These Peak 1 checks cover loading, reaching gameplay and leaving.
 The checks spanned several builds. Repeat on SteamOS with Steam Input and
 both supported physics rates. Include saving to a disposable profile.
 
@@ -123,5 +122,43 @@ screens and other frame limits keep their own scheduling.
 The final build passed both Happiness checks. A separate run measured 90.02 FPS over 31 seconds
 entering Green Station and 90 FPS over the first 20 seconds of riding after
 leaving the Lodge. A brief transition into Career stayed near 60 FPS.
-Metro-City and R&B each had one repeated sample at the countdown handoff.
 These samples measure timing. They cannot rule out all visible stutter.
+
+## All three peaks
+
+The isolated PEAK slot uses the [all-peaks setting](../../../src/game/services/game/game_services.c)
+for all ten riders. A separate native restore verified the access bits
+and compared stats, cash and challenges with a fresh profile. Load Game
+opened the slot in two Linux sessions. The save files stayed unchanged.
+This tests access only. Earning the passes in Career remains open.
+
+| Peak | Race | Freestyle |
+| --- | --- | --- |
+| 2 | Ruthless Ridge, Intimidator, Ruthless | Style Mile, Launch Time, Schizophrenia, Ruthless Jam |
+| 3 | Gravitude, The Throne | Kick Doubt, Much-2-Much, Perpendiculous, Throne Jam |
+
+Including the seven Peak 1 entries on the same build, all 20 Single Events
+averaged 90.00 FPS during early riding at 90 Hz physics. Samples lasted
+6.96 to 35.06 seconds per entry. Each full second starting at a presented
+frame contained at least 89 subsequent presentations. The 95th percentile
+frame interval was 11.1 to 11.2 ms. Timing excludes menus, countdown and
+Replay. These checks leave full descents, connected Career routes and
+Steam Deck performance open.
+
+The [game module](../../../src/game/gameplay/session/production_game_module.c)
+and [scene drawing](../../../src/game/rendering/frames/gameplay_scene_draw.c)
+gate extra frames on gameplay state and available history. Review found
+no course-specific limit. The Green Station FAQ and message list ran at
+60 FPS for 18.6 seconds while the player clock was stopped.
+
+Metro-City, R&B, Ruthless Ridge, Style Mile, Gravitude, Much-2-Much and
+Perpendiculous each repeated one rider timestamp at physics step 270,
+player tick 182. No later repeats appeared during the sampled rides.
+Check the countdown handoff separately from the display limit.
+
+After Launch Time expired, automatic Replay repeated the recorded run.
+The screen showed Loading and controller input did not return to the
+frontend. Closing that window cancelled presentation and cleanup returned
+`EBUSY`. The remaining entries ran in a separate session that returned
+to Press Start. Its validation wrapper exited early, so the last entries
+use the game's own timing log and controller captures.
