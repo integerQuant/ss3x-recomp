@@ -23,6 +23,7 @@ int ssx3_animation_process_register_bank(struct ssx3_animation_process *,unsigne
 int ssx3_animation_process_unregister_bank(struct ssx3_animation_process *,unsigned bank);
 /* 20DB60 reads record+0 for the live selection, not the update dispatch. */
 int ssx3_animation_process_category(const struct ssx3_animation_process *,const struct ssx3_menu_animation_owner *,unsigned list,uint32_t *category);
+int ssx3_animation_has_trick_motion(const struct ssx3_animation_process *,const struct ssx3_menu_animation_owner *);
 /* 20E0B0 after the concrete actor has resolved its selection through 20D5D0. */
 int ssx3_animation_process_apply(struct ssx3_animation_process *,
  struct ssx3_menu_animation_owner *,uint32_t selection,uint32_t resolved,

@@ -10,7 +10,7 @@ struct ssx3_rider_pose {
 int ssx3_rider_pose_sample(const struct ssx3_rider_pose *,const struct ssx3_rider_pose *,float,struct ssx3_rider_pose *);
 struct ssx3_menu_pose_anchor {
  float position[4],orientation[4];
- unsigned valid,submode,clip,stance,trick_phase;
+ unsigned valid,submode,clip,stance,trick_phase,trick_motion;
 };
 struct ssx3_menu_physics_pose {struct ssx3_rider_pose rider;struct ssx3_menu_pose_anchor anchor;struct ssx3_native_physics_stamp time;uint64_t cut;struct ssx3_menu_pose_snapshot *pose,*display;float scale[4];unsigned settle;};
 struct ssx3_menu_physics_history {struct ssx3_menu_physics_pose current,previous,older;uint64_t cut;};

@@ -30,9 +30,12 @@ rider transform, stance, clip and trick phase when composing the skeleton.
 A later contact correction moves its reference point with the bones. Changes
 to the rider after composition still reach physics and visibility independently.
 
-[Pose history](../../../src/game/player/presentation/menu_physics_pose.c) eases
-the displayed skeleton through trick release, stance reversal and landing
-over four steps at 60 Hz or six at 90 Hz. An intervening clip or immediate
+[Pose history](../../../src/game/player/presentation/menu_physics_pose.c) samples
+[trick returns](../behavior/Racing%20and%20Replay%20fixes.md#returning-from-an-airborne-grab)
+directly while the [main animation list](../../../src/game/player/animation/process.c)
+contains an active or fading grab, tweak or Über clip. Stance reversal,
+landing and returns without a trick clip still use four steps of easing
+at 60 Hz or six at 90 Hz. An intervening clip or immediate
 jump can finish the blend. A landing starts from the last displayed pose.
 The previous pose follows translation each step. It follows rotation only
 within the same stance and movement mode, avoiding a second half turn.
@@ -41,7 +44,8 @@ cut prevents carryover. Rendering samples both endpoints at the view time.
 CPU checks cover both rates, early clip changes, stance reversal, release,
 landing, immediate jump, wipeout and retained snapshots after a cut.
 
-`NATIVE_AIR_SAMPLE` records time, stance, trick phase and sampled board
+`NATIVE_AIR_LAYER` records each active or fading layer's clip time, gain,
+target and remaining fade during a trick. `NATIVE_AIR_SAMPLE` records time, stance, trick phase and sampled board
 transform for the first rider. Compare consecutive samples within one
 history. `NATIVE_AIR_BLEND_SKIP` leaves the completed pose available.
 

@@ -97,3 +97,15 @@ int ssx3_animation_process_category(const struct ssx3_animation_process *process
  if(selection>=SSX3_ANIMATION_SELECTION_COUNT)return 0;
  *category=process->metadata[selection].category;return 1;
 }
+
+int ssx3_animation_has_trick_motion(const struct ssx3_animation_process *process,
+ const struct ssx3_menu_animation_owner *owner)
+{
+ if(!process||!owner||!owner->lists)return 0;
+ for(const struct ssx3_menu_animation_node *node=owner->lists[2].head;node;node=node->next){
+  if(node->identifier>=SSX3_ANIMATION_SELECTION_COUNT)continue;
+  uint32_t category=process->metadata[node->identifier].category;
+  if(category>=0x12u&&category<=0x14u)return 1;
+ }
+ return 0;
+}

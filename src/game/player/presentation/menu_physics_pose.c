@@ -24,9 +24,10 @@ int ssx3_menu_physics_pose_settle(const struct ssx3_menu_physics_pose *previous,
  const struct ssx3_menu_pose_anchor *a=&previous->anchor,*b=&next->anchor;
  if(!a->valid||!b->valid||(b->submode>5&&b->submode!=7))return 0;
  int landing=a->submode==5&&b->submode!=5;
+ int release=a->trick_phase!=5&&b->trick_phase==5;
+ int recovery=a->clip!=b->clip&&(b->clip==0x11fu||b->clip==0x120u||(b->clip>=0x131u&&b->clip<=0x139u));
  int returning=a->submode==5&&b->submode==5&&
-  (a->stance!=b->stance||(a->trick_phase!=5&&b->trick_phase==5)||
-   (a->clip!=b->clip&&(b->clip==0x11fu||b->clip==0x120u||(b->clip>=0x131u&&b->clip<=0x139u))));
+  (a->stance!=b->stance||(!b->trick_motion&&(release||recovery)));
  unsigned step=landing?1:previous->settle?previous->settle+1:returning?1:0;
  if(!step||step>=span)return 0;
  float t=(float)step/span,u=(float)(step-1)/span;

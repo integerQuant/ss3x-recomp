@@ -2,6 +2,29 @@
 
 [Known behavior](../Known%20behavior.md)
 
+## Returning from an airborne grab
+
+On Happiness, the original Xbox game in Xemu reversed a short grab.
+For a completed Indy it faded the hold overlay over 330 ms. The main
+animation continued after the trick state reset. Its final pose faded
+out over 230 ms even when landing preparation immediately replaced
+the neutral clip. [Trick progression](../../../src/game/physics/air/air_frame.c)
+and the native clip weights follow that sequence.
+
+The port also eased the displayed skeleton for about 67 ms on release
+and again on a change to a recovery clip. That could delay the start of
+an already blended movement and then accelerate it. [Pose history](../gameplay/Airborne%20motion.md#airborne-presentation)
+now uses the game's blend directly while the outgoing trick is present.
+Scoring, animation events and input timing stay unchanged.
+
+With Zoe on Linux at a 90 FPS cap, 30 matched animation weights at 60 Hz
+and 11 at 90 Hz differed from the recorded Xbox values by less than
+0.00001 at equal times. The comparison covers the overlapping portions
+before landing. Captures showed the grab unfolding into the riding pose.
+[Animation](../../../tests/native/player/test_player_animation_timing.c)
+and [pose](../../../tests/native/frontend/test_menu_physics_pose.c) checks
+also covered both rates. Chained Über tricks and hardware Deck play remain open.
+
 ## Motion crossings during catch-up
 
 A long frame could fill the sixteen pending movement ranges for a basic

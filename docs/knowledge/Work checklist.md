@@ -288,7 +288,7 @@ Details: [controller input](input/Controller%20input.md), [gameplay status](game
 - [ ] T7p1 — Confirm physical 8BitDo controls and eligible Über tricks on both [presets](input/Controller%20mappings.md). Default keeps X boost, uses X for the airborne modifier and LT for Method. Both Xbox maps passed CPU packet checks.
 - [ ] T7p2 — **Source-corrected:** primary skinned mesh palette now uses scaled pose matrices, as the original; secondary draw retains its original unscaled palette. Candidate for reported foot/board clipping; production-title compilation passed, appearance verification pending. See [riders/world](gameplay/Riders%20and%20world.md#rider-pose-discrepancies).
 - [ ] T7p3 — Confirm [starting wall riders](behavior/Scene%20and%20menu%20fixes.md#starting-wall-riders) appear during Snow Jam and stand clear of the floor in Metro City. The script axis correction passed CPU checks for six headings. Check the visible shot against culling and published bone heights.
-- [ ] T7p4 — **Investigated, unresolved:** intermittent airborne trick-release snap to neutral. Reviewed trick phases, event advancement/completion and ordinary interval semantics match original; exact transition/reproduction remains unknown.
+- [x] T7p4 — Trace [airborne grab release](behavior/Racing%20and%20Replay%20fixes.md#returning-from-an-airborne-grab) in Xemu, remove the second pose blend and verify on Happiness at 60 and 90 Hz on Linux.
 
 ## 3. Complete event loop and presentation
 

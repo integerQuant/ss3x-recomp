@@ -113,9 +113,9 @@ See [Replay](../replay/Replay.md), [HUD/frontend](../presentation/HUD%20and%20fr
 ## Rider pose discrepancies
 
 The owner reports feet clipping the snowboard, misplaced floor-clipping riders in
-the Metro City intro with an approximately 45-degree tilt, and occasional airborne
-trick-release snaps to neutral. These are separate observations without a reliable
-transition-specific reproduction.
+the Metro City intro with an approximately 45-degree tilt, and occasional
+[snaps to neutral](../behavior/Racing%20and%20Replay%20fixes.md#returning-from-an-airborne-grab)
+after an airborne trick. The foot and intro reports remain separate issues.
 
 The primary skinned mesh draw incorrectly used unscaled bone matrices. Original
 pose generation produces both unscaled and scaled matrices; its primary palette

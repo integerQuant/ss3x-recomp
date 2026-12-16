@@ -5,6 +5,7 @@
 #include "frontend/animation/update.h"
 #include "player/state/owner.h"
 #include "services/numeric/renderer_numeric.h"
+#include <math.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -22,6 +23,41 @@ static void animation_case_init(struct animation_case *c,struct ssx3_animation_r
  c->node.channel[0].enabled=1;c->node.channel[0].mode=1;c->node.channel[0].speed=1.0f;
  c->node.channel[0].end_time=2.0f;c->node.channel[0].weight=1.0f;c->node.transform_parameter=UINT32_C(0x3f800000);
  c->node.modifiers=&c->event;c->event.key=3;c->event.value=0.02f;
+}
+static int trick_fades(struct ssx3_animation_registry *registry,unsigned rate,const float identity[8])
+{
+ struct ssx3_menu_mesh_scene scene={0};
+ struct ssx3_menu_animation_owner *owner=NULL;
+ struct ssx3_animation_process process={0};struct ssx3_menu_animation_catalog catalog={0};
+ struct ssx3_game_random random={0};struct ssx3_player player={0};
+ ssx3_animation_process_initialize(&process,registry);
+ process.selector[0]=0;
+ if(!ssx3_menu_animation_owner_create(&owner,&scene,identity))return 0;
+ int ok=0;uint32_t result;
+ if(!ssx3_animation_process_apply(&process,owner,72,0,0,-1,identity,&result)||
+    !ssx3_animation_process_apply(&process,owner,86,0,0,-1,identity,&result)||
+    !ssx3_animation_has_trick_motion(&process,owner)||
+    ssx3_menu_animation_list_fade(owner,1,0.33f)||
+    !ssx3_animation_process_apply(&process,owner,0x11f,0,0,-1,identity,&result)||
+    !ssx3_animation_process_apply(&process,owner,0x131,0,0,-1,identity,&result))goto done;
+ float delta=1.0f/rate;
+ for(unsigned i=1;i<=rate/2;i++){
+  if(ssx3_player_animation_update_timed(owner,&process,&catalog,&random,0,0,1.0f,delta,identity,&player))goto done;
+  const struct ssx3_menu_animation_node *overlay=owner->lists[1].head,*base=owner->lists[2].head;
+  float time=i*delta;
+  if(!base||base->identifier!=0x131||ssx3_animation_has_trick_motion(&process,owner)!=(time<0.23f))goto done;
+  if(time<0.33f){
+   if(!overlay||fabsf(overlay->gain-(1-time/0.33f))>0.00001f)goto done;
+  }else if(overlay)goto done;
+  if(time<0.23f){
+   const struct ssx3_menu_animation_node *neutral=base->next;
+   if(!neutral||neutral->identifier!=0x11f||!neutral->next||neutral->next->identifier!=72||
+      fabsf(base->gain-time/0.23f)>0.00001f||fabsf(neutral->next->gain+base->gain-1)>0.00001f)goto done;
+  }else if(base->next||base->gain!=1.0f)goto done;
+ }
+ ok=1;
+done:
+ ssx3_menu_animation_owner_destroy(&owner);ssx3_menu_mesh_scene_close(&scene);return ok;
 }
 int ssx3_test_player_animation_timing(void)
 {
@@ -47,7 +83,7 @@ int ssx3_test_player_animation_timing(void)
  if(high.node.event_new&(UINT64_C(1)<<3))goto done;
  if(ssx3_player_animation_update_timed(&absolute.owner,&process,&catalog,&random,0,0,0.5f,0x1.6c16c2p-7f,identity,&player))goto done;
  if(absolute.node.channel[0].time!=1.0f||absolute.node.channel[1].time!=0x1.6c16c2p-7f)goto done;
- ok=1;
+ ok=trick_fades(&registry,60,identity)&&trick_fades(&registry,90,identity);
 done:
  ssx3_menu_mesh_scene_close(&legacy.scene);ssx3_menu_mesh_scene_close(&timed.scene);
  ssx3_menu_mesh_scene_close(&high.scene);ssx3_menu_mesh_scene_close(&absolute.scene);

@@ -1004,12 +1004,17 @@ static int trick_return(struct ssx3_menu_mesh_scene *scene,unsigned rate,unsigne
   record.rider.valid=1;
   record.anchor.valid=1;record.anchor.position[0]=x;record.anchor.orientation[i?2:3]=1;
   record.anchor.submode=i&&variant==1?(i==1?0:2):5;
-  if(i&&variant>=4)record.anchor.submode=variant==4?7:variant==5?1:8;
+  if(i&&variant>=4&&variant<=6)record.anchor.submode=variant==4?7:variant==5?1:8;
   record.anchor.stance=variant==2&&i;record.anchor.trick_phase=variant==3&&i?5:0;
   record.anchor.clip=!i||variant==3?0x10du:i>1?0x128u:variant==2?0x120u:0x11fu;
+  record.anchor.trick_motion=variant==7||variant==2||variant==1;
+  if(variant==7){
+   record.anchor.trick_phase=!i?2:i==1?5:0;
+   record.anchor.clip=i<2?72:i==2?0x11fu:0x131u;
+  }
   record.rider.position[0]=0;record.rider.orientation[2]=0;record.rider.orientation[3]=1;
   if(ssx3_menu_physics_pose_settle(&scene->physics_history.current,&record))goto done;
-  if(i&&i<span&&variant!=6){
+  if(i&&i<span&&variant<6){
    float t=(float)i/span,expected=x-(1-t)*(1-t)*(1+2*t);
    if(!record.display||record.settle!=i||fabsf(record.display->bones[0][0]-expected)>0.0001f||
       fabsf(fabsf(record.display->bones[0][6])-1)>0.0001f||record.pose->bones[0][0]!=x||
@@ -1019,7 +1024,13 @@ static int trick_return(struct ssx3_menu_mesh_scene *scene,unsigned rate,unsigne
   if(variant==6&&i==1){ok=1;goto done;}
   if(i==2&&ssx3_menu_scene_physics_pair(scene,&a,&b))goto done;
  }
- if(ssx3_menu_scene_physics_cut(scene)||!a.display||!b.display||
+ if(ssx3_menu_scene_physics_cut(scene))goto done;
+ if(variant==7){
+  if(a.display||b.display||ssx3_menu_physics_sample(&a,&b,0.5f,&sample)||
+     fabsf(sample->bones[0][0]-15.0f)>0.0001f)goto done;
+  ok=1;goto done;
+ }
+ if(!a.display||!b.display||
     ssx3_menu_physics_sample(&a,&b,0.5f,&sample)||
     fabsf(sample->bones[0][0]-(a.display->bones[0][0]+b.display->bones[0][0])*0.5f)>0.0001f)goto done;
  ok=1;
@@ -1115,7 +1126,7 @@ int ssx3_test_menu_physics_pose(void)
  }
  time.step=1;if(ssx3_menu_scene_physics_prepare(scene,&time,&stale)||ssx3_menu_scene_physics_admit(scene,&stale)!=ESTALE)goto done;
  ssx3_menu_physics_pose_release(&stale);
- for(unsigned variant=0;variant<7;variant++)if(!trick_return(scene,60,variant)||!trick_return(scene,90,variant))goto done;
+ for(unsigned variant=0;variant<8;variant++)if(!trick_return(scene,60,variant)||!trick_return(scene,90,variant))goto done;
  ssx3_menu_mesh_scene_close(scene);
  if(old.pose->bones[0][0]!=0.0f||current.pose->bones[0][0]!=10.0f||
     ssx3_menu_physics_sample(&old,&current,0.5f,&sample)||fabsf(sample->bones[0][0]-5.0f)>0.0001f)goto done;

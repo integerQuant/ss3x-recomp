@@ -13,6 +13,7 @@
 #include "frontend/scenes/scene_pose.h"
 #include "gameplay/session/owner.h"
 #include "services/numeric/renderer_numeric.h"
+#include "platform/common/frame_profile.h"
 #include <xmmintrin.h>
 #include "rendering/renderer/owner.h"
 #include <errno.h>
@@ -137,7 +138,17 @@ int ssx3_player_step_run(struct ssx3_player_manager *m,int *completed)
      memcpy(anchor->orientation,p->orientation,sizeof anchor->orientation);
      anchor->valid=1;anchor->submode=p->physics.submode;anchor->stance=p->current_stance;
      anchor->trick_phase=p->physics.rotation_pose.trick_phase;
-     if(p->load_prefix.animation.animation)anchor->clip=p->load_prefix.animation.animation->current[2];
+     const struct ssx3_menu_animation_owner *animation=p->load_prefix.animation.animation;
+     if(animation)anchor->clip=animation->current[2];
+     anchor->trick_motion=anchor->submode==5&&ssx3_animation_has_trick_motion(s.animations,animation);
+     if(!i&&anchor->trick_motion&&ssx3_frame_profile_enabled()){
+      const struct ssx3_native_physics_stamp *stamp=&m->state3_pose_frame.stamp;
+      for(unsigned list=1;list<=2;list++)
+       for(const struct ssx3_menu_animation_node *n=animation->lists[list].head;n;n=n->next)
+        ssx3_frame_profile_log("NATIVE_AIR_LAYER physics=%u step=%llu trick=%u list=%u clip=%u time=%.6f gain=%.6f target=%.6f remaining=%.6f\n",
+         stamp->rate,(unsigned long long)stamp->step,anchor->trick_phase,list,n->identifier,
+         n->channel[0].time,n->gain,n->target_gain,n->transition_remaining);
+     }
     }
    }
    if(!e&&m->state3_pose_frame.stage==5){
