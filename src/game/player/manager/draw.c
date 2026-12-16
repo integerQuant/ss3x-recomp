@@ -7,6 +7,7 @@
 #include "player/presentation/board_presentation.h"
 #include "gameplay/views/snapshot.h"
 #include "player/presentation/presentation.h"
+#include "grid/actors/draw_history.h"
 #include "frontend/scenes/scene_pose.h"
 #include "services/process/process_callbacks.h"
 #include "services/process/game_loop.h"
@@ -406,6 +407,7 @@ struct ssx3_player_presentation_entry {
 struct ssx3_player_presentation {
  struct ssx3_game_view_snapshot cameras,source_cameras;
  struct ssx3_native_physics_stamp latest;
+ float grid_alpha;
  uint64_t input_row,sample_ns;
  unsigned submitted,source,interval,event_state;
  struct ssx3_game_texture *targets[6],*effects[3];
@@ -850,7 +852,7 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
  if(!effects||effects->count!=count||effects->generation!=generation||effects->epoch!=epoch)return defer_sample(g,source,0,wake,"effects",-1);
  struct ssx3_player_presentation *frame=calloc(1,sizeof *frame+(size_t)count*sizeof *frame->entries);if(!frame)return ENOMEM;
  frame->source_cameras=s->cameras.frames[s->cameras.count-1];
- frame->cameras=sample.views;
+ frame->cameras=sample.views;frame->grid_alpha=sample.alpha;
  if(!frame->cameras.count){e=ENODATA;goto fail;}
  if(!g->world||!g->world->render){e=ENODATA;goto fail;}
  frame->renderer=g->world->render->renderer;
@@ -969,6 +971,13 @@ static int prepare_rider_view(struct rider_draw *draw,struct ssx3_player *p,stru
  }
  return ssx3_player_shadow_prepare_pose(&draw->shadow,entry->pose->current,entry->pose->count,
   p->load_prefix.binding.left_foot,p->load_prefix.binding.right_foot,pose->up,g->process->player.shadow_padding_30a458);
+}
+int ssx3_player_presentation_grid_time(const struct ssx3_player_presentation *frame,struct ssx3_grid_draw_time *out)
+{
+ if(!frame||!out||frame->interval||!frame->latest.rate||frame->latest.step<=frame->previous.step)return 0;
+ *out=(struct ssx3_grid_draw_time){.owner=frame->latest.owner,.epoch=frame->latest.epoch,
+  .step=frame->latest.step,.rate=frame->latest.rate,.delay=(unsigned)(frame->latest.step-frame->previous.step),.alpha=frame->grid_alpha};
+ return 1;
 }
 int ssx3_player_presentation_cameras(const struct ssx3_player_presentation *frame,
  struct ssx3_native_gameplay_state *g,struct ssx3_game_view_snapshot *out)

@@ -13,6 +13,8 @@ float ssx3_grid_object_extent(const struct ssx3_grid_object *);
 enum ssx3_grid_class4_controller_kind {SSX3_GRID_CLASS4_CONTROLLER_FIXED=0,SSX3_GRID_CLASS4_CONTROLLER_FOLLOW=1,SSX3_GRID_CLASS4_CONTROLLER_TYPE2=2,SSX3_GRID_CLASS4_CONTROLLER_PATH1=3,SSX3_GRID_CLASS4_CONTROLLER_CUSTOM=4,SSX3_GRID_CLASS4_CONTROLLER_SNAPSHOT=5,SSX3_GRID_CLASS4_CONTROLLER_ROLLER=6};
 struct ssx3_grid_class4_controller_record {
  float point[4],tangent[4],extra[4];
+ struct ssx3_grid_draw_history *draw_history;
+ float draw_distance;
  struct ssx3_scene_spatial_box box; /* Source 0x60-stride record +30 */
  float tangent_x_squared,tangent_y_squared; /* +50/+54 */
 };

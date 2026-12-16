@@ -21,7 +21,8 @@ passed a separate window close during playback. All [three peak intros](knowledg
 played with music and passed A skips on Linux. The Green Station FAQ
 matched Xemu. [Rider motion and spin recovery](knowledge/behavior/Racing%20and%20Replay%20fixes.md#spin-recovery-and-rider-stutter)
 and [switch landings](knowledge/behavior/Racing%20and%20Replay%20fixes.md#sideways-slide-at-touchdown)
-passed locally at both rates. Check board travel at touchdown on Deck.
+passed locally at both rates. The [Crow's Nest plane](knowledge/behavior/Racing%20and%20Replay%20fixes.md#plane-stutter-on-crows-nest)
+moved smoothly on Linux. Check board travel at touchdown and other moving props on Deck.
 [Quit during a course crossing](knowledge/behavior/Input%20and%20pause%20fixes.md#quitting-during-a-course-crossing)
 returned to Press Start without saving at 60 Hz. Check chained Über tricks
 and the Peak 3 camera just after the movie. Complete

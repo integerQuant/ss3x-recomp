@@ -18,6 +18,7 @@ struct ssx3_game_effect_draw_context {
  struct ssx3_command_banks *banks;struct ssx3_native_view_matrix_stack *view;
  struct ssx3_patch_source_world *world;
  const struct ssx3_native_game_camera *sample_camera;
+ const struct ssx3_grid_draw_time *grid_time;
  unsigned extra;
  uint64_t sample_ns;
 };

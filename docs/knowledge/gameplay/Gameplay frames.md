@@ -165,3 +165,17 @@ The frame limit is a target. Refresh, VSync and work per frame affect delivery.
 Frame profiling distinguishes requested timing, admission, completed steps and
 extra submissions. CPU checks cover clock arithmetic, pose sampling, delivery,
 pause, storage and preferences. Populated behavior and frame rates are unverified.
+
+## Moving scenery
+
+The [common grid draw](../../../src/game/grid/actors/actor_draw.c) uses the
+rider and camera sample time for moving models. Each actor or controller
+instance keeps its own [draw history](../../../src/game/grid/actors/draw_history.c)
+of up to three observed physics steps. Extra views reuse the same observations.
+The renderer interpolates the root or individual parts between the observations
+that bracket the display time. At 90 Hz those observations can be two steps
+apart on a 60 FPS display.
+
+History resets on a path wrap, a change of owner, epoch, rate or part count,
+or a gap beyond the sampling window. Collision, scripts and Replay continue
+to use simulation state. Separate effect and sprite draws keep their own timing.

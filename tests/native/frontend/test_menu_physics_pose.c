@@ -1,3 +1,4 @@
+#include "grid/actors/draw_history.h"
 #include "gameplay/views/view.h"
 #include "gameplay/views/layout.h"
 #include "gameplay/session/owner.h"
@@ -1082,6 +1083,47 @@ done:
  if(scene){ssx3_menu_mesh_scene_close(scene);free(scene);}
  return ok;
 }
+static int prop_motion(unsigned rate)
+{
+ struct ssx3_grid_draw_history *history=NULL,*clone=NULL;
+ struct ssx3_grid_draw_time time={.owner=1,.epoch=1,.step=10,.rate=rate,.delay=rate==90?2:1};
+ float pose[2][16]={{1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1},{1,0,0,0,0,1,0,0,0,0,1,0,1,0,0,1}};
+ const float (*live)[16]=(const float (*)[16])pose;
+ const float (*out)[16]=NULL;
+ int ok=0;
+ for(unsigned i=0;i<6;i++,time.step++){
+  pose[0][12]=10.0f*i;pose[1][12]=10.0f*i+1;
+  if(i==1){pose[1][0]=pose[1][5]=0;pose[1][1]=1;pose[1][4]=-1;}
+  if(ssx3_grid_draw_sample(&clone,&time,live+1,1,&out))goto done;
+  for(unsigned k=0;k<=2;k++){
+   time.alpha=k*0.5f;
+   float expected=i<time.delay?0:10*(i-time.delay+time.alpha);
+   if(ssx3_grid_draw_sample(&history,&time,live,2,&out)||
+      out[0][12]!=expected||out[1][12]!=expected+1||pose[0][12]!=10.0f*i)goto done;
+   if(i==time.delay&&k==1&&(fabsf(out[1][0]-0.70710678f)>0.00001f||
+      fabsf(out[1][4]+0.70710678f)>0.00001f||fabsf(out[1][10]-1)>0.00001f))goto done;
+  }
+ }
+ time.alpha=0.25f;time.step+=2;pose[0][12]=200;
+ if(ssx3_grid_draw_sample(&history,&time,live,2,&out)||out[0][12]!=200)goto done;
+ time.step++;time.epoch++;pose[0][12]=-100;
+ if(ssx3_grid_draw_sample(&history,&time,live,2,&out)||out[0][12]!=-100)goto done;
+ if(ssx3_grid_draw_sample(&history,&time,live+1,1,&out)||out[0][12]!=pose[1][12])goto done;
+ if(ssx3_grid_draw_sample(&history,NULL,live,2,&out)||out!=live||history)goto done;
+ if(rate==90){
+  const unsigned steps[]={20,22,23,25,26};
+  time.alpha=0.5f;
+  for(unsigned k=0;k<sizeof steps/sizeof *steps;k++){
+   time.step=steps[k];pose[0][12]=10.0f*steps[k];
+   float expected=k?10.0f*(steps[k]-2)+5:200;
+   if(ssx3_grid_draw_sample(&history,&time,live,2,&out)||out[0][12]!=expected)goto done;
+  }
+ }
+ ok=1;
+done:
+ ssx3_grid_draw_release(&history);ssx3_grid_draw_release(&clone);
+ return ok;
+}
 int ssx3_test_menu_physics_pose(void)
 {
  struct ssx3_menu_mesh_scene *scene=NULL;struct ssx3_menu_physics_pose old={0},current={0},stale={0},next={0};
@@ -1170,6 +1212,7 @@ int ssx3_test_menu_physics_pose(void)
  }
  time.step=1;if(ssx3_menu_scene_physics_prepare(scene,&time,&stale)||ssx3_menu_scene_physics_admit(scene,&stale)!=ESTALE)goto done;
  ssx3_menu_physics_pose_release(&stale);
+ if(!prop_motion(60)||!prop_motion(90))goto done;
  for(int landing=0;landing<=1;landing++)if(!spin_finish(60,landing)||!spin_finish(90,landing))goto done;
  for(unsigned variant=0;variant<8;variant++)if(!trick_return(scene,60,variant)||!trick_return(scene,90,variant))goto done;
  ssx3_menu_mesh_scene_close(scene);

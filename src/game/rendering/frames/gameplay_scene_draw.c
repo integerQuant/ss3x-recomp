@@ -2,6 +2,7 @@
 #include "gameplay/ui/overlay.h"
 #include "rendering/frames/drain.h"
 #include "player/presentation/presentation.h"
+#include "grid/actors/draw_history.h"
 #include "gameplay/states/transition_manager.h"
 #include "gameplay/views/snapshot.h"
 #include "rendering/frames/gameplay_scene_draw.h"
@@ -71,6 +72,8 @@ static int scene_views(struct ssx3_native_gameplay_state *g,struct ssx3_player_p
  int e=extra?0:ssx3_native_gameplay_lens_set_view_count(g,cameras.count);if(e){fprintf(stderr,"SCENE_VIEW_FAILURE stage=lens_view_count error=%d active=%u camera_count=%u\n",e,cameras.count,views->camera_count);return e;}r->view_count=cameras.count;
  struct ssx3_patch_source_world patch={0};e=ssx3_native_gameplay_patch_world(g,&patch);if(e){fprintf(stderr,"SCENE_VIEW_FAILURE stage=patch_world error=%d active=%u camera_count=%u\n",e,cameras.count,views->camera_count);return e;}
  struct ssx3_game_effect_draw_context effects={.gameplay=g,.renderer=r,.banks=&rp->renderer->commands,.view=&rp->view,.world=&patch,.extra=extra};
+ struct ssx3_grid_draw_time grid_time;
+ if(ssx3_player_presentation_grid_time(sample,&grid_time))effects.grid_time=&grid_time;
  if(g->surface_effects&&g->schedule.frame_limit>60&&!g->pause_frame.stack_owned){
   if(ssx3_native_fixed_clock_now(&effects.sample_ns))effects.sample_ns=0;
  }

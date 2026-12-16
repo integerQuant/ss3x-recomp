@@ -2,6 +2,19 @@
 
 [Known behavior](../Known%20behavior.md)
 
+## Plane stutter on Crow's Nest
+
+The original grid draw used the latest model transforms. At 60 Hz physics
+and 90 FPS the port reused those transforms on extra frames while the camera
+kept moving. The plane advanced twice and then appeared to stop for a frame.
+[Moving scenery](../gameplay/Gameplay%20frames.md#moving-scenery) now follows
+the same presentation time as the rider.
+
+In Linux captures, the plane moved less than two pixels horizontally in 23
+of 70 tracked intervals before the change. Afterward that count fell to zero
+in 66 intervals. At 90 Hz physics the plane also cleared that threshold in
+all 72 intervals at 90 FPS and all 47 at 60 FPS.
+
 ## Sideways slide at touchdown
 
 After a 900 on Crow's Nest, Zoe moved sideways at touchdown and slid

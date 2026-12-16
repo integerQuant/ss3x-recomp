@@ -1,4 +1,5 @@
 #include "grid/actors/actor_draw.h"
+#include "grid/actors/draw_history.h"
 #include "grid/motion/path.h"
 #include "physics/rails/owner.h"
 #include "services/process/game_process_context.h"
@@ -165,6 +166,7 @@ void ssx3_grid_actor_process_detach(struct ssx3_grid_actor *a)
  if(!a||!a->process)return;
  struct ssx3_grid_actor_process *p=a->process;struct ssx3_grid_actor_bucket *b=&p->buckets[a->bucket];
  if(b->merge_active&&b->merge_next==a)b->merge_next=a->next;unlink_actor(a);if(p->registry)ssx3_game_effect_node_remove(&a->registry_node);--p->class_count[a->source_class];if(p->source_counters)--p->source_counters->class_count[a->source_class];
+ ssx3_grid_draw_release(&a->draw_history);
  a->process=NULL;a->pending=0;
 }
 int ssx3_grid_actor_process_defer(struct ssx3_grid_actor_process *p,unsigned bucket)
@@ -209,7 +211,7 @@ int ssx3_grid_actor_process_update_spatial(struct ssx3_grid_actor_process *p,uns
 /* 1D4400 calls the current actor's +0C before asking for its successor.
  * Admitted common animated and class10/11/22 bodies use their real typed
  * owners; other draw classes retain their own guards. */
-static int actor_draw(struct ssx3_grid_actor *a,struct ssx3_renderer *r,struct ssx3_patch_source_world *world)
+static int actor_draw(struct ssx3_grid_actor *a,struct ssx3_renderer *r,struct ssx3_patch_source_world *world,const struct ssx3_grid_draw_time *time)
 {
  if(!a->bound)return EINVAL;int e;
   if(a->kind==SSX3_GRID_ACTOR_HIDDEN_PATHS)e=0; /* 1D45F0 */
@@ -221,7 +223,7 @@ static int actor_draw(struct ssx3_grid_actor *a,struct ssx3_renderer *r,struct s
   else if(a->kind==SSX3_GRID_ACTOR_CLASS5&&a->class5)e=ssx3_grid_class5_draw(a->class5,r,world);
   else if(a->kind==SSX3_GRID_ACTOR_CLASS15&&a->class15)e=ssx3_grid_class15_draw(a->class15,r,world);
   else if(a->kind==SSX3_GRID_ACTOR_CLASS9&&a->class9)e=ssx3_grid_class9_draw(a->class9,r,world);
-  else if(a->kind==SSX3_GRID_ACTOR_CLASS0||a->kind==SSX3_GRID_ACTOR_CLASS4||a->kind==SSX3_GRID_ACTOR_BASIC||a->kind==SSX3_GRID_ACTOR_CLASS14)e=ssx3_grid_actor_draw_common(a,r,world);
+  else if(a->kind==SSX3_GRID_ACTOR_CLASS0||a->kind==SSX3_GRID_ACTOR_CLASS4||a->kind==SSX3_GRID_ACTOR_BASIC||a->kind==SSX3_GRID_ACTOR_CLASS14)e=ssx3_grid_actor_draw_timed(a,r,world,time);
   else return ENOTSUP;
  return e;
 }
@@ -230,7 +232,7 @@ static int registry_draw(struct ssx3_game_effect_node *node,const struct ssx3_ga
  struct ssx3_grid_actor *a=(struct ssx3_grid_actor *)((char *)node - offsetof(struct ssx3_grid_actor,registry_node));
  if(!c||!c->renderer||!c->world)return EINVAL;
  if(a->process->buckets[a->bucket].retiring||a->process->buckets[a->bucket].merge_active||a->process->buckets[a->bucket].retirement_kind||a->process->retirement_owned_active)return EBUSY;
- int e=actor_draw(a,c->renderer,c->world);if(e)fprintf(stderr,"ACTOR_DRAW_FAILURE bucket=%u class=%u kind=%d id=%u error=%d object=%p bound=%u\n",a->bucket,a->source_class,(int)a->kind,a->source_id,e,(void *)a->object,a->bound);return e;
+ int e=actor_draw(a,c->renderer,c->world,c->grid_time);if(e)fprintf(stderr,"ACTOR_DRAW_FAILURE bucket=%u class=%u kind=%d id=%u error=%d object=%p bound=%u\n",a->bucket,a->source_class,(int)a->kind,a->source_id,e,(void *)a->object,a->bound);return e;
 }
 int ssx3_grid_actor_process_draw(struct ssx3_grid_actor_process *p,unsigned bucket,struct ssx3_renderer *r,struct ssx3_patch_source_world *world)
 {
@@ -363,7 +365,7 @@ static int actor_traverse(struct ssx3_grid_actor_process *p,unsigned bucket,
   if(!life)e=ENODATA;
   else if(!ssx3_scene_spatial_lifetime_retain(life)){e=EOVERFLOW;life=NULL;}
   else {
-   e=operation==0?actor_update(a,frame):operation==1?actor_spatial(a):actor_draw(a,renderer,world);
+   e=operation==0?actor_update(a,frame):operation==1?actor_spatial(a):actor_draw(a,renderer,world,NULL);
    if(!e&&operation&&cursor.current==a)cursor.next=a->next;
   }
   cursor.current=NULL;if(life)ssx3_scene_spatial_lifetime_release(life);

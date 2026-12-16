@@ -15,6 +15,7 @@ struct ssx3_grid_actor_process;struct ssx3_scene_spatial_lifetime;
 enum ssx3_grid_actor_kind {SSX3_GRID_ACTOR_FLOAT_RAIL,SSX3_GRID_ACTOR_SPRING_RAIL,SSX3_GRID_ACTOR_CLASS4,SSX3_GRID_ACTOR_BASIC,SSX3_GRID_ACTOR_CLASS15,SSX3_GRID_ACTOR_CLASS14,SSX3_GRID_ACTOR_CLASS0,SSX3_GRID_ACTOR_DISABLED,SSX3_GRID_ACTOR_CLASS5,SSX3_GRID_ACTOR_CLASS9,SSX3_GRID_ACTOR_HIDDEN_PATHS};
 struct ssx3_grid_actor {
  struct ssx3_game_effect_node registry_node;
+ struct ssx3_grid_draw_history *draw_history;
  enum ssx3_grid_actor_kind kind;
  struct ssx3_grid_hidden_paths *hidden_paths;
  struct ssx3_grid_object *object;
