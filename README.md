@@ -5,6 +5,9 @@ The port is incomplete. A full game session remains unverified.
 
 ## Play the Classic preview
 
+[v0.3.2 patch notes](docs/release-notes.md) cover course and Lodge fixes,
+smoother rider motion, and the new LB and RB punch controls.
+
 Download the [ss3x-recomp installer](https://github.com/integerQuant/ss3x-recomp/releases/latest)
 for Windows x64 or Arch Linux and SteamOS x64. Supply your own USA retail
 Xbox disc image (`.iso` or `.xiso`) and choose a writable location with

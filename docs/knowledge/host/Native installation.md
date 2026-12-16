@@ -4,7 +4,7 @@ Portable setup accepts only a USA retail Xbox ISO. The installer creates the pri
 
 ## Portable setup
 
-The [v0.3.1 installers](https://github.com/integerQuant/ss3x-recomp/releases/tag/v0.3.1)
+The [v0.3.2 installers](https://github.com/integerQuant/ss3x-recomp/releases/tag/v0.3.2)
 are unsigned Classic builds. They contain no game package, Remix art or
 remastered font. Keep [custom builds](../../build.md#portable-setup-previews)
 with private artwork local. Check your download against `SHA256SUMS` with
