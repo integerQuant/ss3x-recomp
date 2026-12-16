@@ -135,7 +135,10 @@ loop rejected a nonpositive count before the next exit callback could run.
 now checks the actual binding, retirement state, controller owner and path.
 A bound actor can move until the normal script boundary decides its lifetime.
 The CPU check covers leave, two intervals at zero, signed underflow, reentry
-and ownership refusals. Confirm the race with the owner. A further stop
+and ownership refusals. In two consecutive Linux Single Event races on
+Snow Jam, physics step 13,681 completed at tick 9,121 both times. The
+Player and World steps matched without gaps through each racing interval.
+The original refusal remains unidentified. A further stop
 records the [simulation stage](../../../src/game/gameplay/session/schedule.c)
 and available actor, bucket or Replay input state.
 
@@ -220,8 +223,9 @@ The private copy needed before restoring results then failed with
 `ENOTSUP` on a moving class 1 object. After a wrap, one pair of positions
 can omit a crossing or falsely report movement through the gap. The
 [recovery frame](../replay/Seek%20and%20recovery.md#timed-seek-and-recovery) now carries every
-retained interval. Check a later stop during playback and entry into the
-next event in an owner run.
+retained interval. On Linux at 90 Hz, Next Event stopped automatic
+playback at tick 1,177 after cancelling Quit. The course picker opened
+and a second Snow Jam race started in the same session.
 
 ## Final standings
 
@@ -233,6 +237,13 @@ finish overlay showed fifth place and 03:49. The original reads the
 and for the two-player winner message. Both reads now use that count.
 Freestyle and challenge screens keep their own row limits. The sorted slots,
 rider assignments, times and DNF flags still come from the event.
+
+The port also displayed full roster names over the first score column.
+Xbox uses the short rider label or selected variant. The event preview
+and standings now use [that lookup](../../../src/game/frontend/riders/character_process.c).
+Both Crow's Nest qualifier heats showed separate names and scores at
+1080p. The second heat showed Zoe's 4,580 points in both the heat and
+total columns after a scoreless first heat.
 
 ## Confirmed Quit during automatic Replay
 
@@ -347,7 +358,9 @@ The Xbox dispatch table sends several selections to the same three
 chase camera constructors. The native [camera factory](../../../src/game/gameplay/views/algorithm.c)
 rejected those aliases. Both admission and creation now resolve them,
 including the standard chase camera for zero. Failures record the camera
-and step. Check the crossing and return from results in an owner run.
+and step. On Linux, automatic playback after the second [Snow Jam race](../gameplay/Gameplay%20status.md#consecutive-snow-jam-races)
+passed tick 3,441. Confirmed Quit at tick 4,237 returned to Press Start
+and the window closed cleanly. The run did not establish which trigger fired.
 Two other Snow Jam triggers request [Look Back and Idle](../Implementation%20gaps.md#replay-cameras).
 The factory used to reject both. It now admits them, including requests
 deferred by a Replay override. Both passed component dispatch and motion

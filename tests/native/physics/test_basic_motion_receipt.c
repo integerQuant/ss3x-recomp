@@ -6,6 +6,8 @@
 #include "grid/actors/disabled_actor.h"
 #include "player/manager/manager.h"
 #include "player/state/owner.h"
+#include "player/state/focus.h"
+#include "replay/player_focus_replay.h"
 #include "replay/player_replay_aux.h"
 #include "services/process/process_callbacks.h"
 #include "replay/replay_original_actors.h"
@@ -284,6 +286,35 @@ out:
  w->spatial_owner=NULL;scene->world_owners=0;c->render.grid_scene=NULL;c->render.scene_spatial=NULL;
  free(objects);return ok;
 }
+static int focus_recovery(const struct ssx3_grid_script_actor_services *services)
+{
+ struct ssx3_player_focus_list list;
+ struct ssx3_player_focus_box *rider=NULL,script={0};
+ struct ssx3_grid_actor_change_queue queue={0};
+ struct ssx3_player_focus_replay_restore restore={0};
+ struct ssx3_replay_frame frame={0};
+ int ok=0,done=0;
+ ssx3_player_focus_list_construct(&list);
+ script.position[0]=42;
+ if(ssx3_grid_actor_change_bind_focus(&queue,&list)||ssx3_player_focus_open(&list,&rider)||
+    ssx3_player_focus_register(&list,&script)||ssx3_replay_frame_allocate(&frame,128))goto end;
+ if(ssx3_player_focus_replay_write(&list,&queue,&frame)!=ENODATA||frame.bytes)goto end;
+ frame.timing=SSX3_FRAME_RECOVERY;list.current=1;
+ if(ssx3_player_focus_replay_write(&list,&queue,&frame)!=ENODATA||frame.bytes)goto end;
+ list.current=-1;list.enabled=0;
+ if(ssx3_player_focus_replay_write(&list,&queue,&frame))goto end;
+ list.current=8;list.enabled=1;list.entries[0].registered_published=1;list.entries[1].registered_position[0]=0;
+ ssx3_replay_frame_rewind_read(&frame);
+ if(ssx3_player_focus_replay_restore(&restore,&list,&queue,services,&frame,&done)||!done||
+    frame.read_cursor!=frame.write_cursor||list.current!=-1||list.enabled||list.entries[0].registered_published||
+    !list.entries[1].registered_published||memcmp(list.entries[1].registered_position,script.position,16))goto end;
+ ok=1;
+end:
+ if(restore.stage){struct ssx3_sound_cancel_outcome out={0};ssx3_player_focus_replay_abort_continue(&restore,&out);}
+ ssx3_grid_actor_change_close(&queue);
+ if(ssx3_player_focus_close(&list,&rider)||ssx3_replay_frame_close(&frame))ok=0;
+ return ok;
+}
 static void replay_import_check(void *context)
 {
  struct replay_import_check *c=context;
@@ -296,7 +327,7 @@ static void replay_import_check(void *context)
  struct ssx3_grid_world *world=&c->world.parent.grid.world;world->shared=&shared;world->world=&c->render;
  struct ssx3_grid_script_actor_services services={.world=world,.actors=&actors,.process=&c->process,.render=&c->render};
  c->process.gameplay=&c->game;c->process.callbacks=&callbacks;c->game.process=&c->process;c->game.world=&c->world;
- if(!focus_leave_motion(&c->process)||!world_actor_batches(c))goto done;
+ if(!focus_recovery(&services)||!focus_leave_motion(&c->process)||!world_actor_batches(c))goto done;
  uint32_t source[]={2,0,22,37,255,0x3500,19,44,255,0xa500,0,0};
  if(ssx3_replay_frame_allocate(&frame,512)||ssx3_replay_frame_bind(&from,(unsigned char *)source,sizeof source)||
     ssx3_replay_original_actors(&c->game,&from,&frame)||!frame.xbox_fade_records||

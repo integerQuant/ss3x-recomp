@@ -112,8 +112,16 @@ remain open. Preserve the private art and original comparison captures.
 
 ## Current checkpoint
 
+[Career results](knowledge/gameplay/Gameplay%20status.md#career-results) reached
+standings, Next Heat and a new profile save and reload on Linux at 90 Hz.
+[Save Replay](knowledge/replay/Replay%20UI.md#save-replay-failure) wrote two
+separate slots. Live playback returned to results and a loaded file returned
+to Press Start.
+
 [Draw, timing and audio repairs](knowledge/behavior/Presentation%20and%20audio%20fixes.md#draw-rejection-input-timing-and-sound-recovery)
-passed both builds and component checks. The racing stop remains unconfirmed.
+passed both builds and component checks. Two consecutive [Snow Jam races](knowledge/gameplay/Gameplay%20status.md#consecutive-snow-jam-races)
+finished at 90 Hz with Next Event between them. Automatic Replay passed
+tick 3,441 and confirmed Quit returned to Press Start.
 [Timed Autoload](knowledge/replay/File%20publication%20and%20playback.md#timed-file-publication) now accepts
 validated files with compatible rider bindings. The [computer input](knowledge/behavior/Input%20and%20pause%20fixes.md#player-input)
 and [high-pass filter](knowledge/behavior/Save%20and%20playback%20fixes.md#software-voice-high-pass-filter)
@@ -121,23 +129,21 @@ repairs need owner observation.
 
 ## Next checkpoint
 
-On the next authorized run, verify [Snow Jam standings](knowledge/behavior/Racing%20and%20Replay%20fixes.md#final-standings)
-before and after cancelling Quit. [Confirmed Quit](knowledge/behavior/Racing%20and%20Replay%20fixes.md#confirmed-quit-during-automatic-replay)
-should return to Press START. Check World cleanup diagnostics and the
-save prompt with a disposable profile. No additional game run is authorized.
-
+Verify podium rewards and unlocks after reloading a disposable Career
+save. Check remaining event gates and investigate the [dotted line on
+Snow Jam](knowledge/presentation/Terrain%20rendering.md#evidence-and-remaining-work).
 Check motion with delayed input, pause and resume, repeated shadow views,
-character speech retries and World audio teardown. Test [disposable Replay slots](knowledge/behavior/Save%20and%20playback%20fixes.md#numbered-replay-saves).
+character speech retries and World audio teardown. Check Replay overwrite
+and cancellation with disposable slots.
 Qualify [low-space handling](knowledge/Implementation%20gaps.md#free-space-and-save-recovery)
 with disposable saves, including backup failures and return from Free More Blocks.
 Check [extended Replay rejection and retry](knowledge/behavior/Save%20and%20playback%20fixes.md#extended-replay-validation)
 with disposable files, including Save Failed after a rejected capture.
 Verify [timed publication](knowledge/replay/File%20publication%20and%20playback.md#timed-file-publication)
-with the loaded roster, busy retry, camera controls and exit.
+with busy retry and camera controls.
 
-Compare a second race past tick 9,121 at 90 Hz, 1080p, no AA and a 240 FPS
-limit. Check `NATIVE_SIM_FAILURE`, moving object exits, shadows, combined
-clears and frame intervals at the new limit.
+Compare GPU work and fence waits with the same 1080p setup and limit.
+Check moving object exits and shadows on hardware.
 
 Check Snow Jam Look Back and Idle, overrides, return, Lazy and Direction N.
 Qualify original class 22 import, re-save and reload with an authentic file.
@@ -152,10 +158,7 @@ at a distance and under bridges. Compare the intro and countdown with
 143.5 and 143.7 FPS at 90 Hz. Check High and Maximum terrain, 4K up to
 240 FPS, pause spacing, resume and countdown shutdown.
 
-Check [Next Event](knowledge/behavior/Racing%20and%20Replay%20fixes.md#next-event-during-results-playback)
-after timed playback with moving objects. Confirm a second race and cleanup.
-Separately let [automatic Replay](knowledge/behavior/Racing%20and%20Replay%20fixes.md#snow-jam-automatic-replay-camera)
-cross tick 3,441 and return to results. Compare flight and landings at both
+Identify the active [automatic Replay camera](knowledge/behavior/Racing%20and%20Replay%20fixes.md#snow-jam-automatic-replay-camera) at each trigger. Compare flight and landings at both
 physics rates. Keep unsupported cameras and incompatible roster changes
 guarded. Preserve the [Replay storage](knowledge/replay/Recording%20and%20storage.md#replay-storage)
 guideline of 2–6 MiB. See L1 for host library differences.

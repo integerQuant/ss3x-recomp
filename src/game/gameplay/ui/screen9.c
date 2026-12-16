@@ -20,6 +20,7 @@
 #include "gameplay/ui/award_list.h"
 #include "frontend/ui/sprite.h"
 #include "frontend/riders/character_settings.h"
+#include "frontend/riders/character_process.h"
 #include "gameplay/awards/results.h"
 #include "services/game/game_score_defaults.h"
 #include "scripts/world/process.h"
@@ -150,11 +151,6 @@ static int key9(struct screen9 *s,const char *name,const char *key,int *error)
 }
 static void show9(struct screen9 *s,const char *name,int visible)
 {struct ssx3_ui_object *o=node9(s,name);if(o)ssx3_ui_object_set_visible(o,visible);}
-static const char *primary9(const struct ssx3_character_process *c,int32_t character,int32_t variant)
-{
- if(variant>=10&&variant<30)return c->variant_names[(unsigned)variant-10];
- return character>=0&&character<10?c->characters[(unsigned)character].primary:NULL;
-}
 static int populate_header(struct screen9 *s,int *error)
 {
  struct ssx3_native_game_process_context *p=s->game->process;
@@ -223,7 +219,7 @@ static int populate_rows(struct screen9 *s,int *error)
   if(player==selected){if(++cursor>=10){*error=ERANGE;return 0;}player=m->slots[cursor];}
   if(player<0||player>=10){*error=ERANGE;return 0;}
   int32_t character,variant;e=ssx3_game_mode_transition_assignment(m,(unsigned)player,&character,&variant);
-  if(e){*error=e;return 0;}const char *rider=primary9(characters,character,variant);
+  if(e){*error=e;return 0;}const char *rider=ssx3_character_name(characters,character,variant);
   char name[24];snprintf(name,sizeof name,"rider_%u",row);
   if(node9(s,name)&&!ascii9(s,name,rider,0,error))return 0;
   uint32_t score0=0;
@@ -241,7 +237,7 @@ static int populate_rows(struct screen9 *s,int *error)
   ++cursor;
  }
  const struct ssx3_character_selection *active=&data->current_selections[characters->active_selections[selected]];
- if(!ascii9(s,"p0rider",primary9(characters,active->character,active->variant),0,error))return 0;
+ if(!ascii9(s,"p0rider",ssx3_character_name(characters,active->character,active->variant),0,error))return 0;
  if(m->selection.session==0&&current==2){
   uint32_t p0score=0;e=ssx3_game_mode_round_score(m,selected,0,&p0score);if(e){*error=e;return 0;}
   if(!score10(s,"p0run1",p0score,error))return 0;
@@ -250,7 +246,7 @@ static int populate_rows(struct screen9 *s,int *error)
   int32_t second=-1;if(!race_selected(s,1,&second,error))return 0;
   if(second<0||second>=19||characters->active_selections[second]>=6){*error=ERANGE;return 0;}
   const struct ssx3_character_selection *second_active=&data->current_selections[characters->active_selections[second]];
-  if(!ascii9(s,"p1rider",primary9(characters,second_active->character,second_active->variant),0,error))return 0;
+  if(!ascii9(s,"p1rider",ssx3_character_name(characters,second_active->character,second_active->variant),0,error))return 0;
  }else{show9(s,"p1rider",0);show9(s,"p1dashes",0);}
  int32_t top;e=ssx3_game_services_hud_top_score(p->frontend->services,&top);if(e){*error=e;return 0;}
  if(!node9(s,"topScore")){*error=ENODATA;return 0;}
@@ -303,7 +299,7 @@ static int populate_result10_rows(struct screen9 *s,int32_t current,int32_t limi
   int dnf=0;if(row-1==m->ranks[selected[0]])dnf=status[0];
   else if(m->selection.session==2&&row-1==m->ranks[selected[1]])dnf=status[1];
   int32_t character,variant;e=ssx3_game_mode_transition_assignment(m,(unsigned)player,&character,&variant);if(e){*error=e;return 0;}
-  const char *name=primary9(characters,character,variant);if(!name){*error=ENODATA;return 0;}
+  const char *name=ssx3_character_name(characters,character,variant);if(!name){*error=ENODATA;return 0;}
   char key[24];snprintf(key,sizeof key,"rider_%d",row);if(!ascii9(s,key,name,0,error))return 0;
   snprintf(key,sizeof key,"run_1.%d",row);
   if(dnf&&current==1){if(!ascii9(s,key,"DNF",0,error))return 0;any_dnf=1;}
@@ -409,7 +405,7 @@ static int populate_race(struct screen9 *s,int *error)
   char node[24];snprintf(node,sizeof node,"rider%u",i+1);
   struct ssx3_ui_object *object=node9(s,node);if(!object){*error=ENODATA;return 0;}
   if((int32_t)i>=s->game->players->player_count){ssx3_ui_object_set_visible(object,0);continue;}
-  const char *rider=primary9(characters,character,variant);if(!rider){*error=ENODATA;return 0;}
+  const char *rider=ssx3_character_name(characters,character,variant);if(!rider){*error=ENODATA;return 0;}
   const char *value=rider;char combined[200];
   if(mode->selection.session==2&&((int32_t)i==selected[0]||(int32_t)i==selected[1])){
    const char *name=NULL;if(!race_name(s,(int32_t)i,&name,error))return 0;
@@ -712,7 +708,7 @@ static int populate_result11(struct screen9 *s,int *error)
   int selected_row=-1;for(unsigned i=0;i<(session==2?2u:1u);i++)if(row==m->ranks[selected[i]])selected_row=selected[i];
   int failed=selected_row>=0&&m->player_status[selected_row];
   const char *name=NULL;if(session==2&&selected_row>=0){if(!race_name(s,selected_row,&name,error))return 0;}
-  else {int32_t character,variant;e=ssx3_game_mode_transition_assignment(m,(unsigned)slot,&character,&variant);if(e){*error=e;return 0;}name=primary9(characters,character,variant);}
+  else {int32_t character,variant;e=ssx3_game_mode_transition_assignment(m,(unsigned)slot,&character,&variant);if(e){*error=e;return 0;}name=ssx3_character_name(characters,character,variant);}
   if(!name){*error=ENODATA;return 0;}if(!ascii9(s,rider,name,0,error))return 0;
   if(failed){if(!ascii9(s,value,"DNF",0,error))return 0;dnf=1;}
   else if(category==0||category==5){if(!result_time(s,value,(uint32_t)m->results[slot],error))return 0;}
@@ -882,7 +878,7 @@ static int populate_awards16(struct screen9 *s,int *error)
  e=ssx3_game_services_player_state_borrow_marshaled(s->game->process->frontend->services,&characters,&data);if(e){*error=e;return 0;}
  int32_t selected;if(!race_selected(s,0,&selected,error)||selected<0||selected>=6){if(!*error)*error=ERANGE;return 0;}
  uint32_t slot=characters->active_selections[selected];if(slot>=6){*error=ERANGE;return 0;}
- const char *name=primary9(characters,data->current_selections[slot].character,data->current_selections[slot].variant);
+ const char *name=ssx3_character_name(characters,data->current_selections[slot].character,data->current_selections[slot].variant);
  if(!name){*error=ENODATA;return 0;}
  if(!result_format(s,"1text","kT_OVRCMNCongratUser",NULL,name,0,error))return 0;
  return award_window9(s,0,error);
@@ -913,7 +909,7 @@ static int populate_records15(struct screen9 *s,int *error)
   char name[24];snprintf(name,sizeof name,"name0%u",row+1);
   if(entry&&!memchr(entry->name,0,sizeof entry->name)){*error=ENODATA;return 0;}
   if(!ascii9(s,name,entry?entry->name:"",0,error))return 0;
-  snprintf(name,sizeof name,"with0%u",row+1);const char *character=entry?primary9(characters,entry->character,0):"";
+  snprintf(name,sizeof name,"with0%u",row+1);const char *character=entry?ssx3_character_name(characters,entry->character,0):"";
   if(!character){*error=ERANGE;return 0;}if(!ascii9(s,name,character,0,error))return 0;
   snprintf(name,sizeof name,"time0%u",row+1);
   if(time){const char *value=NULL;e=ssx3_frontend_map_format_time(m,configuration,entry?entry->score:0,&value);if(e){*error=e;return 0;}

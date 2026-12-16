@@ -485,8 +485,8 @@ The source-resize wait cycle has an isolated repair: already-admitted display
 work can complete while the resize gate is held, without admitting new work.
 Sustained restore waits log their real phase and state. MSAA reintegration retains
 both changes; source review and optimized Debug production compilation passed. No new
-agent game run is authorized. MSAA runtime acceptance, remaining windowed stalls,
-Snow Jam finish failure and final ice-tunnel slowdown remain open. See
+agent game run is authorized. The owner confirms the final Snow Jam ice tunnel slowdown is resolved.
+The [Career finish](../gameplay/Gameplay%20status.md#career-results) reached standings. MSAA runtime acceptance and windowed stalls remain separate checks. See
 [presentation](../presentation/Anti-aliasing.md#anti-aliasing).
 
 The optional simulation profiler used the updates-since-draw counter for periodic

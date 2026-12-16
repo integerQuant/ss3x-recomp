@@ -42,20 +42,26 @@ as a pre-event screen. Physical destruction clears the state's weak context poin
 Original mapped selection, factory registration, context activation and frame-stack
 operations were reviewed with the native file, UI, return and cancellation callers.
 The connected source batch is reviewed; the production title compiles and links.
-No runtime evidence establishes file playback, saved-file return, nested failure
-or reentry for these changes. Full Replay and Mission acceptance remain open.
+Nested failures, full Replay and Mission acceptance remain open.
 
 ## Save Replay failure
 
-The owner reports a crash on Save Replay. The saved manual log identifies a
-terminal missing-data error during the live Replay context's input phase, before
-the save screen activates. The menu first stops its timeline and restores live
-state/cameras, then constructs the save context. The existing log cannot identify
-which child failed; no particular missing provider is established as the cause.
+The live Replay menu stopped with `ENODATA` on the first confirmation.
+The original activates its screen before reading the selected child. The
+[native menu](../../../src/game/gameplay/ui/replay_ui.c) skipped activation
+and had no selection notification handler. It now activates the screen,
+accepts the original passive notifications and excludes Save from navigation
+during file playback. The [save screen](../../../src/game/gameplay/ui/replay_save.c)
+also looked up device arrows by sprite texture. It now uses the authored
+node names. The frontend uses a separate screen with different names.
 
-Failure-only diagnostics now name stop versus open, timeline/saved-restore/camera
-stages, stage-zero restore providers and save-manager construction admission.
-They preserve actual failures, partial work and cancellation. This is diagnostic
-coverage, not a save fix. Source/independent review and production-title compilation passed.
-A future authorized observation must identify the actual failing dependency before
-changing it. Original media, Replay formats and actual saves remain unchanged.
+Exit Replay restored the event but left the timeline over it. The original
+requests the overlay's `TransitionOut` action. The port requested `Map`,
+which this overlay lacks. After correcting the action, a live Crow's Nest
+Replay returned to standings and Next Heat started the second run.
+
+At 90 Hz on Linux, two separate Career qualifiers wrote numbered slots on
+an isolated device. The first [saved Replay](../behavior/Save%20and%20playback%20fixes.md#timed-replay-loading)
+played from the frontend and exited to Press Start. The second save left
+the first file intact. Overwriting, cancellation during transfer and device
+failure still need live checks.

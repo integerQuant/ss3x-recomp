@@ -63,7 +63,9 @@ matching endpoints, a borrowed neighbor, UVs and a cache reset. In a Linux
 Snow Jam capture at 60 Hz the original dotted line was visible shortly
 after takeoff. Four subsequent runs, including restarts at 60 and 90 Hz,
 showed no similar row of dark pixels in that view. The camera, competitors
-and sample counts varied. This is local visual evidence. Remaining work
+and sample counts varied. A later 90 Hz capture at 1024×768 shows a thin
+dotted line in the snow below the trees on the left at 7% progress.
+Its source has not been isolated. Remaining work
 includes other terrain, unwelded boundaries, different detail levels and
 the cost of scanning occupied slots on cache misses on Deck.
 

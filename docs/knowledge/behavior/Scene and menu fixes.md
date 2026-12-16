@@ -98,7 +98,7 @@ a level starting direction from tipping the rider or pushing a lateral
 offset underground. The [intro profile](../gameplay/Riders%20and%20world.md#rider-pose-discrepancies)
 can distinguish orientation and pose publication from culling. In a later
 owner trace all 3,666 rider observations passed visibility. All 2,508 scripted
-samples had an upright axis and a bone snapshot. Confirm both courses visually.
+samples had an upright axis and a bone snapshot. The owner confirms the starting wall positioning is fixed.
 
 ## Loading screens and overlay labels
 

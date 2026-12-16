@@ -102,7 +102,7 @@ static int replay_configure(struct ssx3_ui_context *base,struct ssx3_ui_object *
  struct replay_context *s=(void *)base;*error=0;
  if(node->identifier==ssx3_ui_name_id("option_savereplay")){
   node->command=0;
-  if(s->game->replay->input_gate_601){if(!ssx3_ui_node_set_active(node,0,error))return 0;ssx3_ui_object_set_visible(node,0);}
+  if(s->game->replay->input_gate_601){node->flags|=0x20u;if(!ssx3_ui_node_set_active(node,0,error))return 0;ssx3_ui_object_set_visible(node,0);}
  }else if(node->identifier==ssx3_ui_name_id("option_exitreplay"))node->command=1;
  else if(node->identifier==ssx3_ui_name_id("option_continue"))node->command=2;
  return 1;
@@ -188,7 +188,7 @@ static int replay_input_continue(struct replay_context *s,int *consumed,int *err
  }
  if(s->input_stage==2){
   if(!s->exit_stage){if(ssx3_ui_engine_request_close_primary(s->base.engine,1)!=SSX3_UI_ENGINE_OK){*error=EINVAL;return 0;}s->exit_stage=1;}
-  if(s->exit_stage==1){const struct ssx3_ui_action *action=ssx3_ui_action_by_id(&s->screen->actions,ssx3_ui_name_id("Map"));
+  if(s->exit_stage==1){const struct ssx3_ui_action *action=ssx3_ui_action_by_id(&s->screen->actions,ssx3_ui_name_id("TransitionOut"));
    if(action&&action->number!=UINT16_MAX&&ssx3_ui_event_enqueue(&s->screen->events,action->number,1)!=SSX3_UI_ACTION_OK){*error=ENOMEM;return 0;}s->exit_stage=2;}
   int done=0;int e=replay_stop_continue(s,1,&done);if(!done){*error=e?e:EBUSY;return 0;}if(e){*error=e;return 0;}s->input_stage=3;
  }
@@ -309,7 +309,9 @@ static int replay_query(struct ssx3_ui_context *base,struct ssx3_ui_object *item
 static int replay_transition(struct ssx3_ui_context *base,int requested,int *complete,int *error)
 {(void)base;(void)requested;*complete=0;*error=0;return 1;}
 static int replay_apply(struct ssx3_ui_context *base,int active,int *error)
-{(void)base;(void)active;*error=0;return 1;}
+{(void)active;*error=0;return !base->first_screen||ssx3_ui_screen_set_active(base->first_screen,1,error);}
+static int replay_notify(struct ssx3_ui_context *base,struct ssx3_ui_object *item,uint32_t event,int *error)
+{(void)base;(void)item;(void)event;*error=0;return 1;}
 static int replay_poll(struct ssx3_ui_context *base,int *complete,int *error)
 {(void)base;*complete=0;*error=0;return 1;}
 static void replay_close_child(struct replay_context *s,const struct ssx3_sound_cancel_outcome *child)
@@ -388,7 +390,7 @@ static int replay_destroy(struct ssx3_ui_context_owner *allocation,struct ssx3_u
 static const struct ssx3_ui_context_ops replay_ops={
  .pause_allowed=ssx3_gameplay_context_pause_allowed,.activate=replay_activate,.transition=replay_transition,.apply_activation=replay_apply,
  .poll_deactivation=replay_poll,.deactivate=replay_deactivate,.deactivate_operation=replay_deactivate_operation,.close_screens=replay_close,.update_input=replay_update_input,
- .pre_screen_input=replay_pre_input,.resume_menu_action=replay_resume,.menu_query=replay_query,.configure_node=replay_configure,.draw=replay_draw,.handle_command=replay_command
+ .pre_screen_input=replay_pre_input,.resume_menu_action=replay_resume,.menu_query=replay_query,.menu_notify=replay_notify,.configure_node=replay_configure,.draw=replay_draw,.handle_command=replay_command
 };
 int ssx3_gameplay_replay_ui_is_context(const struct ssx3_ui_context *base)
 {return base&&base->ops==&replay_ops;}

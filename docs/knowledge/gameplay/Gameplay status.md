@@ -1,5 +1,28 @@
 # Gameplay status
 
+## Career results
+
+At 90 Hz on Linux, Zoe finished fifth on Snow Jam in 3:38 and all six
+riders appeared in standings. Crow's Nest reached [both qualifier heats](../behavior/Racing%20and%20Replay%20fixes.md#final-standings)
+through Replay and Next Heat. Sixth place correctly stopped advancement.
+Confirmed Quit offered a save, wrote a new isolated profile and returned
+to Press Start. Load Game accepted the profile without changing its file.
+A podium finish, earned rewards and later peak unlocks remain open.
+
+## Consecutive Snow Jam races
+
+Linux Single Event finished in 3:44 and 3:28 with [Next Event](../behavior/Racing%20and%20Replay%20fixes.md#next-event-during-results-playback)
+between races. Both [passed the earlier stop](../behavior/Racing%20and%20Replay%20fixes.md#leaving-a-moving-object-at-90-hz).
+The second finish made fifth on the records list and fourth in the race.
+Save Records wrote the settings slot and returned to the records screen.
+
+At 1080p, AA off, 90 Hz physics and a 240 FPS limit, accepted presentation
+averaged 148.3 FPS over 224 full racing seconds and 149.4 FPS over 207.
+The 95th percentile intervals were 10.20 and 10.09 ms. Combined clears
+averaged 2.24 and 1.57 per frame. The headless compositor and frame logging
+make a direct comparison with [the owner's run](../presentation/Frame%20pacing.md#racing-at-a-400-fps-limit)
+unreliable. GPU timestamps and fence waits were unavailable.
+
 ## Independent timing
 
 With [compact mesh uploads](../presentation/Render%20snapshots%20and%20scene%20costs.md#rider-mesh-uploads)
@@ -63,7 +86,7 @@ The four-part performance batch has partial runtime evidence: Snow Jam ran near
 lower framerate. Locked 60 fps across courses is not established.
 
 Later owner-run Career and Metro City sessions have retained wrapper receipts.
-Career and Single Event stop at the Snow Jam finish during State 5 → State 7;
+Career and Single Event previously stopped at the Snow Jam finish during State 5 → State 7.
 Metro City stops mid-course during a WorldAudio event voice launch. Both receipts
 retain cleanup `EBUSY`. Source corrections and completed native results dependencies
 are integrated and compiled in the production title. Runtime qualification remains
@@ -168,8 +191,8 @@ Physical feedback, disconnect/reconnect and complete normal shutdown remain open
   Event session 1. The former native result10-only guard is replaced with the
   original records → rewards → standings/challenge selection, actual score/unlock
   payloads, records saving and results-map event loading. Required UI activation,
-  Replay stop/begin, cancellation and retirement owners are connected. Runtime
-  results, cleanup and reentry remain unqualified.
+  Replay stop/begin, cancellation and retirement owners are connected. See
+  [Career results](#career-results) for live coverage.
 - Metro City's WorldAudio failure is the looping stereo Microtalk sample in the
   Sewer bank. The port added each loop offset to its own channel; the original
   format bases both offsets on the first channel. This made the second loop
