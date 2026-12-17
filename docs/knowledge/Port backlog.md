@@ -137,6 +137,11 @@ Add discoveries here or to the active checklist, link dependencies and commit up
 
 ## Observed frontend presentation
 
+- [ ] Correct [Lodge purchase and save prompts](behavior/Course%20entry%20and%20rider%20timing.md#lodge-purchases-after-restart).
+  Restore the overwrite question, cover the widescreen edges, separate
+  clothing previews from the rider and check the loaded character preview.
+- [ ] Check original cash behavior at the signed limit before changing
+  the award or display logic.
 - [ ] Check the [Message Center](presentation/HUD%20and%20frontend.md#message-center)
   on Deck with earned messages. Check long subjects and the three footer
   prompts without deleting any messages.

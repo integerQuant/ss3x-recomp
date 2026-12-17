@@ -65,6 +65,32 @@ audio included Radio BIG speech and music while riding. A saved Replay
 played and exited to Press Start. The reported silence did not recur.
 A separate audio fault on Deck remains unconfirmed.
 
+### Lodge purchases after restart
+
+A Linux check at 1280 × 800 with Remix used an isolated Zoë profile with
+starting gear, all seven attributes at 1.0 and maximum positive store
+credit. Green Station sold the Rushed top for $500 and the Stuff board
+for $1,000. Both were equipped. Eighteen attribute points cost $4,500.
+
+Save Game overwrote the selected slot. Its backup matched the original
+file byte for byte. The [profile](../../../src/game/services/saves/game_save_encode.c)
+held both ownership and selection flags and $2,147,477,647. After quitting
+to Press Start, closing and reopening the title, Load Game showed 2.0
+acceleration, 1.2 edging, 1.8 speed, 1.4 spin, 1.6 stability, 1.4 toughness
+and 1.2 tricks. Character selection showed the old top. On the snow the
+new top, board and balance were visible.
+
+At Green Station, confirming [Session](../../../src/game/gameplay/ui/session_map.c)
+→ Top of run stopped the game in the [state scheduler](../../../src/game/gameplay/states/state_transition.c)
+with an unsupported transition. Save and backup hashes remained unchanged.
+The second Lodge visit could not be checked.
+
+The purchase preview put tops over the rider. Save dialogs left the sides
+undimmed and overwrite showed Yes and No without the question. Separately,
+[earning](../../../src/game/gameplay/awards/progress.c) two dollars at maximum
+credit made the HUD balance negative. That change was discarded before
+shopping.
+
 ## Rider motion
 
 Happiness can request riding on the update that opens Replay recording.

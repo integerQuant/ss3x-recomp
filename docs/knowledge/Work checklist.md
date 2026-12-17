@@ -36,6 +36,8 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [ ] SD9 — Check connected Career routes for sustained limits and the brief transition into Career.
 - [x] SD10 — Verify [Griff and Radio BIG](behavior/Course%20entry%20and%20rider%20timing.md#career-profiles-in-the-lodge) through both Lodge exit paths on Linux and check saved Replay playback and exit.
 - [x] SD11 — Verify [keyboard focus](behavior/Input%20and%20pause%20fixes.md#on-screen-keyboard) in Rider Details and Save Game on Linux, including movement, case changes, typing and cancellation.
+- [x] SD12 — Verify [Lodge purchases](behavior/Course%20entry%20and%20rider%20timing.md#lodge-purchases-after-restart), equipment, attributes and cash after a full restart on Linux.
+- [ ] SD13 — Resolve the Green Station Session → Top of run exit and check the saved selections again inside the Lodge.
 
 ## Native installation
 

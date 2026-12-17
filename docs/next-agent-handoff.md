@@ -28,6 +28,10 @@ The [Lodge](knowledge/behavior/Course%20entry%20and%20rider%20timing.md#career-p
 and [keyboard](knowledge/behavior/Input%20and%20pause%20fixes.md#on-screen-keyboard)
 passed a local Griff session. Check both on Deck with existing progress.
 
+[Lodge purchases](knowledge/behavior/Course%20entry%20and%20rider%20timing.md#lodge-purchases-after-restart)
+survived a full restart. Trace the Green Station Session → Top of run
+failure before checking the loaded selections in the Lodge again.
+
 The [Message Center](knowledge/presentation/HUD%20and%20frontend.md#message-center)
 passed Linux FAQ checks at 16:10 and 16:9. Check the earned-message
 prompts with career progress on Deck.
