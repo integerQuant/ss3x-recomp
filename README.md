@@ -5,11 +5,13 @@ The port is incomplete. A full game session remains unverified.
 
 ## Play the Classic preview
 
-[v0.3.3 patch notes](docs/release-notes.md#v033) cover Career introductions,
-Replay fixes, Snow Jam fireworks and Vulkan performance.
+**Already installed?** Close the game, open the [v0.3.4 installer](https://github.com/integerQuant/ss3x-recomp/releases/tag/v0.3.4)
+and choose **Update existing game**. Pick the folder containing `portable.txt`
+and confirm **Update**. Your game data, saves, settings, artwork and shortcuts
+stay in place. No ISO is needed for [updates](docs/release-notes.md#v034).
 
 Download the [ss3x-recomp installer](https://github.com/integerQuant/ss3x-recomp/releases/latest)
-for Windows x64 or Arch Linux and SteamOS x64. Supply your own USA retail
+for Windows x64 or Arch Linux and SteamOS x64. For a new installation, supply your own USA retail
 Xbox disc image (`.iso` or `.xiso`) and choose a writable location with
 about 2.2 GiB free. The unsigned installers include no game data or Remix art.
 

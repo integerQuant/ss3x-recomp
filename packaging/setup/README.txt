@@ -15,5 +15,7 @@ If you installed Remix, use --classic for one launch with original art.
 To change the default, close the game and set interface_style under [video]
 in userdata/settings.toml to "classic" or "remix". Remix needs mods/remix.
 
-Setup only creates new folders. It does not update or repair an existing
-copy. Keep your current game and saves until you have checked a new copy.
+To update, close the game and choose Update existing game in the new installer.
+Select this folder and confirm Update. Keep the installed game data in place.
+Setup preserves userdata, artwork and shortcuts. If interrupted while replacing
+files, run the same update again. New installations still require an ISO.

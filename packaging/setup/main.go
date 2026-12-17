@@ -32,6 +32,7 @@ func run(gui bool) error {
 		return wizard(b)
 	}
 	var c choices
+	updateDir := flag.String("update", "", "update an existing portable game folder without an ISO")
 	flag.StringVar(&c.media, "media", "", "USA Xbox disc image (.iso or .xiso)")
 	flag.StringVar(&c.dest, "dest", "", "new portable folder in an existing directory")
 	flag.BoolVar(&c.remix, "remix", false, "install the optional Remix artwork")
@@ -43,14 +44,28 @@ func run(gui bool) error {
 	if flag.NArg() != 0 {
 		return errors.New("unexpected argument")
 	}
+	if *updateDir != "" {
+		if c.dest != "" || *verify {
+			return errors.New("use --update FOLDER on its own")
+		}
+		c.dest, c.update = *updateDir, true
+	}
 	if *verify {
 		fmt.Printf("Verified installer for %s/amd64 (Remix included: %t)\n", runtime.GOOS, b.remix)
 		return nil
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer cancel()
-	if err = b.install(ctx, c, func(p phase) { fmt.Println(phaseText[p]) }); err != nil {
+	labels := phaseText
+	if c.update {
+		labels = updateText
+	}
+	if err = b.install(ctx, c, func(p phase) { fmt.Println(labels[p]) }); err != nil {
 		return err
+	}
+	if c.update {
+		fmt.Println("Updated", filepath.Join(c.dest, product+suffix))
+		return nil
 	}
 	fmt.Println("Installed", filepath.Join(c.dest, product+suffix))
 	if c.steam {

@@ -61,7 +61,9 @@ The ISO-only wizard reached Play on Arch and under Wine. Next, check
 file selection, keyboard navigation and cancellation as a standard user
 on SteamOS Desktop Mode and native Windows. Verify
 offline relocation, Play, settings and saves only with owner-authorized
-gameplay and disposable data. Keep update and repair under L2.
+gameplay and disposable data. [In-place updates](knowledge/host/Native%20installation.md#update-an-existing-game)
+passed command-line checks on Linux and under Wine. Check folder selection
+and interrupted updates on a Deck and Windows. Keep media repair under L2.
 
 ## Repository organization
 

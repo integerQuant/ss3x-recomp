@@ -17,6 +17,10 @@ still requires investigation before removing its guard.
 - [Cancellation and shutdown](behavior/Cancellation%20and%20shutdown.md)
 - [Input and pause fixes](behavior/Input%20and%20pause%20fixes.md)
 
+## v0.3.4 work
+
+- [Update portable games without reimporting the ISO](host/Native%20installation.md#update-an-existing-game)
+
 ## v0.3.3 work
 
 - [Snow Jam draw costs and SSAA output](presentation/Frame%20pacing.md#snow-jam-at-1080p-with-ssaa)

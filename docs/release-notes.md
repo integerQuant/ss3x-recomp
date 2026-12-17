@@ -1,5 +1,20 @@
 # Patch notes
 
+## v0.3.4
+
+### Update an existing game
+
+Close the game, run the installer for your platform and select **Update existing game**. Choose the folder containing `ss3x-recomp` or `ss3x-recomp.exe` and `portable.txt`, then select **Update**. You can use your existing shortcut afterwards.
+
+- Updates verify the installed game data without asking for the ISO or making another copy of it.
+- Setup keeps saves, Replays, settings, artwork and Steam shortcuts in place. Back up `userdata` before updating.
+- Setup refuses to update a running game. If an update is interrupted while replacing files, run the same installer again and select the same folder.
+- For an unattended update, pass `--update "PATH_TO_GAME_FOLDER"`. New installations still require your own USA retail Xbox ISO.
+
+### Compatibility
+
+The updater supports portable installations made by earlier setup releases. Loose development builds and damaged game packages need a fresh installation. This release changes setup only. Gameplay is unchanged from v0.3.3.
+
 ## v0.3.3
 
 ### Career and Replay

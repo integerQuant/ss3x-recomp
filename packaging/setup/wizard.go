@@ -24,6 +24,7 @@ type action int
 const (
 	none action = iota
 	browse
+	upgrade
 	toggleSteam
 	retrySteam
 	classic
@@ -63,6 +64,7 @@ func (s *setup) buttons() []button {
 		list := []button{{browse, image.Rect(400, 230, 912, 358)}}
 		if s.page == disc {
 			left.id = finish
+			list = append(list, button{upgrade, image.Rect(400, 377, 912, 450)})
 		}
 		if s.page == folder && requestSteam != nil {
 			list = append(list, button{toggleSteam, image.Rect(400, 377, 912, 450)})
@@ -73,7 +75,7 @@ func (s *setup) buttons() []button {
 		}
 		return list
 	case style:
-		if !s.bundle.remix {
+		if !s.bundle.remix || s.choice.update {
 			return []button{left, right}
 		}
 		return []button{
@@ -137,6 +139,24 @@ func (s *setup) move(p page) {
 	if p == complete {
 		s.focus = finish
 	}
+}
+
+func (s *setup) chooseUpdate() {
+	path, err := pick(true, "Choose your existing "+product+" game folder")
+	if errors.Is(err, context.Canceled) {
+		return
+	}
+	if err == nil {
+		var root string
+		root, err = existingFolder(path)
+		if err == nil {
+			s.choice = choices{dest: root, update: true}
+			s.move(style)
+			return
+		}
+	}
+	s.focus = upgrade
+	s.message = err.Error()
 }
 
 func (s *setup) choose() {
@@ -259,6 +279,10 @@ func (s *setup) activate(a action) {
 		if s.page == complete && s.steamErr != nil {
 			s.startShortcut()
 		}
+	case upgrade:
+		if s.page == disc {
+			s.chooseUpdate()
+		}
 	case browse:
 		s.choose()
 	case classic, remix:
@@ -269,7 +293,11 @@ func (s *setup) activate(a action) {
 		s.focus = a
 		s.message = ""
 	case back:
-		if s.page == disc || s.page == complete {
+		if s.page == style && s.choice.update {
+			s.choice = choices{}
+			s.move(disc)
+			s.focus = upgrade
+		} else if s.page == disc || s.page == complete {
 			s.done = true
 		} else if s.page == installing {
 			s.activate(cancel)
@@ -291,6 +319,10 @@ func (s *setup) activate(a action) {
 			}
 			s.move(style)
 		case style:
+			if s.choice.update {
+				s.begin()
+				return
+			}
 			if err := s.bundle.destination(s.choice.dest, s.choice.remix); err != nil {
 				s.move(folder)
 				s.message = err.Error()
