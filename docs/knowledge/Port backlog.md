@@ -122,6 +122,7 @@ The [implementation gap audit](Implementation%20gaps.md) distinguishes native co
 ## Release preparation
 
 - [ ] L1 — **Partial.** Check reproducibility of [installer CI artifacts](../build.md#continuous-integration) across clean runners and local builds. Reconcile the Vulkan driver and library versions with the recorded host before claiming a reproducible build. Preserve the original evidence.
+- [ ] L2a — Verify [Setup updates](host/Native%20installation.md#update-setup) on native Windows and SteamOS Desktop Mode. Check reopening, read-only folders, interrupted downloads and Windows file locks.
 - [ ] L2 — **Partial.** [Portable updates](host/Native%20installation.md#update-an-existing-game) preserve player files and artwork under the instance lock. Check interrupted upgrades on native Windows and SteamOS. Plan separate media repair, removal of obsolete runtime files and optional artwork changes.
 - [ ] L3 — **Open.** Review signing and supported configurations. Keep public downloads Classic only and retain dependency notices. Resolve which artwork must be generated locally from player media.
 - [ ] L6 — Verify [course entry and pacing](Work%20checklist.md#steam-deck-reliability) on Steam Deck after local fixes. Compare the same camera, course and display settings. Include the countdown handoff, short Career transition and connected routes with an earned profile.

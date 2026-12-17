@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"strings"
 	"syscall"
@@ -92,3 +93,6 @@ func loadSDL(b bundle) (uintptr, func(), error) {
 	lib, err := purego.Dlopen("libSDL2-2.0.so.0", purego.RTLD_NOW|purego.RTLD_LOCAL)
 	return lib, func() { purego.Dlclose(lib) }, err
 }
+
+func openSetup(path string) (*os.File, error) { return os.Open(path) }
+func replaceSetup(src, dest string) error     { return os.Rename(src, dest) }

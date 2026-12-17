@@ -101,6 +101,8 @@ def windows_files(build, archive, stage):
 
 
 def package(args):
+    if args.release_tag and not re.fullmatch(r'v(?:0|[1-9][0-9]{0,8})(?:\.(?:0|[1-9][0-9]{0,8})){2}', args.release_tag):
+        raise ValueError('Expected a stable vX.Y.Z release tag')
     build = args.build.resolve()
     cache = dict(re.findall(r'^([A-Za-z0-9_]+):\w+=(.*)$', (build / 'CMakeCache.txt').read_text(), re.M))
     if cache['SSX3_DEBUG_PROBE_OPTIMIZE'] != 'ON':
@@ -144,6 +146,8 @@ def package(args):
                 bundle.writestr(zipfile.ZipInfo(key), data, compress_type=method)
         digest = windows_package.digest(payload)
         flags = f'-s -w -X main.payloadHash={digest} -X main.payloadSize={payload.stat().st_size}'
+        if args.release_tag:
+            flags += f' -X main.release={args.release_tag[1:]}'
         builder = stage / 'builder'
         builder.mkdir()
         for path in [SETUP / 'go.mod', SETUP / 'go.sum', *SETUP.glob('*.go')]:
@@ -167,6 +171,7 @@ def package(args):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
+    parser.add_argument('--release-tag', help='Stable release tag to embed in the installer and game receipt')
     parser.add_argument('--platform', required=True, choices=('windows', 'linux'))
     parser.add_argument('--build', type=Path, required=True)
     parser.add_argument('--output-dir', type=Path, required=True)

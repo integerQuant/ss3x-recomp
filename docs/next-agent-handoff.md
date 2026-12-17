@@ -7,6 +7,13 @@ and [plan](knowledge/Development%20plan.md). The owner handles gameplay.
 Handle frontend work personally. Preserve media,
 saves, installed title, recovery archives and unrelated sky notes. Local commits only.
 
+## Portable setup
+
+Check [Setup updates](knowledge/host/Native%20installation.md#update-setup)
+on native Windows and SteamOS. Linux wizard and Wine command-line checks
+used test installers stamped with an older version and compared the
+downloaded files against v0.3.4. Use a release tag when packaging.
+
 ## Rendering performance
 
 The [Snow Jam profile](knowledge/presentation/Frame%20pacing.md#snow-jam-at-1080p-with-ssaa)

@@ -76,6 +76,7 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] N5e — Prepare the [v0.3.2 patch notes](../release-notes.md#v032) and update the Classic installer links for Windows and Linux.
 - [x] N5f — Prepare the [v0.3.3 patch notes](../release-notes.md#v033) and Classic installer links for the Career, Replay and rendering fixes.
 - [x] N5g — Add [in-place updates](host/Native%20installation.md#update-an-existing-game) under the instance lock. Linux and Wine preserved existing data and settings. Automated interruption checks passed.
+- [x] N5h — Add opt-in [Setup updates](host/Native%20installation.md#update-setup) from stable releases. Verified the Linux wizard and Windows CLI under Wine against public release bytes. Component checks cover version selection, integrity and cancellation.
 - [ ] N5a — **Open.** Qualify desktop dialogs, cancellation, Play and offline relocation on Windows and SteamOS. Check updates and repair separately under [L2](Port%20backlog.md#release-preparation).
 
 See [native installation](host/Native%20installation.md) for usage and evidence limits.

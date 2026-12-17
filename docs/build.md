@@ -297,6 +297,10 @@ flock "$SSX3_NATIVE_VALIDATION_LOCK" python3 -B scripts/portable_setup.py \
   --ffmpeg-archive "$FFMPEG_ARCHIVE" --remix-root "$REMIX_ROOT"
 ```
 
+For release builds, pass `--release-tag vX.Y.Z` to stamp the installer
+and game receipt. Tag builds in CI pass the Git tag automatically.
+Keep the two platform filenames unchanged for [Setup updates](knowledge/host/Native%20installation.md#update-setup).
+
 From [packaging/setup](../packaging/setup/main.go), run `go test ./...`,
 `go vet ./...` and `GOOS=windows GOARCH=amd64 go vet ./...`. Check installer
 hashes separately. `--verify` checks the embedded payload and its paths.

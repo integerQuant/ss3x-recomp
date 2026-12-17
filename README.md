@@ -5,6 +5,11 @@ The port is incomplete. A full game session remains unverified.
 
 ## Play the Classic preview
 
+**Using Setup from this branch?** Choose **Check for updates** on the first
+screen to look for a newer stable Classic installer. [Updating Setup](docs/knowledge/host/Native%20installation.md#update-setup)
+is optional. The published v0.3.4 installer still needs a manual download
+of the next version.
+
 **Already installed?** Close the game, open the [v0.3.4 installer](https://github.com/integerQuant/ss3x-recomp/releases/tag/v0.3.4)
 and choose **Update existing game**. Pick the folder containing `portable.txt`
 and confirm **Update**. Your game data, saves, settings, artwork and shortcuts

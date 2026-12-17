@@ -19,7 +19,7 @@ func run(gui bool) error {
 	if err != nil {
 		return err
 	}
-	file, err := os.Open(path)
+	file, err := openSetup(path)
 	if err != nil {
 		return err
 	}
@@ -28,10 +28,17 @@ func run(gui bool) error {
 	if err != nil {
 		return err
 	}
+	info, err := file.Stat()
+	if err != nil {
+		return err
+	}
+	current := setupFile{path, info, b.remix}
 	if gui {
-		return wizard(b)
+		return wizard(b, current)
 	}
 	var c choices
+	check := flag.Bool("check-for-updates", false, "check GitHub for a newer stable installer")
+	self := flag.Bool("self-update", false, "download and verify the latest stable installer and update Setup")
 	updateDir := flag.String("update", "", "update an existing portable game folder without an ISO")
 	flag.StringVar(&c.media, "media", "", "USA Xbox disc image (.iso or .xiso)")
 	flag.StringVar(&c.dest, "dest", "", "new portable folder in an existing directory")
@@ -44,6 +51,14 @@ func run(gui bool) error {
 	if flag.NArg() != 0 {
 		return errors.New("unexpected argument")
 	}
+	if *check || *self {
+		if flag.NFlag() != 1 {
+			return errors.New("use --check-for-updates or --self-update on its own")
+		}
+		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
+		defer cancel()
+		return selfUpdate(ctx, current, *self)
+	}
 	if *updateDir != "" {
 		if c.dest != "" || *verify {
 			return errors.New("use --update FOLDER on its own")
@@ -51,7 +66,7 @@ func run(gui bool) error {
 		c.dest, c.update = *updateDir, true
 	}
 	if *verify {
-		fmt.Printf("Verified installer for %s/amd64 (Remix included: %t)\n", runtime.GOOS, b.remix)
+		fmt.Printf("Verified installer v%s for %s/amd64 (Remix included: %t)\n", release, runtime.GOOS, b.remix)
 		return nil
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
