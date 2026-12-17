@@ -45,6 +45,26 @@ Start and later gameplay vertically compressed. The [viewport effect](../../../s
 now restores the saved factors on release after its last child closes.
 The return to Press Start after the Lodge used the full picture.
 
+### Career profiles in the Lodge
+
+On Xbox, loading a Replay queues a reset of all three profiles when the
+frontend next opens. The port had tied that reset to Career start.
+Opening the Lodge then replaced the active rider with Zoë and reset the
+rider's music settings, even when the player bought nothing.
+
+[Career start](../../../src/game/frontend/menus/context_factory.c) now keeps
+the selection. Only an [accepted Replay state](../../../src/game/services/saves/autoload_state_stream.c)
+queues the [frontend reset](../../../src/game/frontend/startup/start.c).
+[Course audio](../../../src/game/audio/gameplay/sound_gameplay_queries.c)
+reads the active rider's music profile on return. Frame profiling records
+the rider, playlist and playback state under `NATIVE_COURSE_AUDIO`.
+
+On Linux with Remix, Griff stayed selected through Green Station Lodge
+visits with and without saving, including a repeat visit. Captured game
+audio included Radio BIG speech and music while riding. A saved Replay
+played and exited to Press Start. The reported silence did not recur.
+A separate audio fault on Deck remains unconfirmed.
+
 ## Rider motion
 
 Happiness can request riding on the update that opens Replay recording.

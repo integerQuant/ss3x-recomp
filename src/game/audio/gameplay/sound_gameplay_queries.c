@@ -22,6 +22,7 @@
 #include "player/state/reset.h"
 #include "services/numeric/renderer_numeric.h"
 #include "audio/music/voice.h"
+#include "platform/common/frame_profile.h"
 #include <errno.h>
 #include <stdio.h>
 #include <limits.h>
@@ -138,6 +139,12 @@ int ssx3_sound_gameplay_queries_start(struct ssx3_native_sound_context *o,struct
    fprintf(stderr,"SOUND_BEGIN_TAIL_FAILURE error=%d tail=%u/%d index=%u player_stage=%u launch_owned=%u reset=%u/%d/first%d special=%d/%d/%u event=%u/%d/%d player=%d/%d/%d op=%u/%u/%u/%d/%d context=%d speech=%d\n",e,o->gameplay_begin_tail.stage,o->gameplay_begin_tail.error,i,o->gameplay_begin_tail.player_stage,o->gameplay_begin_tail.launch_owned,o->gameplay_reset.stage,o->gameplay_reset.error,o->gameplay_reset.first_error,o->player_special.launch_error,o->player_special.retirement_error,o->player_special.launch_active,o->gameplay_events.startup_phase,o->gameplay_events.error,o->gameplay_events.callback_error,p?p->selection_index:-1,p?p->local_human_index:-1,p?p->physics.mode:-1,op?op->active:0,op?op->frame_active:0,op?op->started:0,op?op->error:0,op?op->fault:0,o->inherited.context.depth,o->scene18_latched_error);
    o->gameplay_query_start.error=e;return e;
   }if(!done)return EBUSY;
+  if(ssx3_frame_profile_enabled()){
+   ssx3_frame_profile_log("NATIVE_COURSE_AUDIO course=%d character=%d mode=%d requests=%llx song=%d playlist=%u enabled=%u sequence=%d paused=%u\n",
+    g->process->game_mode.selection.course,o->gameplay_query_start.character,o->gameplay_query_start.profile_mode,
+    (unsigned long long)o->gameplay_query_start.enabled,o->music.current_song,(unsigned)o->music.active_playlist,
+    (unsigned)o->music.playlist_enabled,o->music.current_sequence!=NULL,(unsigned)o->music_pause_active);
+  }
   memset(&o->gameplay_query_start,0,sizeof o->gameplay_query_start);*completed=1;return 0;}
  return EINVAL;
 }

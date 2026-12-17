@@ -17,6 +17,11 @@ still requires investigation before removing its guard.
 - [Cancellation and shutdown](behavior/Cancellation%20and%20shutdown.md)
 - [Input and pause fixes](behavior/Input%20and%20pause%20fixes.md)
 
+## Unreleased
+
+- [Career rider and radio after a Lodge visit](behavior/Course%20entry%20and%20rider%20timing.md#career-profiles-in-the-lodge)
+- [Selected key on the on-screen keyboard](behavior/Input%20and%20pause%20fixes.md#on-screen-keyboard)
+
 ## v0.3.4 work
 
 - [Update portable games without reimporting the ISO](host/Native%20installation.md#update-an-existing-game)
