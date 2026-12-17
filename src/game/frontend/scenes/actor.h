@@ -44,7 +44,7 @@ struct ssx3_menu_actor {
     /* Live state used by 82420 and the particle collection. */
     int32_t draw_flags,draw_sort_priority,requested_asset_group;
     uint8_t draw_visible,alternate_palette,effects_visible,requested_mode;
-    uint8_t current_mode,transform_override;
+    uint8_t current_mode,transform_override,equipment_changed;
     /* C18/C19 are distinct deferred character-audio requests, consumed by
      * the later 81100 caller; they are not the CB8/CB9 visibility state. */
     uint8_t pending_character_audio[2];

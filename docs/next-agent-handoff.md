@@ -29,8 +29,8 @@ and [keyboard](knowledge/behavior/Input%20and%20pause%20fixes.md#on-screen-keybo
 passed a local Griff session. Check both on Deck with existing progress.
 
 [Lodge purchases](knowledge/behavior/Course%20entry%20and%20rider%20timing.md#lodge-purchases-after-restart)
-survived a full restart. Trace the Green Station Session → Top of run
-failure before checking the loaded selections in the Lodge again.
+and Session → Top of run passed on Linux at 90 Hz before and after a full
+restart. Check the same flow at 60 Hz on Deck with a copied save.
 
 The [Message Center](knowledge/presentation/HUD%20and%20frontend.md#message-center)
 passed Linux FAQ checks at 16:10 and 16:9. Check the earned-message

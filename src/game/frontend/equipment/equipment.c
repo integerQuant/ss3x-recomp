@@ -176,9 +176,10 @@ static int icon_display(struct ssx3_fe_equipment *o,int *error)
 {
  struct ssx3_ui_object *node=o->view.buy_mode?o->big:o->bolt;
  struct ssx3_ui_object *cost=find(o,"2right");if(cost)ssx3_ui_object_set_visible(cost,0);
- if(o->view.buy_mode&&cost&&o->menu&&o->menu->selected_index<o->view.count){
+ if(o->view.buy_mode&&o->menu&&o->menu->selected_index<o->view.count){
   size_t n=o->view.entries[o->menu->selected_index];const struct ssx3_bolt_detail *d=&o->equipment->catalog->details[n];
-  if(!(d->flags&0x20u)){if(!money(o,cost,ssx3_native_equipment_record_price(d),error))return 0;ssx3_ui_object_set_visible(cost,1);}}
+  ssx3_menu_actor_request_active(&o->frontend->actors[o->player],(d->flags&0x20u)!=0);
+  if(cost&&!(d->flags&0x20u)){if(!money(o,cost,ssx3_native_equipment_record_price(d),error))return 0;ssx3_ui_object_set_visible(cost,1);}}
  if(!o->view.buy_mode){show(o,"barandpoints",0);show(o,"points",0);}
  if(o->big&&!o->view.buy_mode)ssx3_ui_object_set_visible(o->big,0);
  if(o->bolt&&o->view.buy_mode)ssx3_ui_object_set_visible(o->bolt,0);

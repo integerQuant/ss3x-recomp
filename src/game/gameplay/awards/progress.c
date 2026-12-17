@@ -12,7 +12,12 @@ int ssx3_rider_award_progress_get(struct ssx3_character_process *owner,int32_t p
 }
 int ssx3_rider_award_progress_add(struct ssx3_character_process *owner,int32_t p,int32_t c,uint32_t amount){
  struct ssx3_character_settings *s;int e=settings(owner,p,c,&s);if(e)return e;
- if(p<=1){s->progress[0]+=amount;s->progress[1]+=amount;}return 0;
+ if(p<=1){
+  uint64_t balance=(uint64_t)s->progress[0]+amount;
+  s->progress[0]=balance>INT32_MAX?INT32_MAX:(uint32_t)balance;
+  s->progress[1]+=amount;
+ }
+ return 0;
 }
 int ssx3_rider_award_next_threshold(struct ssx3_character_process *owner,const struct ssx3_frontend_map_catalog *catalog,int32_t p,int32_t c,uint32_t *out){
  if(!catalog||!out)return EINVAL;uint32_t value;int e=ssx3_rider_award_progress_get(owner,p,c,&value);if(e)return e;

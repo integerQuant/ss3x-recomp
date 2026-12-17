@@ -35,6 +35,13 @@ int ssx3_autoload_restore_run(struct ssx3_autoload_restore *op,int *error)
    ssx3_game_services_restore_settings(op->process->services,op->payload,op->bytes,&accepted,error);
   if(!okay){op->result=SSX3_AUTOLOAD_RESTORE_NATIVE_ERROR;return 0;}
   if(!accepted){op->result=SSX3_AUTOLOAD_RESTORE_CRC_DECLINED;op->phase=4;return 1;}
+  if(op->kind==SSX3_AUTOLOAD_PROFILE&&op->process->published_frontend){
+   struct ssx3_native_first_state *frontend=op->process->published_frontend;
+   for(unsigned i=0;i<2;i++){
+    struct ssx3_menu_actor *actor=&frontend->actors[i];
+    if(actor->asset_group>=0&&actor->asset_category==(int32_t)op->profile)actor->equipment_changed=1;
+   }
+  }
   op->phase=op->kind==SSX3_AUTOLOAD_PROFILE?3:1;
  }
  if(op->phase==1){

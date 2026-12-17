@@ -67,29 +67,39 @@ A separate audio fault on Deck remains unconfirmed.
 
 ### Lodge purchases after restart
 
-A Linux check at 1280 × 800 with Remix used an isolated Zoë profile with
-starting gear, all seven attributes at 1.0 and maximum positive store
-credit. Green Station sold the Rushed top for $500 and the Stuff board
-for $1,000. Both were equipped. Eighteen attribute points cost $4,500.
+[Buy Gear](../../../src/game/frontend/equipment/equipment.c) used to draw
+the large item preview over the rider. It now shows the item alone and
+restores the model for category browsing and Equip Gear. Character
+selection could reuse a model built before Load Game, even though riding
+used the new outfit. An [accepted profile](../../../src/game/services/saves/autoload_restore.c)
+now invalidates that player's cached model so the next request loads the
+saved equipment.
 
-Save Game overwrote the selected slot. Its backup matched the original
-file byte for byte. The [profile](../../../src/game/services/saves/game_save_encode.c)
-held both ownership and selection flags and $2,147,477,647. After quitting
-to Press Start, closing and reopening the title, Load Game showed 2.0
-acceleration, 1.2 edging, 1.8 speed, 1.4 spin, 1.6 stability, 1.4 toughness
-and 1.2 tricks. Character selection showed the old top. On the snow the
-new top, board and balance were visible.
+The [save dialog](../../../src/game/services/saves/autoload_context.c)
+kept refreshing the disk status after opening a question or reporting
+completion. Only the progress dialog now receives those updates.
+[Dialog backdrops](../../../src/game/frontend/ui/mesh.c) cover both
+widescreen edges while the prompt keeps its proportions.
 
-At Green Station, confirming [Session](../../../src/game/gameplay/ui/session_map.c)
-→ Top of run stopped the game in the [state scheduler](../../../src/game/gameplay/states/state_transition.c)
-with an unsupported transition. Save and backup hashes remained unchanged.
-The second Lodge visit could not be checked.
+[Cash awards](../../../src/game/gameplay/awards/progress.c) could turn the
+balance negative at the signed store limit. The port now caps available
+cash at $2,147,483,647 and continues counting the full award toward lifetime
+earnings. This leaves prices and the saved field layout unchanged.
 
-The purchase preview put tops over the rider. Save dialogs left the sides
-undimmed and overwrite showed Yes and No without the question. Separately,
-[earning](../../../src/game/gameplay/awards/progress.c) two dollars at maximum
-credit made the HUD balance negative. That change was discarded before
-shopping.
+Confirming [Session](../../../src/game/gameplay/ui/session_map.c) → Top of run
+at Green Station stopped the game because a live recording was still
+active at the transition. The [scheduler](../../../src/game/gameplay/session/schedule.c)
+now finishes the outstanding physics work and stops recording on the
+same terms as Transport. Playback and pending writers retain their guards.
+
+On Linux at 1280 × 800 with Remix and 90 Hz physics, Zoë earned $5 from
+a rail at the cap. She bought and equipped the Rushed top and Stuff board
+and spent $4,500 on 18 points across all seven starting attributes. After
+Save Game, Quit and a full restart, character selection showed Rushed.
+Top of run worked both before and after loading. The second Lodge visit
+confirmed both checkmarks, all seven values and $2,147,477,647 remaining.
+The overwrite backup matched the original. Declining another purchase and
+overwrite left the save and backup unchanged.
 
 ## Rider motion
 

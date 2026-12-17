@@ -252,7 +252,8 @@ static int ssx3_gameplay_simulation_frame_run(struct ssx3_native_gameplay_state 
   e=simulation_sound_acquire(g);if(e)return simulation_error(g,e);}
  if(g->simulation_frame.stage==1){SIMULATION_TIMING(1);e=ssx3_gameplay_input_gate_ready(g,&ready);if(e)return simulation_error(g,e);
   g->simulation_frame.stage=ready?2:5;}
- if(g->simulation_frame.stage==2&&g->state_service.current==4&&g->state_service.pending==14&&
+ if(g->simulation_frame.stage==2&&g->state_service.current==4&&
+    (g->state_service.pending==14||g->state_service.pending==15)&&
     g->schedule.active&&!g->schedule.releasing&&g->players->physics_since_legacy&&
     g->replay&&!g->replay->state&&!g->replay->input_gate_601&&!g->replay->input_gate_602&&
     !(g->process->camera.frame_flags&1u))g->simulation_frame.stage=3;

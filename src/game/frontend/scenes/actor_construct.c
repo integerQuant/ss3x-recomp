@@ -24,7 +24,7 @@ int ssx3_menu_actor_construct(struct ssx3_menu_actor *actor,const float identity
  actor->draw_flags=-1;actor->draw_sort_priority=-1;
  actor->requested_asset_group=-1;actor->requested_mode=0;
  actor->draw_visible=0;actor->effects_visible=0;actor->current_mode=0;
- actor->transform_override=0;
+ actor->transform_override=0;actor->equipment_changed=0;
  actor->pending_character_audio[0]=actor->pending_character_audio[1]=0;
  for(unsigned i=0;i<4;i++)actor->state_flags[i]=0;
  actor->activation_requested=0;
@@ -54,7 +54,7 @@ void ssx3_menu_actor_request_model(struct ssx3_menu_actor *actor,int32_t group,u
 {
  actor->requested_asset_group=group;actor->requested_mode=mode;
  /*81351 compares zero/nonzero modes, not the byte values themselves. */
- if(group==actor->asset_group&&(!mode)==(!actor->current_mode)){
+ if(!actor->equipment_changed&&group==actor->asset_group&&(!mode)==(!actor->current_mode)){
   if(group>=0&&group<10&&actor->state_flags[1]&&actor->state_flags[0]){
    actor->draw_flags=-1;
    actor->effects_visible=(uint8_t)(actor->effects_visible||actor->activation_requested);

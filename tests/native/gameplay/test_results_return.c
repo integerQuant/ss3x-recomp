@@ -1,4 +1,7 @@
 #include "gameplay/ui/screen9.h"
+#include "gameplay/awards/progress.h"
+#include "frontend/riders/character_process.h"
+#include <stdlib.h>
 #include "gameplay/world/world.h"
 #include "player/manager/manager.h"
 #include "services/modes/game_mode_selection.h"
@@ -14,9 +17,22 @@ static int layout(int category,int session,int riders,int rows,int head_to_head)
  return !error&&result.rows==rows&&result.head_to_head==head_to_head;
 }
 
+static int award_balance(void)
+{
+ struct ssx3_character_process *riders=calloc(1,sizeof *riders);
+ if(!riders)return 0;
+ uint32_t *progress=riders->profiles[0][4].progress;
+ progress[0]=INT32_MAX-1;
+ int ok=!ssx3_rider_award_progress_add(riders,0,4,3)&&progress[0]==INT32_MAX&&progress[1]==3;
+ progress[0]-=500;
+ ok=ok&&!ssx3_rider_award_progress_add(riders,0,4,2)&&progress[0]==INT32_MAX-498&&progress[1]==5;
+ free(riders);return ok;
+}
+
 #define CHECK(test) do {if(!(test)){fprintf(stderr,"Results return check failed at %d: %s\n",__LINE__,#test);return 0;}}while(0)
 int ssx3_test_results_return(void)
 {
+ CHECK(award_balance());
  CHECK(layout(0,1,6,6,0));
  CHECK(layout(0,0,6,6,0));
  CHECK(layout(0,2,2,2,1));
