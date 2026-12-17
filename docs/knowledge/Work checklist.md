@@ -46,6 +46,9 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] SD19 — Fix [Transport and Single Event navigation](behavior/Presentation%20and%20audio%20fixes.md#transport-and-single-event-navigation). Check long lists on all three peaks, goal panels, the rider marker, widescreen headings and My Rules returns on Linux.
 - [x] SD20 — Fix [Next Event and records navigation](behavior/Presentation%20and%20audio%20fixes.md#single-event-results-and-settings). Check locked peaks, cancellation, changing courses and both save dialogs. Reload a saved Replay.
 - [x] SD21 — Clear the [Settings heading](behavior/Presentation%20and%20audio%20fixes.md#single-event-results-and-settings) and confirmation text from the orange badge and rule on widescreen displays.
+- [x] SD22 — Review Launch Time camera clearance and [saved Replay camera controls](replay/Seek%20and%20recovery.md#skipping-between-checkpoints) at 90 Hz. Xbox route comparison remains open.
+- [x] SD23 — Prevent a [replayed finish](behavior/Course%20entry%20and%20rider%20timing.md#launch-time-results) from starting live results and closing interactive Replay. Check recorded and live finishes and exit.
+- [x] SD24 — Correct [Replay skip targets](replay/Seek%20and%20recovery.md#skipping-between-checkpoints) at exact checkpoints, including adjacent and final frames. Check LT and RT with a saved timed run.
 
 ## Native installation
 

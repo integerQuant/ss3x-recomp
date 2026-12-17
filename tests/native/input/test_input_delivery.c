@@ -11,6 +11,7 @@
 #include "input/control_snapshot.h"
 #include "input/input_consumer.h"
 #include "replay/replay_owner.h"
+#include "replay/replay_timeline.h"
 #include "replay/replay_timed_state.h"
 #include "gameplay/session/owner.h"
 #include "player/manager/manager.h"
@@ -332,6 +333,28 @@ static int packet_history(void)
 done:
  free(bytes);ssx3_replay_timing_close(&s);ssx3_replay_timing_close(&decoded);return ok;
 }
+static int replay_skip_targets(void)
+{
+ struct ssx3_native_replay r={0};
+ struct ssx3_replay_frame frames[5]={{0}};
+ int32_t ticks[]={0,60,61,174,175};
+ for(unsigned i=0;i<5;i++){
+  frames[i].tick=ticks[i];
+  ssx3_replay_frame_list_append(&r.frames.recorded,&frames[i]);
+ }
+ r.saved_frame=&frames[4];
+ for(unsigned split=0;split<2;split++){
+  for(unsigned i=0;i<4;i++)frames[i].timing=split?SSX3_FRAME_SPLIT:SSX3_FRAME_STANDARD;
+  for(unsigned i=0;i<4;i++){
+   r.reset_480=(uint32_t)ticks[i]+split;
+   if(ssx3_native_replay_skip_target(&r,0)!=(i?&frames[i-1]:NULL)||
+      ssx3_native_replay_skip_target(&r,1)!=(i<3?&frames[i+1]:NULL))return 0;
+  }
+  r.reset_480=110;
+  if(ssx3_native_replay_skip_target(&r,0)!=&frames[2]||ssx3_native_replay_skip_target(&r,1)!=&frames[3])return 0;
+ }
+ return 1;
+}
 static int timed_results_stop(void)
 {
  struct ssx3_native_gameplay_state *g=calloc(1,sizeof *g);
@@ -398,7 +421,7 @@ int ssx3_test_replay_input_origin(void)
  struct ssx3_native_replay_input_outcome outcome={0};
  const struct ssx3_replay_input_record live={UINT32_C(0x12345000),UINT32_C(0x34567890)};
  struct ssx3_replay_input_record packet=live;int ok=0;
- if(!packet_history()||!timed_results_stop()||!timed_results_close()||ssx3_native_replay_construct(&replay)||ssx3_replay_input_history_acquire(&replay.input,&channel)||!channel)goto done;
+ if(!packet_history()||!replay_skip_targets()||!timed_results_stop()||!timed_results_close()||ssx3_native_replay_construct(&replay)||ssx3_replay_input_history_acquire(&replay.input,&channel)||!channel)goto done;
  if(ssx3_native_replay_input_typed(&replay,channel,&packet,&outcome)||!outcome.source_selected||memcmp(&packet,&live,sizeof packet))goto done;
  if(ssx3_native_replay_frame_admit90(&replay))goto done;
  for(int state=0;state<=15;state++){

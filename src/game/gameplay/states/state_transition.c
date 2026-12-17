@@ -1376,7 +1376,7 @@ static int select_five(struct ssx3_native_gameplay_state *g)
  if(!g||!g->process||!g->process->frontend||!g->views||!g->world||!g->replay||!g->process->frontend->renderer)return ENODATA;
  if(!g->state_five.select_stage){
   if(!g->state_service.current_present||(g->state_service.current!=3&&g->state_service.current!=4)||g->state_service.pending!=5||g->state_service.entry_incomplete||g->state_service.phase_present||g->state_service.phase_pending)return ENOTSUP;
-  if(g->replay->statistics_gate_60c&&g->replay->state>0&&g->replay->state<10){
+  if(g->replay->state>0&&g->replay->state<10){
    g->state_service.pending=g->state_service.pending_argument=0;
    return 0;
   }

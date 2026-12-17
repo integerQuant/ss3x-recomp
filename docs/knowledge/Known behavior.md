@@ -20,6 +20,7 @@ still requires investigation before removing its guard.
 
 ## Unreleased
 
+- [Replay hanging at the finish](behavior/Course%20entry%20and%20rider%20timing.md#launch-time-results) and [LT and RT skips](replay/Seek%20and%20recovery.md#skipping-between-checkpoints)
 - [Next Event, records navigation, save prompts and Settings](behavior/Presentation%20and%20audio%20fixes.md#single-event-results-and-settings)
 - [Transport crash, goal lists and Single Event selection](behavior/Presentation%20and%20audio%20fixes.md#transport-and-single-event-navigation)
 

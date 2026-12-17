@@ -255,10 +255,15 @@ rider samples advanced in time and riders agreed on each frame.
 Automatic Replay plays behind the standings. When the recorded run
 finished, the [state scheduler](../../../src/game/gameplay/states/state_transition.c)
 entered the live finish sequence again. That closed the results menu and
-enabled Loading immediately before rewind. The scheduler now consumes
-the repeated finish request during automatic playback. The initial finish
-still opens results. In a Linux run the menu stayed visible through a
-complete replay wrap and confirmed Quit returned to Press Start.
+enabled Loading immediately before rewind. The automatic playback fix
+kept the menu visible through a complete wrap, but a saved Replay could
+still pause at its last frame with Loading on screen and no controls.
+
+The scheduler now ignores the repeated finish request in all playback
+modes. On Linux at 90 Hz physics, a live Launch Time finish opened results,
+Exit Replay returned to standings and the saved run played through the
+finish. The timeline stayed available for [skipping between checkpoints](../replay/Seek%20and%20recovery.md#skipping-between-checkpoints)
+and camera changes. Exiting file playback returned to Press Start.
 
 On window close, [Replay](../../../src/game/replay/replay_owner.c) must
 release its own reference to the recorded frame before freeing the frame
