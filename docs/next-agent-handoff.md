@@ -35,6 +35,11 @@ passed on desktop Linux at 60 Hz. Check the same flow on Deck with a
 copied save and compare [Ubertrick Setup](knowledge/input/Controller%20mappings.md#ubertrick-setup)
 with actual grabs on both presets under Steam Input.
 
+[Career purchases and playlist navigation](knowledge/behavior/Presentation%20and%20audio%20fixes.md#career-purchases-and-playlist-navigation)
+passed Linux checks at 60 Hz. Both [Lodge exits](knowledge/behavior/Presentation%20and%20audio%20fixes.md#declining-the-lodge)
+returned to full-height riding. Check 16:10 and listen to the playlist
+previews on Deck.
+
 The [Message Center](knowledge/presentation/HUD%20and%20frontend.md#message-center)
 passed Linux FAQ checks at 16:10 and 16:9. Check the earned-message
 prompts with career progress on Deck.

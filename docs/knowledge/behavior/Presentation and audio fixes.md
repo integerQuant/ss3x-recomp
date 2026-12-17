@@ -2,6 +2,56 @@
 
 [Known behavior](../Known%20behavior.md)
 
+## Career purchases and playlist navigation
+
+The Xbox Music screen lists owned tracks first. In the port, opening the
+playlist could show the artist and action for track zero while highlighting
+a different song. The [playlist menu](../../../src/game/frontend/options/audio_menus.c)
+now uses the sorted selection for the artist, help and action. It refreshes
+Now Playing when the track changes, hides the free offer after the sixth
+song and keeps purchase prices out of the pause menu. The Music logo now
+follows its divider on widescreen displays.
+
+The purchase callbacks used to read the current row again after confirmation.
+The [Ubertrick menu](../../../src/game/frontend/riders/rider_uber.c) and
+Music retain the item and charge shown in the dialog. The profile services
+reject duplicate purchases and insufficient funds before subtracting cash.
+Buying an Ubertrick also selects it in the same update.
+
+During a run, opening Edit Playlist suspends Audio. Back previously opened a
+second Audio menu, leaving the playlist on the stack. Back now publishes the
+song choices, closes the editor and returns to the suspended Audio menu.
+Both screens suspend the cinematic viewport just as Pause and Options do.
+
+On desktop Linux at 1920×1080 and 60 Hz physics, Zoe bought Guillotine for
+$30,000, selected Slinger and switched back twice without another charge.
+Good Times stayed enabled as the only song. After six free picks, canceling
+and then buying Glass Danse cost $5,000 once. A fresh process loaded
+$2,147,442,897, Big Trouble, Guillotine and Custom Playlist (No DJ) with
+seven songs owned and six enabled. Clockworks remained unchecked.
+In Pause, removing and restoring Glass Danse survived reopening the editor.
+Freeze was locked and could not be purchased there. Back returned through
+Audio and Pause to riding, and Quit reached Press Start. These checks
+covered the controls and saved data. Audible previews still need a listening
+check on hardware.
+
+## Declining the Lodge
+
+The Green Station approach shows Zoe using the handheld before the Lodge
+prompt. The [prompt](../../../src/game/gameplay/ui/lodge_prompt.c) correctly
+removed the cinematic bars while it was visible, then restored them when
+the rider declined. They persisted past the rail and down the course,
+leaving only three quarters of the screen height for riding.
+
+Choosing No or pressing B now drops the request to resume that completed
+cinematic. The cutscene itself and accepting the prompt are unchanged.
+On desktop Linux at 60 Hz physics, choosing No restored full height before,
+during and after the rail. Session → Top of run triggered the cutscene
+again with its bars intact. B restored full height again. Quit without
+saving returned to Press Start and the copied slot and backups matched
+their previous hashes. Some normal window closes logged a cancelled
+presentation during shutdown. All five Linux runs exited with status zero.
+
 ## Conquer the Mountain intro
 
 The Xbox movies contain only video. All three use the separate `pktrans`

@@ -20,6 +20,9 @@ still requires investigation before removing its guard.
 
 ## Unreleased
 
+- [Career purchases and playlist navigation](behavior/Presentation%20and%20audio%20fixes.md#career-purchases-and-playlist-navigation)
+- [Full-height riding after declining the Lodge](behavior/Presentation%20and%20audio%20fixes.md#declining-the-lodge)
+
 - [Sold-out gear, attribute previews and widescreen dialogs](behavior/Course%20entry%20and%20rider%20timing.md#sold-out-gear-and-attribute-previews)
 - [Ubertrick Setup prompts and controller labels](input/Controller%20mappings.md#ubertrick-setup)
 - [Lodge purchases, save dialogs and Session restarts](behavior/Course%20entry%20and%20rider%20timing.md#lodge-purchases-after-restart)

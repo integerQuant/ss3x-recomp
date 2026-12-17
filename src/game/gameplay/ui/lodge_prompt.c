@@ -85,8 +85,11 @@ static int notify_body(struct ssx3_ui_context *base,struct ssx3_ui_object *item,
  struct lodge_prompt *s=(void *)base;struct ssx3_native_gameplay_state *g=s->game;*error=0;if(!item||(event!=5&&event!=6))return 1;
  if(!g->state_service.current_present||g->state_service.current!=14||!g->state_fourteen.active){*error=EINVAL;return 0;}
  if(s->action_error){*error=s->action_error;return 0;}
- if(event==6||(event==5&&item->command==1)){s->pda_close=1;int e=ssx3_gameplay_state_signal_current_ready(g);if(e){*error=e;return 0;}
-  if(ssx3_ui_engine_request_close_primary(base->engine,1)!=SSX3_UI_ENGINE_OK){*error=EINVAL;return 0;}return 1;}
+ if(event==6||(event==5&&item->command==1)){
+  int e=ssx3_gameplay_state_signal_current_ready(g);if(e){*error=e;return 0;}
+  if(ssx3_ui_engine_request_close_primary(base->engine,1)!=SSX3_UI_ENGINE_OK){*error=EINVAL;return 0;}
+  s->pda_close=1;s->viewport_resume=0;return 1;
+ }
  if(item->command!=0)return 1;
  if(!s->action_stage){int e=ssx3_gameplay_state_signal_current_ready(g);if(e){*error=e;return 0;}g->process->frontend->frontend_selection=39;s->action_stage=1;}
  if(s->action_stage==1){struct ssx3_native_replay_stop_outcome result={0};int e=ssx3_native_replay_stop_continue(g->replay,g,s,&result);

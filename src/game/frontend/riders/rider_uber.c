@@ -282,13 +282,17 @@ static int parent_operation(struct ssx3_ui_context *base,struct ssx3_ui_context 
  if(!complete||!error)return 0;*complete=0;*error=0;struct ssx3_fe_rider_uber *o=(void *)base;
  if(event!=22){*complete=1;return 1;}
  if(!o->buy||child!=ssx3_fe_buy_ui(o->buy)||!ssx3_fe_buy_accepted(o->buy)){if(!refresh_all(o,error))return 0;*complete=1;return 1;}
- if(!o->buy_phase){unsigned group,choice;const struct ssx3_game_uber_choice *choices;struct ssx3_character_option *option;
-  if(!current(o,&group,&choice,&choices,&option,error))return 0;o->buy_group=group;o->buy_choice=choice;int32_t remaining;
-  if(!ssx3_game_services_uber_purchase(o->frontend->process->services,o->player,(unsigned)o->character,group,choice,o->buy_cost,&remaining,error))return 0;o->buy_phase=1;}
- if(o->buy_phase==1){unsigned group,choice;const struct ssx3_game_uber_choice *choices;struct ssx3_character_option *option;
-  if(!current(o,&group,&choice,&choices,&option,error))return 0;option->selected=(uint8_t)choice;if(!ssx3_game_services_uber_commit(o->frontend->process->services,error))return 0;o->buy_phase=2;}
- if(o->buy_phase==2){if(!key(find(o,"helptext_custom"),"kT_66HELPCustomUber",error)||!cost_help(o,error))return 0;o->buy_phase=3;}
- if(o->buy_phase==3){if(!refresh_all(o,error))return 0;o->buy_phase=4;}
+ if(!o->buy_phase){
+  int32_t remaining;
+  if(!ssx3_game_services_uber_purchase(o->frontend->process->services,o->player,(unsigned)o->character,
+     o->buy_group,o->buy_choice,o->buy_cost,&remaining,error))return 0;
+  o->buy_phase=1;
+ }
+ if(o->buy_phase==1){
+  if(!ssx3_game_services_uber_commit(o->frontend->process->services,error))return 0;
+  o->buy_phase=2;
+ }
+ if(o->buy_phase==2){if(!refresh_all(o,error)||!cost_help(o,error))return 0;o->buy_phase=3;}
  *complete=1;return 1;
 }
 static int input(struct ssx3_native_ui_input *input,struct ssx3_ui_context *base)
