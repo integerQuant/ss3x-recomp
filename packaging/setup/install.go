@@ -57,6 +57,19 @@ func readBundle(file *os.File) (bundle, error) {
 		if !fs.ValidPath(name) || !filepath.IsLocal(name) || strings.ContainsAny(name, "\\:") || !entry.Mode().IsRegular() || seen[key] {
 			return bundle{}, fmt.Errorf("invalid installer entry %q", name)
 		}
+		top, _, _ := strings.Cut(key, "/")
+		switch top {
+		case "data", "userdata", "portable.txt", receipt, pending:
+			return bundle{}, fmt.Errorf("reserved installer entry %q", name)
+		case "mods":
+			if !strings.HasPrefix(name, "mods/remix/") {
+				return bundle{}, fmt.Errorf("invalid artwork entry %q", name)
+			}
+		case "setup":
+			if name != setupFont {
+				return bundle{}, fmt.Errorf("invalid setup entry %q", name)
+			}
+		}
 		seen[key] = true
 		if strings.HasPrefix(name, "mods/remix/") {
 			b.remix = true
@@ -71,8 +84,8 @@ func readBundle(file *os.File) (bundle, error) {
 }
 
 type choices struct {
-	media, dest  string
-	remix, steam bool
+	media, dest          string
+	remix, steam, update bool
 }
 
 type cancellableReader struct {
@@ -149,6 +162,8 @@ const (
 
 var phaseText = [...]string{"Unpacking game files", "Importing the Xbox ISO", "Verifying game data and settings"}
 
+var updateText = [...]string{"Unpacking the update", "Checking installed game data", "Replacing game files"}
+
 func validateISO(path string) error {
 	ext := strings.ToLower(filepath.Ext(path))
 	if ext != ".iso" && ext != ".xiso" {
@@ -208,6 +223,12 @@ func (b bundle) destination(dest string, remix bool) error {
 }
 
 func (b bundle) install(ctx context.Context, c choices, notify func(phase)) error {
+	if c.update {
+		if c.media != "" || c.remix || c.steam {
+			return errors.New("update keeps the existing artwork, settings and Steam shortcut. Use --update FOLDER on its own")
+		}
+		return b.updateGame(ctx, c.dest, notify)
+	}
 	if c.remix && !b.remix {
 		return errors.New("this installer does not include Remix")
 	}
@@ -268,6 +289,12 @@ func (b bundle) install(ctx context.Context, c choices, notify func(phase)) erro
 		if err = os.Remove(filepath.Join(stage, tool+suffix)); err != nil {
 			return err
 		}
+	}
+	if err = ctx.Err(); err != nil {
+		return err
+	}
+	if err = b.writeManifest(ctx, stage); err != nil {
+		return err
 	}
 	if err = ctx.Err(); err != nil {
 		return err

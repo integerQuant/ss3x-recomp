@@ -1,10 +1,10 @@
 # Native installation
 
-Portable setup accepts only a USA retail Xbox ISO. The installer creates the private game package locally. No separate XBE, EEPROM or signing key is needed.
+A new installation requires a USA retail Xbox ISO. Updates reuse the installed data. The installer creates the private game package locally. No separate XBE, EEPROM or signing key is needed.
 
 ## Portable setup
 
-The [v0.3.3 installers](https://github.com/integerQuant/ss3x-recomp/releases/tag/v0.3.3)
+The [v0.3.4 installers](https://github.com/integerQuant/ss3x-recomp/releases/tag/v0.3.4)
 are unsigned Classic builds. They contain no game package, Remix art or
 remastered font. Keep [custom builds](../../build.md#portable-setup-previews)
 with private artwork local. Check your download against `SHA256SUMS` with
@@ -14,6 +14,36 @@ with private artwork local. Check your download against `SHA256SUMS` with
 | --- | --- | --- |
 | Windows x64 | `ss3x-recomp-Setup-Windows-x64.exe` | `ss3x-recomp.exe` |
 | Arch Linux or SteamOS x64 | `ss3x-recomp-Setup-Linux-x64.run` | `ss3x-recomp` |
+
+### Update an existing game
+
+Close the game and back up `userdata`. Choose **Update existing game** on
+the first page. Select the game folder containing `portable.txt` and press
+**Update**. The command-line equivalent is `--update "PATH_TO_GAME_FOLDER"`.
+Choose the installer for the installed platform. The update keeps your
+current artwork even when the installer includes other artwork. It leaves
+the game path and existing Steam shortcut unchanged.
+
+The [updater](../../../packaging/setup/update.go) holds the same instance
+lock as the game. It stages the runtime on the destination volume and
+runs the bundled importer in verification mode on `data/ssx3.pak`.
+It never imports another copy. It replaces only the files supplied for
+the runtime and writes `ss3x-install.json` with their hashes, platform
+and version. It preserves the portable marker, `userdata`, game data and mods.
+Setup moves the old executable aside first and publishes the new one last.
+If replacement fails, setup rolls back. After an interruption during the
+swap, rerun the same installer and select the same folder to restore the
+previous files before retrying. Recovery retains the interrupted staging
+files in a hidden recovery directory. Use a new installation for damaged
+game data or a development build without a portable marker.
+
+Linux checks covered updating a private v0.3.1 installation with artwork.
+Wine checks covered v0.3.3 on Windows. Both preserved the package and user
+files and replaced a damaged executable on a repeat update. Linux also
+refused a held lock and invalid game data. Automated checks simulated an
+interruption at each file move in a small update.
+
+### New installation
 
 On SteamOS, use Desktop Mode. Enable execute permission on the Linux download
 and have Zenity or KDialog available for browsing. In the
@@ -39,7 +69,7 @@ The [installer](../../../packaging/setup/install.go) checks the Xbox volume
 header and imports game data to staging on the destination volume. It verifies the package, portable
 configuration and style with the native checker before publishing the folder.
 It removes the importer and checker from the player copy. Cancellation before
-publication discards staging. Existing destinations are refused.
+publication discards staging. New installations refuse existing destinations.
 
 Keep the whole folder together, including `portable.txt`, `data/ssx3.pak`,
 `userdata/`, runtime libraries and any `mods/remix/`. Close the game before

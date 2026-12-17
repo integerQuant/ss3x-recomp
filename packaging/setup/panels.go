@@ -29,12 +29,16 @@ func (c *canvas) check(x, y, rgb int) {
 	c.poly(rgb, x-8, y, x-6, y-2, x-2, y+2, x+6, y-6, x+8, y-4, x-2, y+6)
 }
 
-func (c *canvas) steps(p page, hasRemix bool) {
+func (c *canvas) steps(p page, hasRemix, update bool) {
 	last := "Review"
 	if hasRemix {
 		last = "Artwork"
 	}
-	for i, label := range []string{"Disc image", "Location", last} {
+	labels := []string{"Setup", "Location", last}
+	if update {
+		labels = []string{"Update", "Location", "Review"}
+	}
+	for i, label := range labels {
 		x := 400 + 182*i
 		fg, bg := muted, 0xe9eff4
 		if page(i) == p {
@@ -130,6 +134,20 @@ func (c *canvas) option(s *setup, b button, active bool) {
 
 func (c *canvas) button(s *setup, b button, active bool) {
 	r := b.bounds
+	if b.id == upgrade {
+		border, fill := 0xc1d4e0, white
+		if active {
+			border, fill = blue, ice
+		}
+		c.round(400, 377, 512, 73, 12, border)
+		c.round(402, 379, 508, 69, 10, fill)
+		c.circle(433, 414, 18, blue)
+		c.poly(white, 425, 412, 431, 412, 431, 404, 435, 404, 435, 412, 441, 412, 433, 420)
+		c.box(425, 422, 16, 2, white)
+		c.text(466, 408, 18, navy, "Update existing game")
+		c.text(466, 431, 15, muted, "Choose the game folder. No ISO needed.")
+		return
+	}
 	if b.id == toggleSteam {
 		border, fill := 0xc1d4e0, white
 		if active || s.choice.steam {
@@ -158,6 +176,9 @@ func (c *canvas) button(s *setup, b button, active bool) {
 	label := "Continue"
 	if s.page == style {
 		label = "Install"
+		if s.choice.update {
+			label = "Update"
+		}
 	}
 	primary := b.id == next || b.id == play
 	switch b.id {
@@ -197,18 +218,24 @@ func (c *canvas) button(s *setup, b button, active bool) {
 
 func (c *canvas) paint(s *setup) {
 	draw.Draw(c.image, c.image.Bounds(), c.landscape, image.Point{}, draw.Src)
-	c.steps(s.page, s.bundle.remix)
-	headline := []string{"Choose your ISO", "Where to install?", "Choose your look", "Installing " + product, "Ready to ride"}[s.page]
+	c.steps(s.page, s.bundle.remix, s.choice.update)
+	headline := []string{"Install or update", "Where to install?", "Choose your look", "Installing " + product, "Ready to ride"}[s.page]
 	if s.page == style && !s.bundle.remix {
 		headline = "Review setup"
+	}
+	if s.choice.update {
+		if s.page == style {
+			headline = "Review update"
+		}
+		if s.page == installing {
+			headline = "Updating " + product
+		}
 	}
 	c.text(400, 151, 37, navy, headline)
 	space := fmt.Sprintf("%.2f GiB", float64(s.bundle.requiredBytes(s.choice.remix))/(1<<30))
 	switch s.page {
 	case disc:
-		c.text(400, 187, 17, muted, "Use your USA retail Xbox disc image of SSX 3.")
-		c.text(400, 400, 15, navy, "One-time import")
-		c.text(400, 426, 16, muted, "Setup reads the ISO once. Your original file stays unchanged.")
+		c.text(400, 187, 17, muted, "For a new game, select your USA retail Xbox ISO.")
 	case folder:
 		c.text(400, 187, 17, muted, "Pick a writable location with at least "+space+" free.")
 		if requestSteam == nil {
@@ -216,6 +243,17 @@ func (c *canvas) paint(s *setup) {
 			c.text(400, 426, 16, muted, "Move the whole folder to keep your settings and saves together.")
 		}
 	case style:
+		if s.choice.update {
+			c.text(400, 187, 17, muted, "Close the game before updating to v"+release+".")
+			c.round(400, 216, 512, 170, 12, ice)
+			c.text(422, 247, 15, blue, "Game folder")
+			c.text(422, 274, 17, navy, c.fit(17, s.choice.dest, 466))
+			c.box(422, 297, 468, 1, 0xc1d4e0)
+			c.text(422, 330, 16, navy, "Keep saves, Replays, settings and artwork.")
+			c.text(422, 357, 16, navy, "Your game data and shortcuts stay in place.")
+			c.text(400, 427, 16, muted, fmt.Sprintf("%d MiB of free space needed.", (s.bundle.updateBytes()+(1<<20)-1)>>20))
+			break
+		}
 		if !s.bundle.remix {
 			c.text(400, 187, 17, muted, "Classic uses the original menus, fonts and skies.")
 			c.round(400, 218, 512, 175, 12, ice)
@@ -236,11 +274,16 @@ func (c *canvas) paint(s *setup) {
 		c.text(400, 439, 14, muted, c.fit(14, filepath.Base(s.choice.media)+"   ·   "+space+" required", 508))
 	case installing:
 		label := "Keep the ISO available until setup finishes."
+		labels := phaseText
+		if s.choice.update {
+			labels = updateText
+			label = "Keep the game closed until the update finishes."
+		}
 		if s.stopping {
 			label = "Cancelling and removing temporary files…"
 		}
 		c.text(400, 187, 17, muted, label)
-		for i, line := range phaseText {
+		for i, line := range labels {
 			y := 246 + i*53
 			shade := muted
 			if phase(i) < s.phase {
@@ -264,7 +307,11 @@ func (c *canvas) paint(s *setup) {
 		}
 		c.round(400+pos, 405, 112, 8, 4, orange)
 	case complete:
-		c.text(400, 187, 17, muted, "Your portable installation is complete.")
+		message := "Your portable installation is complete."
+		if s.choice.update {
+			message = "Your portable game is up to date."
+		}
+		c.text(400, 187, 17, muted, message)
 		c.round(400, 225, 512, 122, 12, ice)
 		c.circle(438, 271, 17, blue)
 		c.check(438, 271, white)
@@ -272,9 +319,15 @@ func (c *canvas) paint(s *setup) {
 		if s.choice.remix {
 			name = "Remix"
 		}
+		if s.choice.update {
+			name = "v" + release
+		}
 		c.text(470, 277, 21, navy, product+"   /   "+name)
 		c.text(422, 316, 16, muted, c.fit(16, filepath.Join(s.choice.dest, product+suffix), 466))
 		switch {
+		case s.choice.update:
+			c.text(400, 397, 16, navy, "Your saves, settings and artwork are unchanged.")
+			c.text(400, 423, 16, muted, "Use your usual shortcut or choose Play.")
 		case s.steamResult != nil:
 			c.text(400, 397, 16, navy, "Sending shortcut request to Steam…")
 		case s.steamErr != nil:

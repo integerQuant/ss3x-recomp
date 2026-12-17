@@ -57,6 +57,7 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] N5d — Add an opt-in [Steam shortcut](host/Native%20installation.md#portable-setup) after verified Linux setup. Checked opt-out, cancellation, retry and isolated dispatch through the Steam launcher. Live client testing remains under [L5](Port%20backlog.md#release-preparation).
 - [x] N5e — Prepare the [v0.3.2 patch notes](../release-notes.md#v032) and update the Classic installer links for Windows and Linux.
 - [x] N5f — Prepare the [v0.3.3 patch notes](../release-notes.md#v033) and Classic installer links for the Career, Replay and rendering fixes.
+- [x] N5g — Add [in-place updates](host/Native%20installation.md#update-an-existing-game) under the instance lock. Linux and Wine preserved existing data and settings. Automated interruption checks passed.
 - [ ] N5a — **Open.** Qualify desktop dialogs, cancellation, Play and offline relocation on Windows and SteamOS. Check updates and repair separately under [L2](Port%20backlog.md#release-preparation).
 
 See [native installation](host/Native%20installation.md) for usage and evidence limits.
