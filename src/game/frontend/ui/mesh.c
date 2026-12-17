@@ -1,4 +1,7 @@
 #include "frontend/ui/mesh.h"
+#include "frontend/menus/menu_layout.h"
+#include "frontend/ui/screen.h"
+#include "frontend/ui/context.h"
 #include "rendering/renderer/internal.h"
 #include "services/numeric/renderer_numeric.h"
 #include "rendering/startup/graphics_owner.h"
@@ -138,6 +141,12 @@ void ssx3_ui_mesh_draw(struct ssx3_ui_mesh *m,struct ssx3_renderer *r,
   m->scaled_positions[i][0]=ssx3_native_original_mul_f32(m->object.scale[0],m->scaled_positions[i][0]);
   m->scaled_positions[i][1]=ssx3_native_original_mul_f32(m->scaled_positions[i][1],m->object.scale[1]);
  }
+ int reader=m->object.screen&&m->object.screen->asset_id==SSX3_FE_MESSAGE_VIEW;
+ if(reader&&m->object.parent&&m->object.parent->identifier==0x00376566){
+  float edge=ssx3_fe_message_edge(ssx3_fe_menu_margin(r));
+  if(edge>0.0f)for(size_t i=0;i<m->vertex_count;i++)
+   m->scaled_positions[i][0]+=m->source_positions[i][0]<0.0f?-edge:edge;
+ }
  if(m->triangles&&m->vertex_count==4&&m->triangle_count==2&&m->triangle_indices&&m->colors&&
     (m->object.identifier==UINT32_C(0x00ab3c45)||m->object.identifier==UINT32_C(0x007df0a5))&&
     r->graphics&&r->graphics->color_target==r->default_color_target){
@@ -189,7 +198,8 @@ void ssx3_ui_mesh_draw(struct ssx3_ui_mesh *m,struct ssx3_renderer *r,
   if(margin>0.0f&&r->camera&&r->camera->projection==0.0f&&r->camera->vector[2]>0.0f)
    margin*=r->camera->vector[2]/640.0f;
   float ox=parent_x+m->object.position[0],oy=parent_y+m->object.position[1];
-  float source_right=640.0f;
+  int shade=reader&&m->object.identifier==0x0885e124;
+  float source_right=shade?642.0f:640.0f,source_bottom=shade?481.0f:480.0f;
   int pda=0;
   if(m->object.identifier==UINT32_C(0x07ac4687)){
    unsigned wide_corners=0;
@@ -201,8 +211,8 @@ void ssx3_ui_mesh_draw(struct ssx3_ui_mesh *m,struct ssx3_renderer *r,
   unsigned corners=0;int full=margin>0.0f;
   for(unsigned i=0;i<4&&full;i++){
    float x=m->scaled_positions[i][0]+ox,y=m->scaled_positions[i][1]+oy;
-   if((x!=0.0f&&x!=source_right)||(y!=0.0f&&y!=480.0f))full=0;
-   else corners|=1u<<((x==source_right?1u:0u)|(y==480.0f?2u:0u));
+   if((x!=0.0f&&x!=source_right)||(y!=0.0f&&y!=source_bottom))full=0;
+   else corners|=1u<<((x==source_right?1u:0u)|(y==source_bottom?2u:0u));
   }
   if(full&&corners==15u){
    float left=-margin,right=640.0f+margin,top=0.0f,bottom=480.0f;

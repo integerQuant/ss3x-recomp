@@ -30,7 +30,8 @@ static void draw(struct ssx3_ui_object *object,struct ssx3_renderer *renderer,
  uint32_t asset=object->screen?object->screen->asset_id:0;
  const struct ssx3_ui_object *badge=margin>0.0f&&(object->identifier==0x0a7f2263||object->identifier==0x0b626874)?
   ssx3_ui_screen_badge(object->screen):NULL;
- if(spread>0.0f&&asset!=0x05a57e05&&asset!=0x061777d3&&object->position[0]>=420.0f&&object->position[0]<=435.0f&&object->position[1]==370.0f&&
+ int pause_prompts=asset==SSX3_FE_MESSAGE_LIST||asset==0x05a57e05||asset==0x061777d3;
+ if(spread>0.0f&&!pause_prompts&&object->position[0]>=420.0f&&object->position[0]<=435.0f&&object->position[1]==370.0f&&
     (object->identifier==UINT32_C(0x06196af3)||object->identifier==UINT32_C(0x0069acf4)||
      object->identifier==UINT32_C(0x09cbb693)||object->identifier==UINT32_C(0x09cb6f33)))x+=spread;
  float edge=margin>0.0f&&asset==0x0cee25e5?
@@ -111,6 +112,23 @@ static void draw(struct ssx3_ui_object *object,struct ssx3_renderer *renderer,
        (asset==0x5380&&object->identifier==0x006cb894)||
        (asset==0x0cee25e5&&object->identifier==0x687))
      child_x+=ssx3_fe_menu_offset(asset,id,margin);
+    if(asset==SSX3_FE_MESSAGE_LIST&&object->identifier==0x0781a584)
+     child_x+=ssx3_fe_message_column(id,margin);
+    if(asset==SSX3_FE_MESSAGE_VIEW){
+     float inset=ssx3_fe_message_edge(margin);
+     if(object->identifier==0x077d5ae7&&(id==0x007b0b25||id==0x077e0099))child_x-=inset;
+     if(object->identifier==0x007b0b25){
+      if(id==0x0b0cfa42)child->scale[0]*=1.0f+2.0f*inset/522.0f;
+      else{
+       if(id==0x055c38c2||id==0x0004d95d||id==0x0ab90b04)child_x+=ssx3_fe_message_gap(margin);
+       child_y+=child->position[1]*(4.0f/15.0f)-3.0f;
+      }
+     }
+     if(object->identifier==0x0fb1f600||object->identifier==0x06196af3){
+      if(id==0x7e82||id==0x08cd0c23)child_x-=inset;
+      if(id==0x7e81||id==0x0b49fbd5)child_x+=inset;
+     }
+    }
     if(asset==0x0cee25e5){
      if(object->identifier==0x0bc2dfb5){
       if(id==0x6d41||id==0x072fdfb3)child_x+=edge;
@@ -123,7 +141,7 @@ static void draw(struct ssx3_ui_object *object,struct ssx3_renderer *renderer,
       child->scale[0]*=fit;child->scale[1]*=fit;
      }
     }
-    if((asset==0x05a57e05||asset==0x061777d3)&&object->parent&&
+    if(pause_prompts&&object->parent&&
        (object->parent->identifier==0x09cbb693||object->parent->identifier==0x09c562b3)){
      int icon=object->identifier==0x06196af3||object->identifier==0x0818b453;
      int label=object->identifier==0x0069acf4||object->identifier==0x0a79a234;

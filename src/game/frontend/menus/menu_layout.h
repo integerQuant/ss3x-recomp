@@ -15,10 +15,33 @@ static inline float ssx3_fe_map_list_offset(float margin)
 {return ssx3_fe_map_image_offset(margin)-(margin<24.0f?margin:24.0f);}
 static inline float ssx3_fe_pause_icon_size(float margin){return margin>0.0f?30.0f:37.0f;}
 
+#define SSX3_FE_MESSAGE_LIST UINT32_C(0x0c046722)
+#define SSX3_FE_MESSAGE_VIEW UINT32_C(0x0ad36355)
+
+static inline float ssx3_fe_message_edge(float margin){return 0.80f*margin;}
+static inline float ssx3_fe_message_gap(float margin){return margin<6.0f?margin:6.0f;}
+static inline float ssx3_fe_message_subject(float margin){return -0.28f*margin;}
+
+static inline float ssx3_fe_message_column(uint32_t node,float margin)
+{
+ switch(node){
+ case 0x0ebe40d3:case 0x01cc2a45:return ssx3_fe_message_subject(margin);
+ case 0x0ab58bbc:return ssx3_fe_message_edge(margin);
+ case 0x059d35c3:case 0x062b9005:case 0x0d117cb3:case 0x075c9ab3:
+ case 0x0902a8d3:case 0x0d4df77c:case 0x0985bbde:case 0x068986c0:
+  return -ssx3_fe_message_edge(margin);
+ default:return 0.0f;
+ }
+}
+
 static inline float ssx3_fe_menu_offset(uint32_t screen,uint32_t node,float margin)
 {
  float left=ssx3_fe_menu_left(margin),right=ssx3_fe_menu_right(margin);
  switch(screen){
+ case SSX3_FE_MESSAGE_LIST:
+  if(node==0x0a8b05e5||node==0x03253174)return -ssx3_fe_message_edge(margin);
+  if(node==0x09cbb693)return ssx3_fe_message_edge(margin);
+  break;
  case 0x08065fde:
   if(node==0x53c55||node==0x6ec||node==0x0e75f658)return ssx3_fe_menu_split(margin);
   if(!node||node==0x0a52d295||node==0x04f567fb||node==0x04d99bc9||node==0x04a4bda3||

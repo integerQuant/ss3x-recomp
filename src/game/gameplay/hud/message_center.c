@@ -13,6 +13,7 @@
 #include "frontend/ui/first_state_context.h"
 #include "frontend/ui/engine.h"
 #include "frontend/ui/screen.h"
+#include "frontend/menus/menu_layout.h"
 #include "frontend/ui/graph.h"
 #include "frontend/ui/text.h"
 #include "frontend/ui/textures.h"
@@ -194,6 +195,7 @@ struct message_context {
  const struct ssx3_ui_texture_element *textures[3];
  struct ssx3_ui_object *unread[8],*folder[8],*from[8],*subject[8],*number[8];
  struct ssx3_ui_object *total,*unread_total,*menu,*none,*xby,*btext3,*xba,*btext1,*up,*down;
+ float wrap_margin;
  int32_t mode,scroll;uint8_t delete_available,delete_known;
  unsigned activate_stage,close_stage,viewport_resume,hud_inhibited;
 };
@@ -465,8 +467,47 @@ struct message_popup {
  struct message_context *parent;
  struct ssx3_ui_screen *screen;
  struct ssx3_ui_object *from,*subject,*number,*number_label,*body,*remove,*keep,*keep_text;
+ float wrap_margin;
  uint32_t item,display_number;
 };
+static void message_wrap(struct ssx3_ui_object *o,float width,int changed)
+{
+ if(!o||!ssx3_ui_text_is(o))return;
+ o->parameters[0]=width;
+ if(changed&&((struct ssx3_ui_text *)o)->text_key)o->flags&=~4u;
+}
+static void message_draw(struct ssx3_ui_context *base,struct ssx3_renderer *r,struct ssx3_command_banks *banks)
+{
+ struct message_context *m=(void *)base;
+ float margin=ssx3_fe_menu_margin(r);
+ if(m->screen&&(margin>0.0f||m->wrap_margin!=margin)){
+  float width=380.0f+ssx3_fe_message_edge(margin)-ssx3_fe_message_subject(margin);
+  for(unsigned i=0;i<8;i++)message_wrap(m->subject[i],width,m->wrap_margin!=margin);
+  m->wrap_margin=margin;
+ }
+ struct ssx3_ui_object *hidden[3];unsigned count=0;
+ if(margin>0.0f&&m->screen&&m->popup&&m->popup->screen&&(m->popup->screen->root.flags&0x40u)){
+  for(struct ssx3_ui_object *o=m->screen->first;o;o=o->next){
+   if((o->flags&0x40u)&&(o->identifier==0x0781a584||o->identifier==0x03253174||o->identifier==0x09cbb693)&&count<3){
+    hidden[count++]=o;message_visible(o,0);
+   }
+  }
+ }
+ ssx3_fe_ui_context_draw_screens(base,r,banks);
+ for(unsigned i=0;i<count;i++)message_visible(hidden[i],1);
+}
+static void popup_draw(struct ssx3_ui_context *base,struct ssx3_renderer *r,struct ssx3_command_banks *banks)
+{
+ struct message_popup *p=(void *)base;
+ float margin=ssx3_fe_menu_margin(r);
+ if(p->screen&&(margin>0.0f||p->wrap_margin!=margin)){
+  float extra=2.0f*ssx3_fe_message_edge(margin);
+  message_wrap(p->body,522.0f+extra,p->wrap_margin!=margin);
+  message_wrap(p->subject,400.0f+extra-ssx3_fe_message_gap(margin),p->wrap_margin!=margin);
+  p->wrap_margin=margin;
+ }
+ ssx3_fe_ui_context_draw_screens(base,r,banks);
+}
 static int popup_configure(struct ssx3_ui_context *base,struct ssx3_ui_object *object,int *error)
 {
  if(!base||!object||!error)return 0;*error=0;struct message_popup *p=(void *)base;
@@ -530,7 +571,7 @@ static int popup_apply(struct ssx3_ui_context *base,int requested,int *error)
 static int popup_poll(struct ssx3_ui_context *base,int *complete,int *error)
 {(void)base;*complete=1;*error=0;return 1;}
 static const struct ssx3_ui_context_ops popup_ops={.activate=popup_activate,.transition=popup_transition,.apply_activation=popup_apply,.poll_deactivation=popup_poll,.deactivate=message_deactivate,.close_screens=popup_close,
- .update_input=ssx3_native_ui_input_fe_update,.draw=ssx3_fe_ui_context_draw_screens,.configure_node=popup_configure,.menu_query=popup_query,.menu_notify=popup_notify};
+ .update_input=ssx3_native_ui_input_fe_update,.draw=popup_draw,.configure_node=popup_configure,.menu_query=popup_query,.menu_notify=popup_notify};
 static int message_open_popup(struct message_context *m,uint32_t item,uint32_t number)
 {
  if(m->popup)return EBUSY;struct message_popup *p=calloc(1,sizeof *p);if(!p)return ENOMEM;
@@ -585,7 +626,7 @@ static int message_notify(struct ssx3_ui_context *base,struct ssx3_ui_object *it
  }return 1;
 }
 static const struct ssx3_ui_context_ops message_ops={.activate=message_activate,.transition=message_transition,.apply_activation=message_apply,.poll_deactivation=message_poll,.deactivate=message_deactivate,.parent_notify=message_parent,.close_screens=message_close_screens,
- .update_input=ssx3_native_ui_input_fe_update,.draw=ssx3_fe_ui_context_draw_screens,.configure_node=message_configure,
+ .update_input=ssx3_native_ui_input_fe_update,.draw=message_draw,.configure_node=message_configure,
  .pause_allowed=ssx3_gameplay_context_pause_allowed,.menu_query=message_query,.menu_notify=message_notify};
 int ssx3_gameplay_message_center_is_context(const struct ssx3_ui_context *base)
 {return base&&base->ops==&message_ops;}

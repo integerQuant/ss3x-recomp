@@ -137,6 +137,9 @@ Add discoveries here or to the active checklist, link dependencies and commit up
 
 ## Observed frontend presentation
 
+- [ ] Check the [Message Center](presentation/HUD%20and%20frontend.md#message-center)
+  on Deck with earned messages. Check long subjects and the three footer
+  prompts without deleting any messages.
 - [x] Correct shared Peak/Mode/Event panel visibility through actual context-owned
   screen lookup; normal title forward/back/reopen navigation renders separate panels.
   Gameplay-map info/confirmation qualification stays with the gameplay checkpoint.

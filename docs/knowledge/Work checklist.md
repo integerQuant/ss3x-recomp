@@ -32,6 +32,7 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] SD8 — Keep [Launch Time results](behavior/Course%20entry%20and%20rider%20timing.md#launch-time-results) interactive through automatic Replay. Verify confirmed Quit and direct window close separately.
 - [x] SD8a — Fix [widescreen Transport](behavior/Presentation%20and%20audio%20fixes.md#widescreen-transport-menu) and check the pause icons, all three lists and confirmation on Linux.
 - [x] SD8b — Tighten the gap between courses and the map, move the pause panel left and verify seven [Remix actions](behavior/Presentation%20and%20audio%20fixes.md#remix-presentation) at 1280 × 800 on Linux.
+- [x] SD8c — Adapt the [Message Center](presentation/HUD%20and%20frontend.md#message-center) to widescreen. Check folders, reader and return at 16:10 and 16:9 on Linux and preserve 4:3 offsets.
 - [ ] SD9 — Check connected Career routes for sustained limits and the brief transition into Career.
 - [x] SD10 — Verify [Griff and Radio BIG](behavior/Course%20entry%20and%20rider%20timing.md#career-profiles-in-the-lodge) through both Lodge exit paths on Linux and check saved Replay playback and exit.
 - [x] SD11 — Verify [keyboard focus](behavior/Input%20and%20pause%20fixes.md#on-screen-keyboard) in Rider Details and Save Game on Linux, including movement, case changes, typing and cancellation.

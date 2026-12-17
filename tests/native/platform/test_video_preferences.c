@@ -52,6 +52,15 @@ static int video_layout(void)
   float span=layout.right-layout.left;
   if(!i&&(layout.left!=70.0f||span!=522.0f||layout.value_x!=378.0f||layout.help_width!=326.0f))return __LINE__;
   float margin=ssx3_widescreen_margin(width,height);
+  float edge=ssx3_fe_message_edge(margin),subject=ssx3_fe_message_column(0x0ebe40d3,margin);
+  float from=ssx3_fe_message_column(0x059d35c3,margin);
+  if(from!=-edge||from!=ssx3_fe_message_column(0x062b9005,margin)||
+     subject!=ssx3_fe_message_column(0x01cc2a45,margin)||
+     from!=ssx3_fe_message_column(0x075c9ab3,margin)||from!=ssx3_fe_message_column(0x0902a8d3,margin)||
+     from!=ssx3_fe_message_column(0x068986c0,margin)||from!=ssx3_fe_message_column(0x0985bbde,margin)||
+     from!=ssx3_fe_menu_offset(SSX3_FE_MESSAGE_LIST,0x03253174,margin)||
+     edge!=ssx3_fe_menu_offset(SSX3_FE_MESSAGE_LIST,0x09cbb693,margin)||
+     (!i&&(edge!=0||subject!=0))||(i&&(edge<=0||edge>=margin||from>=subject||subject>=0)))return __LINE__;
   float menu=ssx3_fe_menu_offset(0x08065fde,0x53c55,margin);
   float pause=ssx3_fe_menu_offset(0x05a57e05,0x53c55,margin);
   float list=ssx3_fe_menu_offset(0x5380,0x00535a23,margin);
