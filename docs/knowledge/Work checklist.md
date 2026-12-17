@@ -39,6 +39,8 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] SD12 — Verify [Lodge purchases](behavior/Course%20entry%20and%20rider%20timing.md#lodge-purchases-after-restart), equipment, attributes and cash after a full restart on Linux.
 - [x] SD13 — Resolve the Green Station Session → Top of run exit and check the saved selections again inside the Lodge.
 - [x] SD14 — Correct save dialog text and coverage, gear previews, loaded outfits and maximum cash handling. Check the connected Career flow on Linux at 90 Hz.
+- [x] SD15 — Check [sold-out gear and attribute previews](behavior/Course%20entry%20and%20rider%20timing.md#sold-out-gear-and-attribute-previews) through a full reload at 60 Hz on Linux.
+- [x] SD16 — Verify [Ubertrick Setup](input/Controller%20mappings.md#ubertrick-setup) for six categories on both presets, preview and cancellation, and check widescreen menu headers and Options dialogs.
 
 ## Native installation
 

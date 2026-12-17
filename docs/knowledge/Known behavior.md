@@ -20,6 +20,8 @@ still requires investigation before removing its guard.
 
 ## Unreleased
 
+- [Sold-out gear, attribute previews and widescreen dialogs](behavior/Course%20entry%20and%20rider%20timing.md#sold-out-gear-and-attribute-previews)
+- [Ubertrick Setup prompts and controller labels](input/Controller%20mappings.md#ubertrick-setup)
 - [Lodge purchases, save dialogs and Session restarts](behavior/Course%20entry%20and%20rider%20timing.md#lodge-purchases-after-restart)
 - [Career rider and radio after a Lodge visit](behavior/Course%20entry%20and%20rider%20timing.md#career-profiles-in-the-lodge)
 - [Selected key on the on-screen keyboard](behavior/Input%20and%20pause%20fixes.md#on-screen-keyboard)

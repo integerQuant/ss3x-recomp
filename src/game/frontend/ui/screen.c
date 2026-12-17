@@ -237,8 +237,8 @@ const struct ssx3_ui_object *ssx3_ui_screen_badge(const struct ssx3_ui_screen *s
  if(!o)o=ssx3_ui_graph_find(&s->graph,0x0d27e835);
  if(!o&&s->asset_id==0x08b30f02)o=ssx3_ui_graph_find(&s->graph,0x0884d9f3);
  if(!o||!(o->flags&0x40u)||!o->definition||o->definition->node_kind!=1||
-    !o->parent||o->position[1]>-40.0f||o->parameters[0]<=0.0f||o->parameters[1]<=0.0f)return NULL;
- if(o->parent!=&s->root&&o->parent->identifier!=0x0a7f2263)return NULL;
+    o->position[1]>-40.0f||o->parameters[0]<=0.0f||o->parameters[1]<=0.0f)return NULL;
+ if(o->list_screen!=s&&o->parent!=&s->root&&(!o->parent||o->parent->identifier!=0x0a7f2263))return NULL;
  const struct ssx3_ui_sprite *sprite=(const struct ssx3_ui_sprite *)o;
  return sprite->texture&&sprite->texture->identifier==0x007af8b5?o:NULL;
 }

@@ -156,16 +156,22 @@ void ssx3_ui_mesh_draw(struct ssx3_ui_mesh *m,struct ssx3_renderer *r,
   float x0=m->scaled_positions[0][0]+ox,x1=m->scaled_positions[1][0]+ox;
   float y0=m->scaled_positions[0][1]+oy,y1=m->scaled_positions[2][1]+oy;
   static const uint8_t triangles[6]={1,0,3,2,1,3};
-  if(margin>0.0f&&x0>=-9.0f&&x0<=1.0f&&x1>=641.0f&&x1<=652.0f&&y1>y0&&
+  int spans=x0>=-9.0f&&x0<=1.0f&&x1>=641.0f&&x1<=652.0f;
+  int vertical=spans&&!memcmp(m->colors[0],m->colors[1],sizeof m->colors[0])&&
+                     !memcmp(m->colors[2],m->colors[3],sizeof m->colors[0]);
+  int horizontal=m->object.identifier==UINT32_C(0x007df0a5)&&y0<=0.0f&&y1>=480.0f&&
+    (spans||(x0==-9.0f&&x1==512.0f)||(x0==411.0f&&x1==682.0f))&&
+    !memcmp(m->colors[0],m->colors[3],sizeof m->colors[0])&&
+    !memcmp(m->colors[1],m->colors[2],sizeof m->colors[0]);
+  if(margin>0.0f&&(vertical||horizontal)&&y1>y0&&
      m->scaled_positions[2][0]+ox==x1&&m->scaled_positions[3][0]+ox==x0&&
      m->scaled_positions[1][1]+oy==y0&&m->scaled_positions[3][1]+oy==y1&&
-     !memcmp(m->triangle_indices,triangles,sizeof triangles)&&
-     !memcmp(m->colors[0],m->colors[1],sizeof m->colors[0])&&!memcmp(m->colors[2],m->colors[3],sizeof m->colors[0])){
+     !memcmp(m->triangle_indices,triangles,sizeof triangles)){
    float left=-margin,right=640.0f+margin;
    if(r->camera&&r->camera->projection==0.0f&&r->camera->vector[2]>0.0f){
     margin*=r->camera->vector[2]/640.0f;left=r->camera->vector[0]-margin;right=r->camera->vector[0]+r->camera->vector[2]+margin;}
-   m->scaled_positions[0][0]=m->scaled_positions[3][0]=left-ox;
-   m->scaled_positions[1][0]=m->scaled_positions[2][0]=right-ox;
+   if(vertical||(x0<=1.0f&&left<x0))m->scaled_positions[0][0]=m->scaled_positions[3][0]=left-ox;
+   if(vertical||(x1>=640.0f&&right>x1))m->scaled_positions[1][0]=m->scaled_positions[2][0]=right-ox;
   }
  }
  if(m->triangles&&(m->object.identifier==0x0af98a67||(popup&&m->object.identifier==0x05cbab62))&&m->vertex_count==25&&m->triangle_count==32&&m->triangle_indices&&m->colors&&r->graphics&&r->graphics->color_target==r->default_color_target){
@@ -199,7 +205,7 @@ void ssx3_ui_mesh_draw(struct ssx3_ui_mesh *m,struct ssx3_renderer *r,
   if(margin>0.0f&&r->camera&&r->camera->projection==0.0f&&r->camera->vector[2]>0.0f)
    margin*=r->camera->vector[2]/640.0f;
   float ox=parent_x+m->object.position[0],oy=parent_y+m->object.position[1];
-  int shade=(reader||popup||screen==0x09ea9440)&&m->object.identifier==0x0885e124;
+  int shade=m->object.identifier==0x0885e124&&m->triangle_count==2;
   float source_right=640.0f;
   int pda=0;
   if(m->object.identifier==UINT32_C(0x07ac4687)){

@@ -30,7 +30,10 @@ passed a local Griff session. Check both on Deck with existing progress.
 
 [Lodge purchases](knowledge/behavior/Course%20entry%20and%20rider%20timing.md#lodge-purchases-after-restart)
 and Session → Top of run passed on Linux at 90 Hz before and after a full
-restart. Check the same flow at 60 Hz on Deck with a copied save.
+restart. [Sold-out gear and attribute previews](knowledge/behavior/Course%20entry%20and%20rider%20timing.md#sold-out-gear-and-attribute-previews)
+passed on desktop Linux at 60 Hz. Check the same flow on Deck with a
+copied save and compare [Ubertrick Setup](knowledge/input/Controller%20mappings.md#ubertrick-setup)
+with actual grabs on both presets under Steam Input.
 
 The [Message Center](knowledge/presentation/HUD%20and%20frontend.md#message-center)
 passed Linux FAQ checks at 16:10 and 16:9. Check the earned-message

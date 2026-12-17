@@ -139,7 +139,10 @@ Add discoveries here or to the active checklist, link dependencies and commit up
 
 - [ ] Check [Lodge purchases](behavior/Course%20entry%20and%20rider%20timing.md#lodge-purchases-after-restart)
   and Session restarts at 60 Hz on Deck using a copy of a Career save.
-  Check 16:9 purchase and overwrite dialogs on Windows.
+  Check 16:9 purchase, overwrite and Options dialogs on Windows.
+- [ ] Check [Ubertrick Setup](input/Controller%20mappings.md#ubertrick-setup)
+  with Steam Input on Deck. Compare both preset prompts with actual grabs
+  and check trigger labels in other supported languages where available.
 - [ ] Check the [Message Center](presentation/HUD%20and%20frontend.md#message-center)
   on Deck with earned messages. Check long subjects and the three footer
   prompts without deleting any messages.

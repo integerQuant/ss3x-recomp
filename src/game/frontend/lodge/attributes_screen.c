@@ -65,10 +65,16 @@ static void bars(struct ssx3_fe_lodge_attributes *o)
   snprintf(name,sizeof name,"under%u",i);bar=node(o,name);if(bar){uint32_t sum=(uint32_t)v+(uint32_t)o->transaction.pending[i];int32_t total;memcpy(&total,&sum,4);
    float x[3]={ssx3_native_original_div_mul_f32((float)total,55.0f,185.0f),12.0f,0};ssx3_ui_node_set_extent(bar,x);ssx3_ui_object_set_visible(bar,1);}}
 }
+static int level(struct ssx3_fe_lodge_attributes *o,unsigned row,int *error)
+{
+ char name[32],value[32];int32_t v=o->transaction.original[row]+o->transaction.pending[row];
+ snprintf(name,sizeof name,"lvl%u",row);snprintf(value,sizeof value,"%d.%d",v/5,(v%5)*2);
+ return text(o,name,value,error);
+}
 static int refresh(struct ssx3_fe_lodge_attributes *o,int *error)
 {
- for(unsigned i=0;i<7;i++){char name[32],value[32];int32_t price;
-  snprintf(name,sizeof name,"lvl%u",i);int32_t v=o->transaction.original[i];snprintf(value,sizeof value,"%d.%d",v/5,(v%5)*2);if(!text(o,name,value,error))return 0;
+ for(unsigned i=0;i<7;i++){char name[32];int32_t price;
+  if(!level(o,i,error))return 0;
   snprintf(name,sizeof name,"cost%u",i);if(!ssx3_lodge_attributes_price(&o->transaction,i,&price,error)||!money(o,name,price,error))return 0;
   struct ssx3_ui_object *cost=node(o,name);if(cost&&o->transaction.tier[i]>10)ssx3_ui_object_set_visible(cost,0);
  }
@@ -126,7 +132,8 @@ int ssx3_fe_lodge_attributes_adjust(struct ssx3_fe_lodge_attributes *o,int direc
 {if(!error||!accepted)return 0;*error=0;*accepted=0;if(!o||(direction!=-1&&direction!=1)){*error=EINVAL;return 0;}
  if(!o->menu||!o->menu->definition||o->menu->definition->node_kind!=3){*error=EINVAL;return 0;}unsigned row=((struct ssx3_ui_menu *)o->menu)->selected_index;
  if(!ssx3_lodge_attributes_step(&o->transaction,row,direction,accepted,error))return 0;
- if(*accepted>0&&!money(o,"AttributeCost",o->transaction.cost,error))return 0;if(*accepted>0&&!action(o,direction<0?"hl left":"hl right",error))return 0;
+ if(*accepted>0&&(!level(o,row,error)||!money(o,"AttributeCost",o->transaction.cost,error)))return 0;
+ if(*accepted>0&&!action(o,direction<0?"hl left":"hl right",error))return 0;
  if(*accepted>=0&&!sound(o,*accepted?1:4,error))return 0;bars(o);return 1;}
 static int post_input(struct ssx3_native_ui_input *input,struct ssx3_ui_context *b,int *error)
 {struct ssx3_fe_lodge_attributes *o=(void *)b;int left=0,right=0;if(!ssx3_native_ui_input_action(input,0x74,&left)){*error=EIO;return 0;}

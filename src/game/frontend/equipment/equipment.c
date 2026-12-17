@@ -172,25 +172,28 @@ static int selected_details(struct ssx3_fe_equipment *o,int *error)
  if(!key(o->help,message,error))return 0;ssx3_ui_object_set_visible(o->help,1);return 1;
 }
 static void bar(struct ssx3_fe_equipment *,const char *,int32_t,int);
+static const struct ssx3_bolt_detail *selected_item(struct ssx3_fe_equipment *o)
+{
+ if(!o->menu||o->menu->selected_index>=o->view.count)return NULL;
+ const struct ssx3_bolt_detail *d=&o->equipment->catalog->details[o->view.entries[o->menu->selected_index]];
+ return d->flags&0x20u?NULL:d;
+}
 static int icon_display(struct ssx3_fe_equipment *o,int *error)
 {
  struct ssx3_ui_object *node=o->view.buy_mode?o->big:o->bolt;
  struct ssx3_ui_object *cost=find(o,"2right");if(cost)ssx3_ui_object_set_visible(cost,0);
- if(o->view.buy_mode&&o->menu&&o->menu->selected_index<o->view.count){
-  size_t n=o->view.entries[o->menu->selected_index];const struct ssx3_bolt_detail *d=&o->equipment->catalog->details[n];
-  ssx3_menu_actor_request_active(&o->frontend->actors[o->player],(d->flags&0x20u)!=0);
-  if(cost&&!(d->flags&0x20u)){if(!money(o,cost,ssx3_native_equipment_record_price(d),error))return 0;ssx3_ui_object_set_visible(cost,1);}}
- if(!o->view.buy_mode){show(o,"barandpoints",0);show(o,"points",0);}
+ const struct ssx3_bolt_detail *item=selected_item(o);
+ if(o->view.buy_mode){
+  ssx3_menu_actor_request_active(&o->frontend->actors[o->player],item==NULL);
+  if(cost&&item){if(!money(o,cost,ssx3_native_equipment_record_price(item),error))return 0;ssx3_ui_object_set_visible(cost,1);}
+ }else {show(o,"barandpoints",0);show(o,"points",0);}
  if(o->big&&!o->view.buy_mode)ssx3_ui_object_set_visible(o->big,0);
  if(o->bolt&&o->view.buy_mode)ssx3_ui_object_set_visible(o->bolt,0);
  if(!node)return 1;if(!node->definition||node->definition->node_kind!=1){*error=EINVAL;return 0;}
  int32_t selector=-1;
- if(o->menu&&o->menu->selected_index<o->view.count){
-  if(o->view.buy_mode)selector=o->icons.current;
-  else {size_t n=o->view.entries[o->menu->selected_index];const struct ssx3_bolt_detail *d=&o->equipment->catalog->details[n];
-   if((d->flags&4u)&&!(d->flags&0x20u)){show(o,"barandpoints",1);
-    if(d->names[7]&&!ssx3_equipment_icons_base_image(&o->icons,d->names[7],&selector,error))return 0;}}
- }
+ if(item&&o->view.buy_mode)selector=o->icons.current;
+ else if(item&&(item->flags&4u)){show(o,"barandpoints",1);
+  if(item->names[7]&&!ssx3_equipment_icons_base_image(&o->icons,item->names[7],&selector,error))return 0;}
  struct ssx3_ui_sprite *sprite=(void *)node;sprite->texture=NULL;sprite->fallback_texture_selector=selector;
  ssx3_ui_object_set_visible(node,selector>=0);return 1;
 }
@@ -336,9 +339,9 @@ static int query(struct ssx3_ui_context *base,struct ssx3_ui_object *node,uint32
 static int notice(struct ssx3_ui_context *base,struct ssx3_ui_object *node,uint32_t code,int *error)
 {
  struct ssx3_fe_equipment *o=(void *)base;if(!error)return 0;*error=0;if(!node)return 1;
- if(code==1){if(o->view.buy_mode&&o->menu&&o->menu->selected_index<o->view.count){
-   size_t n=o->view.entries[o->menu->selected_index];const char *name=o->equipment->catalog->details[n].names[7];
-   if(!ssx3_equipment_icons_select(&o->icons,name,1,error))return 0;}
+ if(code==1){
+  const struct ssx3_bolt_detail *item=o->view.buy_mode?selected_item(o):NULL;
+  if(!ssx3_equipment_icons_select(&o->icons,item?item->names[7]:NULL,1,error))return 0;
   return selected_update(o,error);}
  if(code==6){int nested=o->view.depth>0;
   if(nested){if(o->view.categories[o->view.depth]==3)o->pose.state=4;
@@ -375,8 +378,8 @@ static int parent_operation(struct ssx3_ui_context *base,struct ssx3_ui_context 
  if(event==22&&o->buy&&child==ssx3_fe_buy_ui(o->buy)&&ssx3_fe_buy_accepted(o->buy)){
   if(!o->buy_phase){if(!ssx3_equipment_service_purchase(o->frontend->process->services,o->player,(unsigned)o->character,
        o->pending_id,1,&o->credit,error))return 0;o->buy_phase=1;}
-  if(o->buy_phase==1){if(!money(o,find(o,"1right"),o->credit,error))return 0;if(!o->menu){*error=EINVAL;return 0;}int removed=0;
-   *error=ssx3_equipment_view_remove(&o->view,o->menu->selected_index,o->menu,&removed);if(*error)return 0;o->buy_phase=removed?2:3;}
+  if(o->buy_phase==1){if(!money(o,find(o,"1right"),o->credit,error))return 0;
+   *error=ssx3_equipment_view_after_purchase(&o->view,o->menu);if(*error)return 0;o->buy_phase=2;}
   if(o->buy_phase==2){if(!refresh(o,0,error))return 0;o->buy_phase=3;}
  }
  *complete=1;return 1;

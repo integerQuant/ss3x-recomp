@@ -65,6 +65,9 @@ static void draw(struct ssx3_ui_object *object,struct ssx3_renderer *renderer,
       struct ssx3_fe_badge_layout box=ssx3_fe_menu_badge(margin);
       child_x+=box.x-object->position[0]-child->position[0];
       child_y+=box.y-object->position[1]-child->position[1];
+      for(const struct ssx3_ui_object *p=object->parent;p&&p!=&object->screen->root;p=p->parent){
+       child_x-=p->position[0];child_y-=p->position[1];
+      }
       child->scale[0]=box.width/child->parameters[0];child->scale[1]=box.height/child->parameters[1];
      }else if(id==0x06884d63)child_x+=child->position[0]>400.0f?spread:left;
      if(id==0x0122a8e5&&asset==0x08065fde){

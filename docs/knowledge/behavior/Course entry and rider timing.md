@@ -101,6 +101,32 @@ confirmed both checkmarks, all seven values and $2,147,477,647 remaining.
 The overwrite backup matched the original. Declining another purchase and
 overwrite left the save and backup unchanged.
 
+## Sold-out gear and attribute previews
+
+The [shop](../../../src/game/frontend/equipment/view.c) removed one row
+after payment but kept the old navigation limit. It now rebuilds from
+ownership, including linked grants, and clamps the selection and scroll
+window. With no item selected, the preview releases its request, hides
+the price and shows the rider. [Attribute levels](../../../src/game/frontend/lodge/attributes_screen.c)
+previously showed only confirmed values while the pale bars and total
+included pending upgrades. The numbers now follow each step and undo.
+Declining keeps the proposed upgrades editable. Leaving discards them.
+
+On Linux Classic at 1920 × 1080 and 60 Hz physics, Zoë bought all four
+available tops for $3,500, declined a board and equipped G.I. ZOE from
+the seventh row. The empty category blocked repeat purchases and
+disappeared from Upper Body. Acceleration went from 1.0 to 2.4 across
+two purchases costing $1,250 and $1,000. A fresh process loaded the
+outfit, all seven levels and $2,147,477,897. The backup matched the
+original test save. Linked grants were reviewed in source only.
+
+The [menu renderer](../../../src/game/frontend/ui/mesh.c) now extends
+horizontal gradients at the outer edges of the Lodge, Buy Attributes
+and Ubertrick Setup. The orange 3 uses the screen position even in
+nested groups or directly on the screen. The Options save and reset
+prompts now share the full backdrop check used by purchase dialogs.
+Both prompts covered the full display and returned on No.
+
 ## Rider motion
 
 Happiness can request riding on the update that opens Replay recording.
