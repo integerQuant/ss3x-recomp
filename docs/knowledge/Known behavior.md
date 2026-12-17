@@ -18,7 +18,10 @@ still requires investigation before removing its guard.
 - [Cancellation and shutdown](behavior/Cancellation%20and%20shutdown.md)
 - [Input and pause fixes](behavior/Input%20and%20pause%20fixes.md)
 
-## Unreleased
+## v0.3.5 work
+
+- [Setup updates from stable releases](host/Native%20installation.md#update-setup)
+- [Widescreen Message Center](presentation/HUD%20and%20frontend.md#message-center)
 
 - [Exit Replay crash at the final checkpoint](replay/Replay%20UI.md#exiting-at-the-finish) and [widescreen Replay Menu](replay/Replay%20UI.md#replay-menu-backdrop)
 - [Replay hanging at the finish](behavior/Course%20entry%20and%20rider%20timing.md#launch-time-results) and [LT and RT skips](replay/Seek%20and%20recovery.md#skipping-between-checkpoints)
