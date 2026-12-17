@@ -4,8 +4,15 @@ Main owns Replay, gameplay and shared integration. The Windows machine agent
 owns Windows deployment and qualification. Read AGENTS, the
 [workflow](active-workflow.md), [checklist](knowledge/Work%20checklist.md)
 and [plan](knowledge/Development%20plan.md). The owner handles gameplay.
-Handle frontend work personally. Menu passes are complete. Preserve media,
+Handle frontend work personally. Preserve media,
 saves, installed title, recovery archives and unrelated sky notes. Local commits only.
+
+## Portable setup
+
+Check [Setup updates](knowledge/host/Native%20installation.md#update-setup)
+on native Windows and SteamOS. Linux wizard and Wine command-line checks
+used test installers stamped with an older version and compared the
+downloaded files against v0.3.4. Use a release tag when packaging.
 
 ## Rendering performance
 
@@ -19,10 +26,40 @@ activate other applications even with a separate headless display.
 
 ## Steam Deck reliability
 
+Check [Replay shutdown](knowledge/replay/Replay%20UI.md#exiting-at-the-finish)
+during the results transition and at standings. The saved 60 Hz finish
+passed on Linux. Compare Launch Time Web-cam near the tunnel and Mid-cam
+on the cliffside approach on Xbox before adjusting camera clearance.
+
+The next menu check is [Single Event results and Settings](knowledge/behavior/Presentation%20and%20audio%20fixes.md#single-event-results-and-settings)
+with Steam Input. Verify that B on Save Records returns to standings without
+opening storage and that Revert leaves the main menu responsive.
+
 The owner requested local Linux testing of the Deck reports. See
 [course entry, Lodge and rider timing](knowledge/behavior/Course%20entry%20and%20rider%20timing.md)
 for verified routes and limitations. Check Steam Input after Settings,
 the two Happiness physics rates and Snow Jam wall frame times on a Deck.
+
+The [Lodge](knowledge/behavior/Course%20entry%20and%20rider%20timing.md#career-profiles-in-the-lodge)
+and [keyboard](knowledge/behavior/Input%20and%20pause%20fixes.md#on-screen-keyboard)
+passed a local Griff session. Check both on Deck with existing progress.
+
+[Lodge purchases](knowledge/behavior/Course%20entry%20and%20rider%20timing.md#lodge-purchases-after-restart)
+and Session → Top of run passed on Linux at 90 Hz before and after a full
+restart. [Sold-out gear and attribute previews](knowledge/behavior/Course%20entry%20and%20rider%20timing.md#sold-out-gear-and-attribute-previews)
+passed on desktop Linux at 60 Hz. Check the same flow on Deck with a
+copied save and compare [Ubertrick Setup](knowledge/input/Controller%20mappings.md#ubertrick-setup)
+with actual grabs on both presets under Steam Input.
+
+[Career purchases and playlist navigation](knowledge/behavior/Presentation%20and%20audio%20fixes.md#career-purchases-and-playlist-navigation)
+passed Linux checks at 60 Hz. Both [Lodge exits](knowledge/behavior/Presentation%20and%20audio%20fixes.md#declining-the-lodge)
+returned to full-height riding. Check 16:10 and listen to the playlist
+previews on Deck.
+
+The [Message Center](knowledge/presentation/HUD%20and%20frontend.md#message-center)
+passed Linux FAQ checks at 16:10 and 16:9. Check the earned-message
+prompts with career progress on Deck.
+
 All 20 Single Events reached riding at 90 FPS on Linux using a fresh
 profile on Peak 1 and a separate all-peaks save on Peaks 2 and 3.
 All seven affected countdowns passed locally. Launch Time kept results

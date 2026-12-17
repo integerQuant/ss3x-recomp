@@ -261,6 +261,7 @@ static void text_node_draw(struct ssx3_ui_object *object,struct ssx3_renderer *r
  int control_help=object->screen->asset_id==0x0a65d25c&&object->position[0]==48.0f&&object->position[1]==400.0f;
  int footer=(control_help||group==UINT32_C(0x03253174)||group==UINT32_C(0x03277174)||object->identifier==UINT32_C(0x0c35a534))&&
   y>=395.0f&&y<=402.0f&&ssx3_fe_menu_margin(renderer)>0.0f;
+ int message_header=object->screen->asset_id==SSX3_FE_MESSAGE_VIEW&&group==0x007b0b25&&ssx3_fe_menu_margin(renderer)>0.0f;
  if(footer){
   if(control_help)x+=ssx3_fe_menu_left(ssx3_fe_menu_margin(renderer))*0.76f;
   y+=6.0f;
@@ -292,7 +293,7 @@ static void text_node_draw(struct ssx3_ui_object *object,struct ssx3_renderer *r
    next=ssx3_native_pc24_add_memory_extended(next,y);
    y=ssx3_native_pc24_add_store(next,3.0f);
   }
-  if(footer){
+  if(footer||message_header){
    struct ssx3_native_font_instance style=font->style;
    style.color[1]=style.color[2]=style.color[3]=1.0f;
    ssx3_native_font_draw16(renderer,banks,&style,point[0],point[1],line);

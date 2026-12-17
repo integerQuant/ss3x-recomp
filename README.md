@@ -5,10 +5,14 @@ The port is incomplete. A full game session remains unverified.
 
 ## Play the Classic preview
 
-**Already installed?** Close the game, open the [v0.3.4 installer](https://github.com/integerQuant/ss3x-recomp/releases/tag/v0.3.4)
+**Already installed?** Close the game, open the [v0.3.5 installer](https://github.com/integerQuant/ss3x-recomp/releases/tag/v0.3.5)
 and choose **Update existing game**. Pick the folder containing `portable.txt`
 and confirm **Update**. Your game data, saves, settings, artwork and shortcuts
-stay in place. No ISO is needed for [updates](docs/release-notes.md#v034).
+stay in place. No ISO is needed for [updates](docs/release-notes.md#v035).
+
+Keep v0.3.5 to get future versions through **Check for updates** and
+**Update Setup**. If you have v0.3.4 or earlier, download v0.3.5 manually
+to get [installer updates](docs/knowledge/host/Native%20installation.md#update-setup).
 
 Download the [ss3x-recomp installer](https://github.com/integerQuant/ss3x-recomp/releases/latest)
 for Windows x64 or Arch Linux and SteamOS x64. For a new installation, supply your own USA retail

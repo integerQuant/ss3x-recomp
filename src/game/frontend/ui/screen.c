@@ -235,15 +235,16 @@ const struct ssx3_ui_object *ssx3_ui_screen_badge(const struct ssx3_ui_screen *s
  if(!s||!ssx3_ui_graph_find(&s->graph,0x0b626874))return NULL;
  const struct ssx3_ui_object *o=ssx3_ui_graph_find(&s->graph,0x06884d63);
  if(!o)o=ssx3_ui_graph_find(&s->graph,0x0d27e835);
+ if(!o&&s->asset_id==0x08b30f02)o=ssx3_ui_graph_find(&s->graph,0x0884d9f3);
  if(!o||!(o->flags&0x40u)||!o->definition||o->definition->node_kind!=1||
-    !o->parent||o->position[1]>-40.0f||o->parameters[0]<=0.0f||o->parameters[1]<=0.0f)return NULL;
- if(o->parent!=&s->root&&o->parent->identifier!=0x0a7f2263)return NULL;
+    (s->asset_id!=SSX3_FE_MAP_TEMPLATE&&o->position[1]>-40.0f)||o->parameters[0]<=0.0f||o->parameters[1]<=0.0f)return NULL;
+ if(o->list_screen!=s&&o->parent!=&s->root&&(!o->parent||o->parent->identifier!=0x0a7f2263))return NULL;
  const struct ssx3_ui_sprite *sprite=(const struct ssx3_ui_sprite *)o;
  return sprite->texture&&sprite->texture->identifier==0x007af8b5?o:NULL;
 }
 int ssx3_ui_screen_heading(const struct ssx3_ui_object *o)
 {
- return o&&o->definition&&o->definition->node_kind==7&&o->position[0]>=65.0f&&
+ return ssx3_ui_text_is(o)&&o->position[0]>=65.0f&&
   o->position[0]<=68.0f&&o->position[1]>=42.0f&&o->position[1]<=43.0f;
 }
 void ssx3_ui_screen_draw(struct ssx3_ui_screen *s,struct ssx3_renderer *r,

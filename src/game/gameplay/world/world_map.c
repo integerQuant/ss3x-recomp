@@ -30,7 +30,6 @@
 #include "frontend/ui/sprite.h"
 #include "frontend/ui/input.h"
 #include "frontend/ui/controller_overlay.h"
-#include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -48,7 +47,7 @@ struct world_map {
  struct ssx3_frontend_map_image image;
  struct ssx3_frontend_map_event selected;
  struct ssx3_ui_context **owned_slot;
- int32_t kind;
+ int32_t kind,current_peak;
  unsigned stage,apply_stage,close_stage,action_stage;
  unsigned replay_stop_pending,replay_stop_retained;
  uint8_t viewport_resume,hud_inhibited,special,audio_started,action_mode_changed,action_event_set,pda_opened,stop_owned,prepare_owned,abort_closed,abort_active,stop_waiting,mode_start_owned;
@@ -74,6 +73,7 @@ static int configure(struct ssx3_ui_context *base,struct ssx3_ui_object *v,int *
  if(s->kind==1)return ssx3_ui_menu_select_index((void *)v,2,error);
  if(course<0||course>=23||!s->game->process->game_mode.prepared){*error=ERANGE;return 0;}
  int32_t peak=s->game->process->game_mode.map_catalog.course_peak[course];if(peak<0||peak>2){*error=ERANGE;return 0;}
+ s->current_peak=peak;
  return ssx3_ui_menu_select_index((void *)v,(unsigned char)(2-peak),error);
 }
 static int activate(struct ssx3_ui_context *base,int *error)
@@ -154,7 +154,7 @@ static int input(struct ssx3_native_ui_input *input,struct ssx3_ui_context *base
  if(s->abort_active){base->engine->native_error=EBUSY;return 0;}
  int request=0,e=ssx3_gameplay_controller_request(s->game,1,&request);
  if(e){base->engine->native_error=e;return 0;}if(!s->game->state_service.state_block_214&&!ssx3_native_ui_input_fe_update(input,base))return 0;if(!ssx3_game_services_map_image_access(s->map.services,&e)){base->engine->native_error=e?e:EIO;return 0;}
- e=ssx3_frontend_map_image_update(&s->image,s->map.textures,s->map.background,s->map.sprite,s->map.mode->map_stage,s->kind,s->map.mode->map_peak,s->map.tab,s->map.closing);
+ e=ssx3_frontend_map_image_update(&s->image,s->map.textures,s->map.background,s->map.sprite,s->map.mode->map_stage,s->kind,s->current_peak,s->map.tab,s->map.closing);
  if(e){base->engine->native_error=e;return 0;}return 1;
 }
 static int post_input(struct ssx3_native_ui_input *input,struct ssx3_ui_context *base,int *error)
@@ -270,15 +270,7 @@ static int notice(struct ssx3_ui_context *base,struct ssx3_ui_object *v,uint32_t
  if(code==7&&!m->confirming){if(stage<2){const char *name=stage==0?"SP_PeakList":NULL;char group[32];if(stage==1){snprintf(group,sizeof group,"SPG_Peak%dGoals",m->mode->map_peak+1);name=group;}
    struct ssx3_ui_object *menu=node(s,name);if(menu&&menu->definition&&menu->definition->node_kind==3&&((struct ssx3_ui_menu *)menu)->selected_index==3)return ssx3_frontend_map_refresh_world_stage(m,error);}
   if(!ssx3_frontend_map_set_tab(m->map,&m->tab,!m->tab,error)||!play(s,6,error))return 0;return ssx3_frontend_map_refresh_world_stage(m,error);}
- if(code==1||code==2){if(m->confirming){static const float selected[4]={1,1,1,1};if(code==1){memcpy(v->color,selected,sizeof selected);int yes=choice==0;
-    visible(s,"ConfirmMenu_Yes_x",yes);visible(s,"ConfirmMenu_No_x",!yes);visible(s,"ConfirmMenu_Yes_a",yes);visible(s,"ConfirmMenu_No_a",!yes);visible(s,"ConfirmMenu_Yes_na",yes);visible(s,"ConfirmMenu_No_na",!yes);
-   }else ssx3_frontend_map_goal_style(v,1);return 1;}
-  unsigned unavailable=0;if(stage==0){if(choice>3){*error=ERANGE;return 0;}unavailable=choice==3?m->unavailable_goals[0]:m->unavailable_peaks[choice];}
-  else if(stage==1){if(choice>=4){*error=ERANGE;return 0;}unavailable=m->unavailable_goals[choice];}
-  else if(stage==2){int peak=m->mode->map_peak,group=m->mode->map_group;if(peak<0||peak>=3||group<0||group>=3||choice>=8){*error=ERANGE;return 0;}unavailable=m->unavailable[peak][group][choice];}
-  if(code==2)ssx3_frontend_map_goal_style(v,(int)unavailable);else {static const float selected[4]={1,1,1,1};memcpy(v->color,selected,sizeof selected);
-   if(stage==1||stage==2){struct ssx3_ui_object *indicator=node(s,stage==1?"pghl":"ehl");if(indicator)indicator->position[1]=ssx3_native_original_add_f32(v->position[1],100.0f);}}
-  return 1;}
+ if(code==1||code==2)return ssx3_frontend_map_focus(m,v,code==1,error);
  return 1;
 }
 static int defer_menu(struct ssx3_ui_context *base,struct ssx3_ui_menu *menu,struct ssx3_ui_object *item,unsigned action,int *error)

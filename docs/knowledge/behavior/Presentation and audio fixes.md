@@ -2,6 +2,56 @@
 
 [Known behavior](../Known%20behavior.md)
 
+## Career purchases and playlist navigation
+
+The Xbox Music screen lists owned tracks first. In the port, opening the
+playlist could show the artist and action for track zero while highlighting
+a different song. The [playlist menu](../../../src/game/frontend/options/audio_menus.c)
+now uses the sorted selection for the artist, help and action. It refreshes
+Now Playing when the track changes, hides the free offer after the sixth
+song and keeps purchase prices out of the pause menu. The Music logo now
+follows its divider on widescreen displays.
+
+The purchase callbacks used to read the current row again after confirmation.
+The [Ubertrick menu](../../../src/game/frontend/riders/rider_uber.c) and
+Music retain the item and charge shown in the dialog. The profile services
+reject duplicate purchases and insufficient funds before subtracting cash.
+Buying an Ubertrick also selects it in the same update.
+
+During a run, opening Edit Playlist suspends Audio. Back previously opened a
+second Audio menu, leaving the playlist on the stack. Back now publishes the
+song choices, closes the editor and returns to the suspended Audio menu.
+Both screens suspend the cinematic viewport just as Pause and Options do.
+
+On desktop Linux at 1920×1080 and 60 Hz physics, Zoe bought Guillotine for
+$30,000, selected Slinger and switched back twice without another charge.
+Good Times stayed enabled as the only song. After six free picks, canceling
+and then buying Glass Danse cost $5,000 once. A fresh process loaded
+$2,147,442,897, Big Trouble, Guillotine and Custom Playlist (No DJ) with
+seven songs owned and six enabled. Clockworks remained unchecked.
+In Pause, removing and restoring Glass Danse survived reopening the editor.
+Freeze was locked and could not be purchased there. Back returned through
+Audio and Pause to riding, and Quit reached Press Start. These checks
+covered the controls and saved data. Audible previews still need a listening
+check on hardware.
+
+## Declining the Lodge
+
+The Green Station approach shows Zoe using the handheld before the Lodge
+prompt. The [prompt](../../../src/game/gameplay/ui/lodge_prompt.c) correctly
+removed the cinematic bars while it was visible, then restored them when
+the rider declined. They persisted past the rail and down the course,
+leaving only three quarters of the screen height for riding.
+
+Choosing No or pressing B now drops the request to resume that completed
+cinematic. The cutscene itself and accepting the prompt are unchanged.
+On desktop Linux at 60 Hz physics, choosing No restored full height before,
+during and after the rail. Session → Top of run triggered the cutscene
+again with its bars intact. B restored full height again. Quit without
+saving returned to Press Start and the copied slot and backups matched
+their previous hashes. Some normal window closes logged a cancelled
+presentation during shutdown. All five Linux runs exited with status zero.
+
 ## Conquer the Mountain intro
 
 The Xbox movies contain only video. All three use the separate `pktrans`
@@ -106,6 +156,65 @@ The 4∶3 positions stay unchanged.
 
 Live review on Linux at 1280 × 800 with Remix covered the seven pause actions,
 locked peaks, goals, Freeride and Race lists, confirmation and cancellation.
+
+## Transport and Single Event navigation
+
+Pressing B on All Peak Jam in Transport could close the game. The Xbox map
+uses four goal rows per peak and up to eight destination rows. Hidden menus
+retain their selections and send a notification when deactivated. The port
+had already switched to the goal list when the fifth event lost focus. It
+treated that row as an invalid goal and stopped with a range error.
+[Map focus handling](../../../src/game/frontend/mountain/map_ui.c) now reads
+each row from the menu that owns it, including on repeated closures.
+
+The Race panel hides unused rows. Switching to Freestyle now restores all five
+labels, and switching away from platinum progress restores the next medal
+hint. Peak summaries and the Earnings panel share the inclusive completion
+check used by the map. Locked entries no longer offer Select. The
+[Transport marker](../../../src/game/gameplay/world/world_map.c) follows the
+rider's course even while browsing another peak.
+
+In Single Event, the orange 3 overlapped the map heading on widescreen.
+The badge belongs to the background template while the heading belongs to
+the map. The [header layout](../../../src/game/frontend/ui/group.c) now
+positions both together and measures the title before drawing the divider.
+Backing out of My Rules also restores the selected course and event, mode
+and peak. Entering from character setup still starts at Peak 1.
+
+On desktop Linux with Classic at 1280 × 800 and 60 Hz physics, B returned
+from All Peak Jam and the last Freeride row on every peak. Both No and B
+canceled transport. Traveling to Intimidator moved the marker from Peak 1
+to Peak 2, where it stayed while browsing Peak 1. My Rules returned to
+Happiness Jam, Throne Jam and Intimidator. A fresh visit reset to Peak 1.
+The isolated save, image and metadata retained their hashes. The layout
+test passed. The earnings boundary and platinum transition were reviewed
+in source and still need saves with those results.
+
+## Single Event results and Settings
+
+Next Event used the Single Event controls but left Select visible on locked
+peaks. The [map](../../../src/game/frontend/mountain/map_ui.c) now checks the
+same peak access for the prompt and the action on both screens. In the
+[records list](../../../src/game/gameplay/ui/screen9.c), B used to do
+nothing. When browsing from results it now chooses Return even with Save
+Records highlighted. Automatic record prompts keep their Continue action.
+
+Save Replay and Save Records share an Xbox dialog with separate groups for
+icons and labels. The [widescreen layout](../../../src/game/frontend/menus/menu_layout.h)
+moved only the icons, covering the text. Both groups now keep their positions
+inside the centered dialog. The [video settings](../../../src/game/rendering/display/fe_video_settings.c)
+title used the help text margin and overlapped the orange 3. The screen now
+positions it like other headings and measures the current title for the divider.
+
+Desktop Linux checks used Classic at 1280 × 800. At 60 Hz physics, Next Event
+rejected both locked peaks after Crow's Nest. B returned from the course list
+through mode and peak selection to results. Reopening the map started Metro-City.
+At 90 Hz, Launch Time results accepted B on either records action. Both saves
+reopened with separate Save, Previous and Delete prompts. An empty Replay slot
+hid Delete. The Throne started from Next Event and the saved Launch Time Replay
+played from Options after quitting. Applying a terrain change showed the full
+confirmation heading. Revert restored Maximum and B returned to a responsive
+main menu. The isolated career profile retained its original file hashes.
 
 ## Widescreen menu snow
 

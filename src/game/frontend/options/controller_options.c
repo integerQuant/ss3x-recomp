@@ -113,6 +113,14 @@ static int activate(struct ssx3_ui_context *base,int *error)
    if(!ssx3_ui_selector_add_locale((void *)v,ssx3_ui_name_id(keys[(i<2?0:2)+j]),j,error))return 0;}
   ++o->selector_phase;}
  if(o->activate_phase==2){struct ssx3_game_configuration *config=NULL;if(!ssx3_game_services_configuration(p->services,&config,error))return 0;
+  struct ssx3_ui_object *trigger=ssx3_ui_graph_find(&o->screen->graph,0x0bc51fe1);
+  struct ssx3_ui_object *grab=ssx3_ui_graph_find(&o->screen->graph,0x0bc514d8);
+  struct ssx3_ui_object *boost=ssx3_ui_graph_find(&o->screen->graph,0x0bc51498);
+  if(ssx3_ui_text_is(trigger)&&ssx3_ui_text_is(grab)){
+   ((struct ssx3_ui_text *)trigger)->text_key=((struct ssx3_ui_text *)grab)->text_key;
+   trigger->flags&=~UINT32_C(4);
+  }
+  if(!text_key(boost,"kT_CMNBoostTweak",error))return 0;
   if(((config->current.flags>>22)&7u)==3){visible(o,"help_vibrationSP",1);visible(o,"help_controllerSP",1);visible(o,"title configure controllerSP",1);
    visible(o,"help_vibration",0);visible(o,"help_controller",0);visible(o,"title configure controller",0);
    if(!text_key(find(o,"controller1p"),"kT_22Controller1PXBOX",error)||!text_key(find(o,"controller2p"),"kT_22Controller2PXBOX",error))return 0;}

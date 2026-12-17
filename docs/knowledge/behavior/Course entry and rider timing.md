@@ -45,6 +45,88 @@ Start and later gameplay vertically compressed. The [viewport effect](../../../s
 now restores the saved factors on release after its last child closes.
 The return to Press Start after the Lodge used the full picture.
 
+### Career profiles in the Lodge
+
+On Xbox, loading a Replay queues a reset of all three profiles when the
+frontend next opens. The port had tied that reset to Career start.
+Opening the Lodge then replaced the active rider with Zoë and reset the
+rider's music settings, even when the player bought nothing.
+
+[Career start](../../../src/game/frontend/menus/context_factory.c) now keeps
+the selection. Only an [accepted Replay state](../../../src/game/services/saves/autoload_state_stream.c)
+queues the [frontend reset](../../../src/game/frontend/startup/start.c).
+[Course audio](../../../src/game/audio/gameplay/sound_gameplay_queries.c)
+reads the active rider's music profile on return. Frame profiling records
+the rider, playlist and playback state under `NATIVE_COURSE_AUDIO`.
+
+On Linux with Remix, Griff stayed selected through Green Station Lodge
+visits with and without saving, including a repeat visit. Captured game
+audio included Radio BIG speech and music while riding. A saved Replay
+played and exited to Press Start. The reported silence did not recur.
+A separate audio fault on Deck remains unconfirmed.
+
+### Lodge purchases after restart
+
+[Buy Gear](../../../src/game/frontend/equipment/equipment.c) used to draw
+the large item preview over the rider. It now shows the item alone and
+restores the model for category browsing and Equip Gear. Character
+selection could reuse a model built before Load Game, even though riding
+used the new outfit. An [accepted profile](../../../src/game/services/saves/autoload_restore.c)
+now invalidates that player's cached model so the next request loads the
+saved equipment.
+
+The [save dialog](../../../src/game/services/saves/autoload_context.c)
+kept refreshing the disk status after opening a question or reporting
+completion. Only the progress dialog now receives those updates.
+[Dialog backdrops](../../../src/game/frontend/ui/mesh.c) cover both
+widescreen edges while the prompt keeps its proportions.
+
+[Cash awards](../../../src/game/gameplay/awards/progress.c) could turn the
+balance negative at the signed store limit. The port now caps available
+cash at $2,147,483,647 and continues counting the full award toward lifetime
+earnings. This leaves prices and the saved field layout unchanged.
+
+Confirming [Session](../../../src/game/gameplay/ui/session_map.c) → Top of run
+at Green Station stopped the game because a live recording was still
+active at the transition. The [scheduler](../../../src/game/gameplay/session/schedule.c)
+now finishes the outstanding physics work and stops recording on the
+same terms as Transport. Playback and pending writers retain their guards.
+
+On Linux at 1280 × 800 with Remix and 90 Hz physics, Zoë earned $5 from
+a rail at the cap. She bought and equipped the Rushed top and Stuff board
+and spent $4,500 on 18 points across all seven starting attributes. After
+Save Game, Quit and a full restart, character selection showed Rushed.
+Top of run worked both before and after loading. The second Lodge visit
+confirmed both checkmarks, all seven values and $2,147,477,647 remaining.
+The overwrite backup matched the original. Declining another purchase and
+overwrite left the save and backup unchanged.
+
+## Sold-out gear and attribute previews
+
+The [shop](../../../src/game/frontend/equipment/view.c) removed one row
+after payment but kept the old navigation limit. It now rebuilds from
+ownership, including linked grants, and clamps the selection and scroll
+window. With no item selected, the preview releases its request, hides
+the price and shows the rider. [Attribute levels](../../../src/game/frontend/lodge/attributes_screen.c)
+previously showed only confirmed values while the pale bars and total
+included pending upgrades. The numbers now follow each step and undo.
+Declining keeps the proposed upgrades editable. Leaving discards them.
+
+On Linux Classic at 1920 × 1080 and 60 Hz physics, Zoë bought all four
+available tops for $3,500, declined a board and equipped G.I. ZOE from
+the seventh row. The empty category blocked repeat purchases and
+disappeared from Upper Body. Acceleration went from 1.0 to 2.4 across
+two purchases costing $1,250 and $1,000. A fresh process loaded the
+outfit, all seven levels and $2,147,477,897. The backup matched the
+original test save. Linked grants were reviewed in source only.
+
+The [menu renderer](../../../src/game/frontend/ui/mesh.c) now extends
+horizontal gradients at the outer edges of the Lodge, Buy Attributes
+and Ubertrick Setup. The orange 3 uses the screen position even in
+nested groups or directly on the screen. The Options save and reset
+prompts now share the full backdrop check used by purchase dialogs.
+Both prompts covered the full display and returned on No.
+
 ## Rider motion
 
 Happiness can request riding on the update that opens Replay recording.
@@ -173,10 +255,15 @@ rider samples advanced in time and riders agreed on each frame.
 Automatic Replay plays behind the standings. When the recorded run
 finished, the [state scheduler](../../../src/game/gameplay/states/state_transition.c)
 entered the live finish sequence again. That closed the results menu and
-enabled Loading immediately before rewind. The scheduler now consumes
-the repeated finish request during automatic playback. The initial finish
-still opens results. In a Linux run the menu stayed visible through a
-complete replay wrap and confirmed Quit returned to Press Start.
+enabled Loading immediately before rewind. The automatic playback fix
+kept the menu visible through a complete wrap, but a saved Replay could
+still pause at its last frame with Loading on screen and no controls.
+
+The scheduler now ignores the repeated finish request in all playback
+modes. On Linux at 90 Hz physics, a live Launch Time finish opened results,
+Exit Replay returned to standings and the saved run played through the
+finish. The timeline stayed available for [skipping between checkpoints](../replay/Seek%20and%20recovery.md#skipping-between-checkpoints)
+and camera changes. Exiting file playback returned to Press Start.
 
 On window close, [Replay](../../../src/game/replay/replay_owner.c) must
 release its own reference to the recorded frame before freeing the frame

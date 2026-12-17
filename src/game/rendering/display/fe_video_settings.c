@@ -282,7 +282,7 @@ static int refresh(struct video_context *v,struct ssx3_host_video_snapshot *s)
   else if(v->error)detail=strings[VIDEO_ERROR];
   else if(s->phase!=SSX3_HOST_VIDEO_IDLE)detail=strings[VIDEO_APPLYING];
  }
- e=line_update(v,0,confirming?"Keep video settings?":"Settings",layout.help_x,43,0.85f,500,1,0);if(e)return e;
+ e=line_update(v,0,confirming?"Keep video settings?":"Settings",68.0f,43,0.85f,500,1,0);if(e)return e;
  for(unsigned i=0;i<VIDEO_ROWS;i++){float y=ssx3_fe_video_row_y(&layout,i)+(layout.pitch-24.0f)*0.5f;
   e=line_update(v,1+i,labels[i],layout.label_x,y,layout.row_scale,layout.label_x-layout.left-5.0f,i==v->selected,0);if(e)return e;
   if(i<VIDEO_VALUES){char value[128];
@@ -554,7 +554,12 @@ static int activate(struct ssx3_ui_context *base,int *error)
   unsigned priority=(source->flags>>8)&31u;if(priority<31u)++priority;
   t->object.flags=(t->object.flags&~UINT32_C(0x7ff00))|(priority<<8)|((uint32_t)((i>=1&&i<=9)||i==18?33u:9u)<<13);
   memcpy(t->default_second,reference->default_second,sizeof t->default_second);memcpy(t->explicit_color,reference->explicit_color,sizeof t->explicit_color);t->text_flags=reference->text_flags;
-  ssx3_ui_group_append(v->rows,&t->object);v->lines[i]=t;++v->activate_count;
+  if(i==0){
+   if(!ssx3_ui_screen_append_dynamic(v->screen,&t->object)){
+    t->object.node_ops->destroy(&t->object);free(t);*error=EINVAL;return 0;
+   }
+  }else ssx3_ui_group_append(v->rows,&t->object);
+  v->lines[i]=t;++v->activate_count;
  }
  while(v->icon_count<2){unsigned i=v->icon_count;
   struct ssx3_ui_object *source=ssx3_ui_graph_find(&v->parent->screen->graph,ssx3_ui_name_id(i?"xbb":"xba"));
@@ -572,6 +577,7 @@ static int apply(struct ssx3_ui_context *base,int active,int *error)
 {
  (void)active;struct video_context *v=(void *)base;
  if(v->screen)v->screen->root.flags|=0x10u;
+ if(v->lines[0]&&!ssx3_ui_node_set_active(&v->lines[0]->object,1,error))return 0;
  return !v->rows||ssx3_ui_node_set_active(&v->rows->object,1,error);
 }
 static int transition(struct ssx3_ui_context *base,int requested,int *complete,int *error)

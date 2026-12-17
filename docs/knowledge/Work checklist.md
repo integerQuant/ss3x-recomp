@@ -32,7 +32,25 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] SD8 — Keep [Launch Time results](behavior/Course%20entry%20and%20rider%20timing.md#launch-time-results) interactive through automatic Replay. Verify confirmed Quit and direct window close separately.
 - [x] SD8a — Fix [widescreen Transport](behavior/Presentation%20and%20audio%20fixes.md#widescreen-transport-menu) and check the pause icons, all three lists and confirmation on Linux.
 - [x] SD8b — Tighten the gap between courses and the map, move the pause panel left and verify seven [Remix actions](behavior/Presentation%20and%20audio%20fixes.md#remix-presentation) at 1280 × 800 on Linux.
+- [x] SD8c — Adapt the [Message Center](presentation/HUD%20and%20frontend.md#message-center) to widescreen. Check folders, reader and return at 16:10 and 16:9 on Linux and preserve 4:3 offsets.
 - [ ] SD9 — Check connected Career routes for sustained limits and the brief transition into Career.
+- [x] SD10 — Verify [Griff and Radio BIG](behavior/Course%20entry%20and%20rider%20timing.md#career-profiles-in-the-lodge) through both Lodge exit paths on Linux and check saved Replay playback and exit.
+- [x] SD11 — Verify [keyboard focus](behavior/Input%20and%20pause%20fixes.md#on-screen-keyboard) in Rider Details and Save Game on Linux, including movement, case changes, typing and cancellation.
+- [x] SD12 — Verify [Lodge purchases](behavior/Course%20entry%20and%20rider%20timing.md#lodge-purchases-after-restart), equipment, attributes and cash after a full restart on Linux.
+- [x] SD13 — Resolve the Green Station Session → Top of run exit and check the saved selections again inside the Lodge.
+- [x] SD14 — Correct save dialog text and coverage, gear previews, loaded outfits and maximum cash handling. Check the connected Career flow on Linux at 90 Hz.
+- [x] SD15 — Check [sold-out gear and attribute previews](behavior/Course%20entry%20and%20rider%20timing.md#sold-out-gear-and-attribute-previews) through a full reload at 60 Hz on Linux.
+- [x] SD16 — Verify [Ubertrick Setup](input/Controller%20mappings.md#ubertrick-setup) for six categories on both presets, preview and cancellation, and check widescreen menu headers and Options dialogs.
+- [x] SD17 — Check [paid Ubertricks and playlist purchases](behavior/Presentation%20and%20audio%20fixes.md#career-purchases-and-playlist-navigation) through a full reload. Verify Back and full-height pause menus on Linux at 60 Hz.
+- [x] SD18 — Restore [full-height riding after declining the Lodge](behavior/Presentation%20and%20audio%20fixes.md#declining-the-lodge) with No and B. Check a second approach via Session → Top of run.
+- [x] SD19 — Fix [Transport and Single Event navigation](behavior/Presentation%20and%20audio%20fixes.md#transport-and-single-event-navigation). Check long lists on all three peaks, goal panels, the rider marker, widescreen headings and My Rules returns on Linux.
+- [x] SD20 — Fix [Next Event and records navigation](behavior/Presentation%20and%20audio%20fixes.md#single-event-results-and-settings). Check locked peaks, cancellation, changing courses and both save dialogs. Reload a saved Replay.
+- [x] SD21 — Clear the [Settings heading](behavior/Presentation%20and%20audio%20fixes.md#single-event-results-and-settings) and confirmation text from the orange badge and rule on widescreen displays.
+- [x] SD22 — Review Launch Time camera clearance and [saved Replay camera controls](replay/Seek%20and%20recovery.md#skipping-between-checkpoints) at 90 Hz. Xbox route comparison remains open.
+- [x] SD23 — Prevent a [replayed finish](behavior/Course%20entry%20and%20rider%20timing.md#launch-time-results) from starting live results and closing interactive Replay. Check recorded and live finishes and exit.
+- [x] SD24 — Correct [Replay skip targets](replay/Seek%20and%20recovery.md#skipping-between-checkpoints) at exact checkpoints, including adjacent and final frames. Check LT and RT with a saved timed run.
+- [x] SD25 — Check a fresh 60 Hz Launch Time recording through manual Replay, save, reload, finish, rewind and [exit](replay/Replay%20UI.md#exiting-at-the-finish) on desktop Linux.
+- [x] SD26 — Correct shutdown at the final Replay checkpoint and fit the [Replay Menu shade](replay/Replay%20UI.md#replay-menu-backdrop) to widescreen. Check Exit Replay and window close.
 
 ## Native installation
 
@@ -58,6 +76,8 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] N5e — Prepare the [v0.3.2 patch notes](../release-notes.md#v032) and update the Classic installer links for Windows and Linux.
 - [x] N5f — Prepare the [v0.3.3 patch notes](../release-notes.md#v033) and Classic installer links for the Career, Replay and rendering fixes.
 - [x] N5g — Add [in-place updates](host/Native%20installation.md#update-an-existing-game) under the instance lock. Linux and Wine preserved existing data and settings. Automated interruption checks passed.
+- [x] N5h — Add opt-in [Setup updates](host/Native%20installation.md#update-setup) from stable releases. Verified the Linux wizard and Windows CLI under Wine against public release bytes. Component checks cover version selection, integrity and cancellation.
+- [x] N5i — Prepare the [v0.3.5 release notes](../release-notes.md#v035), installer version and Classic download links for both platforms.
 - [ ] N5a — **Open.** Qualify desktop dialogs, cancellation, Play and offline relocation on Windows and SteamOS. Check updates and repair separately under [L2](Port%20backlog.md#release-preparation).
 
 See [native installation](host/Native%20installation.md) for usage and evidence limits.

@@ -2,6 +2,21 @@
 
 [Known behavior](../Known%20behavior.md)
 
+## On-screen keyboard
+
+The Xbox keyboard changes the selected key's background through the UI
+node's color setter. Copying the color into the base object left the drawn
+vertices unchanged, so moving from Done to Caps looked like a missed input.
+The [keyboard](../../../src/game/services/saves/autoload_popup.c) now uses
+the [node setter](../../../src/game/frontend/ui/object.c) to update the
+[mesh colors](../../../src/game/frontend/ui/mesh.c) on opening, movement
+and edits.
+
+On Linux at 1280 × 800, the dark key background moved from Done to Caps
+and followed the letters after changing case. Canceling Rider Details
+preserved the old name. Typing GRIFF on the save keyboard cleared the
+default name, kept one key highlighted and saved to an empty slot.
+
 ## Held punches
 
 The Xbox maps assigned punches to LT and RT on Default and X and Y on Pro.

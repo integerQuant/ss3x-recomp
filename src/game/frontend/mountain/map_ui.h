@@ -73,6 +73,7 @@ int ssx3_frontend_map_refresh_world_stage(struct ssx3_frontend_map_ui_state *,in
 int ssx3_frontend_map_set_stage(struct ssx3_frontend_map_ui_state *,int32_t requested,int *native_error);
 int ssx3_frontend_map_refresh_world_confirmation(struct ssx3_frontend_map_ui_state *,int *native_error);
 int ssx3_frontend_map_refresh_confirmation(struct ssx3_frontend_map_ui_state *,int *native_error);
+int ssx3_frontend_map_focus(struct ssx3_frontend_map_ui_state *,struct ssx3_ui_object *,int selected,int *native_error);
 /* BCB80 returns a transition request only after its real effects finish. */
 int ssx3_frontend_map_notice(struct ssx3_frontend_map_ui_state *,struct ssx3_ui_object *,
  uint32_t code,int *transition,int *native_error);

@@ -430,11 +430,11 @@ int ssx3_gameplay_schedule_input_end(struct ssx3_native_gameplay_state *g,int al
  else {s->presentation_error=0;s->cameras.count=0;}
  s->camera_mask=0;s->suspended=!allow;s->row_active=0;return 0;
 }
-static int stop_transport_recording(struct ssx3_native_gameplay_state *g)
+static int stop_course_change_recording(struct ssx3_native_gameplay_state *g)
 {
  struct ssx3_native_replay *r=g->replay;
  struct ssx3_gameplay_schedule *s=&g->schedule;
- if(g->state_service.pending!=14||!r||r->state||r->input_gate_601||r->input_gate_602)return 0;
+ if((g->state_service.pending!=14&&g->state_service.pending!=15)||!r||r->state||r->input_gate_601||r->input_gate_602)return 0;
  if(!r->constructed||!r->recording_initialized||!s->active||!s->row_active||s->running||s->stage||
     s->legacy||s->finishing||s->checkpoint_due||!g->players->domain_timing.clock.paused||
     g->players->domain_timing.prepared||g->players->domain_timing.playback||
@@ -465,7 +465,7 @@ static int release_schedule(struct ssx3_native_gameplay_state *g,struct ssx3_sou
    if(before_state||!s->suffix_complete)return ESTALE;
    e=capture_suffix(g);if(e){out->pending=e==EAGAIN||e==EBUSY;return e;}
   }
-  if(!before_state){e=stop_transport_recording(g);if(e)return e;}
+  if(!before_state){e=stop_course_change_recording(g);if(e)return e;}
   if(s->finishing&&!g->replay)return ESTALE;
   if(s->finishing&&g->replay->state!=13){
    e=ssx3_native_replay_record_stop(g);if(e)return e;
@@ -517,7 +517,7 @@ int ssx3_gameplay_schedule_before_state(struct ssx3_native_gameplay_state *g,int
   if(g->state_service.pending==4&&g->state_service.current==3)return ssx3_gameplay_schedule_race_admit(g);
   if(g->state_service.pending==5&&g->replay&&!g->replay->state&&!g->replay->input_gate_601)
    return ssx3_native_replay_finish_admit(g);
-  int admit=stop_transport_recording(g);if(admit)return admit;
+  int admit=stop_course_change_recording(g);if(admit)return admit;
   admit=ssx3_native_replay_frame_admit90(g->replay);if(admit)return admit;
  }
  uint64_t end=g->schedule.input_end,row=g->schedule.input_row;struct ssx3_sound_cancel_outcome out={0};int e=release_schedule(g,&out,1);

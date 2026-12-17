@@ -32,6 +32,9 @@ for target in ssx3_native_title ssx3_check; do
     exit 1
   fi
 done
+if [[ ${GITHUB_REF_TYPE:-} == tag ]]; then
+  package+=(--release-tag "$GITHUB_REF_NAME")
+fi
 flock "$SSX3_NATIVE_VALIDATION_LOCK" python3 -B scripts/portable_setup.py \
   --platform "$platform" --build "$SSX3_NATIVE_BUILD_DIR" --output-dir "$root/out" \
   --ffmpeg-archive "$archive" "${package[@]}"

@@ -56,16 +56,15 @@ int ssx3_equipment_view_query(struct ssx3_equipment_view *v,uint32_t code,uint32
  }
 }
 
-int ssx3_equipment_view_remove(struct ssx3_equipment_view *v,size_t selected,
- struct ssx3_ui_menu *menu,int *removed)
+int ssx3_equipment_view_after_purchase(struct ssx3_equipment_view *v,struct ssx3_ui_menu *menu)
 {
- if(!v||!menu||!removed)return EINVAL;*removed=0;
- if(selected>=v->count)return 0;
- memmove(&v->entries[selected],&v->entries[selected+1],(v->count-selected-1)*sizeof v->entries[0]);
- --v->count;v->entries[v->count]=0;
- int window=menu->window_start,index=menu->selected_index;
- if((int)v->count<window+6)window=(int)v->count-6;
- if(window<0)window=0;if((int)v->count<=index)index=(int)v->count-1;
- if(index<0)index=0;menu->window_start=(unsigned char)window;menu->selected_index=(unsigned char)index;
- *removed=1;return 0;
+ if(!v||!menu||!v->buy_mode||v->depth<0||v->depth>=20||!menu->item_count)return EINVAL;
+ int error=ssx3_equipment_view_refresh(v,v->categories[v->depth]);
+ if(error)return error;
+ if(v->count>UCHAR_MAX)return EOVERFLOW;
+ menu->selection_limit=(unsigned char)(v->count?v->count:1);
+ if(menu->selected_index>=menu->selection_limit)menu->selected_index=menu->selection_limit-1;
+ unsigned last=v->count>menu->item_count?(unsigned)v->count-menu->item_count:0;
+ if(menu->window_start>last)menu->window_start=(unsigned char)last;
+ return 0;
 }

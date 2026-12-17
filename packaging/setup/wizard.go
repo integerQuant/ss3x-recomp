@@ -17,6 +17,7 @@ const (
 	style
 	installing
 	complete
+	setupUpdate
 )
 
 type action int
@@ -25,6 +26,7 @@ const (
 	none action = iota
 	browse
 	upgrade
+	checkSetup
 	toggleSteam
 	retrySteam
 	classic
@@ -41,7 +43,17 @@ type button struct {
 	bounds image.Rectangle
 }
 
+type releaseResult struct {
+	available availableSetup
+	installed string
+	err       error
+}
+
 type setup struct {
+	current                 setupFile
+	client                  releaseClient
+	available               availableSetup
+	fetch                   chan releaseResult
 	bundle                  bundle
 	choice                  choices
 	page                    page
@@ -64,7 +76,7 @@ func (s *setup) buttons() []button {
 		list := []button{{browse, image.Rect(400, 230, 912, 358)}}
 		if s.page == disc {
 			left.id = finish
-			list = append(list, button{upgrade, image.Rect(400, 377, 912, 450)})
+			list = append(list, button{upgrade, image.Rect(400, 377, 912, 450)}, button{checkSetup, image.Rect(520, 506, 714, 554)})
 		}
 		if s.page == folder && requestSteam != nil {
 			list = append(list, button{toggleSteam, image.Rect(400, 377, 912, 450)})
@@ -83,6 +95,14 @@ func (s *setup) buttons() []button {
 			{remix, image.Rect(400, 300, 912, 385)},
 			left, right,
 		}
+	case setupUpdate:
+		if s.fetch == nil {
+			if s.available.tag != "" {
+				return []button{left, right}
+			}
+			return []button{left}
+		}
+		fallthrough
 	case installing:
 		if s.stopping {
 			return nil
@@ -216,7 +236,65 @@ func (s *setup) startShortcut() {
 	}(s.steamResult, s.choice.dest)
 }
 
+func (s *setup) fetchSetup() {
+	ctx, stop := context.WithCancel(context.Background())
+	s.stop = stop
+	s.stopping = false
+	s.move(setupUpdate)
+	s.focus = cancel
+	s.fetch = make(chan releaseResult, 1)
+	go func(ch chan releaseResult, client releaseClient, current setupFile, available availableSetup) {
+		var result releaseResult
+		if available.tag == "" {
+			result.available, result.err = client.check(ctx)
+		} else {
+			result.installed, result.err = client.replace(ctx, current, available)
+		}
+		ch <- result
+	}(s.fetch, s.client, s.current, s.available)
+}
+
 func (s *setup) update() bool {
+	if s.fetch != nil {
+		select {
+		case result := <-s.fetch:
+			cancelled := s.stopping
+			s.stop()
+			s.fetch = nil
+			s.stopping = false
+			if s.closing {
+				s.done = true
+			} else if result.err != nil || (cancelled && result.installed == "") {
+				s.move(disc)
+				s.focus = checkSetup
+				if result.err != nil && !errors.Is(result.err, context.Canceled) {
+					s.message = result.err.Error()
+				}
+			} else if result.installed != "" {
+				s.done = true
+				cmd := exec.Command(result.installed)
+				cmd.Dir = filepath.Dir(result.installed)
+				hideConsole(cmd)
+				if err := cmd.Start(); err != nil {
+					s.done = false
+					s.available = availableSetup{}
+					s.move(disc)
+					s.message = "Updated Setup. Close this window and reopen the installer."
+				} else {
+					cmd.Process.Release()
+				}
+			} else {
+				s.available = result.available
+				s.focus = back
+				if s.available.tag != "" {
+					s.focus = next
+				}
+			}
+			return true
+		default:
+			return false
+		}
+	}
 	if s.steamResult != nil {
 		select {
 		case s.steamErr = <-s.steamResult:
@@ -260,7 +338,7 @@ func (s *setup) update() bool {
 }
 
 func (s *setup) close() {
-	if s.page != installing {
+	if s.page != installing && s.fetch == nil {
 		s.done = true
 		return
 	}
@@ -279,6 +357,11 @@ func (s *setup) activate(a action) {
 		if s.page == complete && s.steamErr != nil {
 			s.startShortcut()
 		}
+	case checkSetup:
+		if s.page == disc {
+			s.available = availableSetup{}
+			s.fetchSetup()
+		}
 	case upgrade:
 		if s.page == disc {
 			s.chooseUpdate()
@@ -293,7 +376,12 @@ func (s *setup) activate(a action) {
 		s.focus = a
 		s.message = ""
 	case back:
-		if s.page == style && s.choice.update {
+		if s.fetch != nil {
+			s.activate(cancel)
+		} else if s.page == setupUpdate {
+			s.move(disc)
+			s.focus = checkSetup
+		} else if s.page == style && s.choice.update {
 			s.choice = choices{}
 			s.move(disc)
 			s.focus = upgrade
@@ -306,6 +394,10 @@ func (s *setup) activate(a action) {
 		}
 	case next:
 		switch s.page {
+		case setupUpdate:
+			if s.fetch == nil && s.available.tag != "" {
+				s.fetchSetup()
+			}
 		case disc:
 			if err := validateISO(s.choice.media); err != nil {
 				s.message = err.Error()
@@ -331,7 +423,7 @@ func (s *setup) activate(a action) {
 			s.begin()
 		}
 	case cancel:
-		if s.page == installing {
+		if s.page == installing || s.fetch != nil {
 			s.stopping = true
 			s.stop()
 		}
@@ -368,7 +460,7 @@ func (s *setup) key(key int32, shift bool) {
 	}
 }
 
-func wizard(b bundle) error {
+func wizard(b bundle, current setupFile) error {
 	ui, err := openWindow(b)
 	if err != nil {
 		return err
@@ -379,9 +471,13 @@ func wizard(b bundle) error {
 		return err
 	}
 	defer canvas.close()
-	s := setup{bundle: b}
+	s := setup{bundle: b, current: current}
 	s.move(disc)
 	defer func() {
+		if s.fetch != nil {
+			s.stop()
+			<-s.fetch
+		}
 		if s.steamResult != nil {
 			s.stop()
 			<-s.steamResult
@@ -395,7 +491,7 @@ func wizard(b bundle) error {
 	last := time.Now()
 	for !s.done {
 		dirty = s.update() || dirty
-		if dirty || (s.page == installing && time.Since(last) >= 80*time.Millisecond) {
+		if dirty || ((s.page == installing || s.fetch != nil) && time.Since(last) >= 80*time.Millisecond) {
 			canvas.paint(&s)
 			if err = ui.draw(canvas.image); err != nil {
 				return err

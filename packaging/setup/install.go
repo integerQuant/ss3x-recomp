@@ -49,7 +49,11 @@ func readBundle(file *os.File) (bundle, error) {
 	if err != nil {
 		return bundle{}, err
 	}
-	b := bundle{files: archive.File}
+	return validateBundle(archive.File)
+}
+
+func validateBundle(files []*zip.File) (bundle, error) {
+	b := bundle{files: files}
 	seen := map[string]bool{}
 	for _, entry := range b.files {
 		name := entry.Name

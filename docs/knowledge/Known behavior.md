@@ -7,6 +7,7 @@ still requires investigation before removing its guard.
 
 ## Corrections by subject
 
+- [Widescreen Message Center](presentation/HUD%20and%20frontend.md#message-center)
 - [Course entry, Lodge and rider timing](behavior/Course%20entry%20and%20rider%20timing.md)
 - [Host and installation fixes](behavior/Host%20and%20installation%20fixes.md)
 - [Presentation and audio fixes](behavior/Presentation%20and%20audio%20fixes.md)
@@ -16,6 +17,25 @@ still requires investigation before removing its guard.
 - [Authorized corrections](behavior/Authorized%20corrections.md)
 - [Cancellation and shutdown](behavior/Cancellation%20and%20shutdown.md)
 - [Input and pause fixes](behavior/Input%20and%20pause%20fixes.md)
+
+## v0.3.5 work
+
+- [Setup updates from stable releases](host/Native%20installation.md#update-setup)
+- [Widescreen Message Center](presentation/HUD%20and%20frontend.md#message-center)
+
+- [Exit Replay crash at the final checkpoint](replay/Replay%20UI.md#exiting-at-the-finish) and [widescreen Replay Menu](replay/Replay%20UI.md#replay-menu-backdrop)
+- [Replay hanging at the finish](behavior/Course%20entry%20and%20rider%20timing.md#launch-time-results) and [LT and RT skips](replay/Seek%20and%20recovery.md#skipping-between-checkpoints)
+- [Next Event, records navigation, save prompts and Settings](behavior/Presentation%20and%20audio%20fixes.md#single-event-results-and-settings)
+- [Transport crash, goal lists and Single Event selection](behavior/Presentation%20and%20audio%20fixes.md#transport-and-single-event-navigation)
+
+- [Career purchases and playlist navigation](behavior/Presentation%20and%20audio%20fixes.md#career-purchases-and-playlist-navigation)
+- [Full-height riding after declining the Lodge](behavior/Presentation%20and%20audio%20fixes.md#declining-the-lodge)
+
+- [Sold-out gear, attribute previews and widescreen dialogs](behavior/Course%20entry%20and%20rider%20timing.md#sold-out-gear-and-attribute-previews)
+- [Ubertrick Setup prompts and controller labels](input/Controller%20mappings.md#ubertrick-setup)
+- [Lodge purchases, save dialogs and Session restarts](behavior/Course%20entry%20and%20rider%20timing.md#lodge-purchases-after-restart)
+- [Career rider and radio after a Lodge visit](behavior/Course%20entry%20and%20rider%20timing.md#career-profiles-in-the-lodge)
+- [Selected key on the on-screen keyboard](behavior/Input%20and%20pause%20fixes.md#on-screen-keyboard)
 
 ## v0.3.4 work
 

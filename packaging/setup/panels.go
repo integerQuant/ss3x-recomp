@@ -190,6 +190,12 @@ func (c *canvas) button(s *setup, b button, active bool) {
 		label = "Play"
 	case cancel:
 		label = "Cancel"
+	case checkSetup:
+		label = "Check for updates"
+	case next:
+		if s.page == setupUpdate {
+			label = "Update Setup"
+		}
 	case retrySteam:
 		label = "Retry Steam"
 	}
@@ -218,8 +224,12 @@ func (c *canvas) button(s *setup, b button, active bool) {
 
 func (c *canvas) paint(s *setup) {
 	draw.Draw(c.image, c.image.Bounds(), c.landscape, image.Point{}, draw.Src)
-	c.steps(s.page, s.bundle.remix, s.choice.update)
-	headline := []string{"Install or update", "Where to install?", "Choose your look", "Installing " + product, "Ready to ride"}[s.page]
+	if s.page == setupUpdate {
+		c.text(400, 68, 16, blue, "GITHUB    /    "+repository)
+	} else {
+		c.steps(s.page, s.bundle.remix, s.choice.update)
+	}
+	headline := []string{"Install or update", "Where to install?", "Choose your look", "Installing " + product, "Ready to ride", "Installer updates"}[s.page]
 	if s.page == style && !s.bundle.remix {
 		headline = "Review setup"
 	}
@@ -236,6 +246,40 @@ func (c *canvas) paint(s *setup) {
 	switch s.page {
 	case disc:
 		c.text(400, 187, 17, muted, "For a new game, select your USA retail Xbox ISO.")
+		c.text(400, 213, 15, blue, "Setup v"+release+"    /    "+repository)
+	case setupUpdate:
+		c.text(400, 187, 17, muted, "Stable Classic releases for this platform")
+		c.round(400, 218, 512, 145, 12, ice)
+		c.text(422, 250, 15, blue, "Current installer")
+		c.text(422, 277, 18, navy, "v"+release)
+		c.box(422, 295, 468, 1, 0xc1d4e0)
+		status := "No newer version available"
+		if s.available.tag != "" {
+			status = fmt.Sprintf("Available    %s    /    %.1f MiB", s.available.tag, float64(s.available.asset.Size)/(1<<20))
+		}
+		if s.fetch != nil {
+			status = "Checking GitHub for updates…"
+			if s.available.tag != "" {
+				status = "Downloading and verifying " + s.available.tag + "…"
+			}
+			if s.stopping {
+				status = "Cancelling…"
+			}
+			c.progress()
+		}
+		c.text(422, 334, 18, navy, status)
+		if s.fetch == nil {
+			if s.available.tag == "" {
+				c.text(400, 407, 16, muted, "Go back to install or update your game.")
+			} else {
+				note := "Setup will replace this installer and reopen."
+				if s.bundle.remix {
+					note = "Classic opens separately. Your Remix installer stays."
+				}
+				c.text(400, 400, 16, navy, note)
+				c.text(400, 428, 16, muted, "To update your game, choose Update existing game.")
+			}
+		}
 	case folder:
 		c.text(400, 187, 17, muted, "Pick a writable location with at least "+space+" free.")
 		if requestSteam == nil {
@@ -300,16 +344,11 @@ func (c *canvas) paint(s *setup) {
 			}
 			c.text(445, y+6, 18, shade, line)
 		}
-		c.round(400, 405, 512, 8, 4, ice)
-		pos := int(time.Now().UnixMilli() / 4 % 800)
-		if pos > 400 {
-			pos = 800 - pos
-		}
-		c.round(400+pos, 405, 112, 8, 4, orange)
+		c.progress()
 	case complete:
 		message := "Your portable installation is complete."
 		if s.choice.update {
-			message = "Your portable game is up to date."
+			message = "Your portable game was updated to v" + release + "."
 		}
 		c.text(400, 187, 17, muted, message)
 		c.round(400, 225, 512, 122, 12, ice)
@@ -350,4 +389,13 @@ func (c *canvas) paint(s *setup) {
 		active := s.hover == b.id || (s.hover == none && s.focus == b.id)
 		c.button(s, b, active)
 	}
+}
+
+func (c *canvas) progress() {
+	c.round(400, 405, 512, 8, 4, ice)
+	pos := int(time.Now().UnixMilli() / 4 % 800)
+	if pos > 400 {
+		pos = 800 - pos
+	}
+	c.round(400+pos, 405, 112, 8, 4, orange)
 }

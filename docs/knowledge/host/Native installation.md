@@ -4,7 +4,7 @@ A new installation requires a USA retail Xbox ISO. Updates reuse the installed d
 
 ## Portable setup
 
-The [v0.3.4 installers](https://github.com/integerQuant/ss3x-recomp/releases/tag/v0.3.4)
+The [v0.3.5 installers](https://github.com/integerQuant/ss3x-recomp/releases/tag/v0.3.5)
 are unsigned Classic builds. They contain no game package, Remix art or
 remastered font. Keep [custom builds](../../build.md#portable-setup-previews)
 with private artwork local. Check your download against `SHA256SUMS` with
@@ -14,6 +14,38 @@ with private artwork local. Check your download against `SHA256SUMS` with
 | --- | --- | --- |
 | Windows x64 | `ss3x-recomp-Setup-Windows-x64.exe` | `ss3x-recomp.exe` |
 | Arch Linux or SteamOS x64 | `ss3x-recomp-Setup-Linux-x64.run` | `ss3x-recomp` |
+
+### Update Setup
+
+In builds with **Check for updates**, keep Setup in a writable folder.
+Use that button on the welcome screen to see the latest stable Classic
+release for your platform. Confirm **Update Setup** to download it.
+The wizard replaces itself and reopens. Select **Update existing game**
+to apply the new runtime to a portable folder. The two actions are separate.
+The v0.3.4 and earlier installers need a manual download to get this feature.
+
+- `--check-for-updates` checks the version without downloading an installer.
+- `--self-update` saves the newer installer and prints its path. It does
+  not launch the wizard or touch a game folder.
+- Private Remix builds save a versioned Classic installer alongside the
+  original. An existing file at that destination blocks replacement.
+- Offline installation, verification and game updates still work without
+  a release check. A cancelled or failed download leaves Setup in place.
+
+The [release client](../../../packaging/setup/releases.go) trusts the
+[project's releases](https://github.com/integerQuant/ss3x-recomp/releases)
+over HTTPS. It accepts only a newer stable `vX.Y.Z` tag and the exact
+platform asset. The download must match the length and SHA-256 digest
+in GitHub's [release metadata](https://docs.github.com/en/rest/releases/assets).
+Only GitHub's release asset host can receive a download redirect.
+Setup checks the archive before replacement. These checks rely on GitHub
+and the repository's release permissions. There is no independent publisher
+signature.
+
+On Linux, Setup renames the verified file into place. If Windows locks the
+running image, Setup moves the old file aside and restores it on failure.
+If deletion stays blocked, a copy with an `.old-` suffix can remain beside
+the installer.
 
 ### Update an existing game
 

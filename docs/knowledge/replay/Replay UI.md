@@ -17,6 +17,34 @@ The real loader owns the selected stream, validates its participants, constructs
 the roster and publishes the Replay before releasing the file buffer. No flag,
 recording, input, saved file or UI selection is manufactured for this integration.
 
+## Exiting at the finish
+
+The last checkpoint of a 60 Hz Launch Time recording stored the finish
+sequence. Skipping to it restored that state directly. Exit Replay then
+stopped the title with a busy error because shutdown rejected the finish
+state even after its script and camera work had ended.
+
+The [game module](../../../src/game/gameplay/session/production_game_module.c)
+now accepts the finish and results states once their owners have released
+them. [Component checks](../../../tests/native/gameplay/test_results_return.c)
+cover states 5, 7 and 12, including pending cancellation, script and audio
+work. Only state 5 has a confirmed in-game exit at a restored checkpoint.
+
+On desktop Linux, manual Replay returned to standings after saving to an
+empty slot. After reloading that recording and playing to the end, two LT
+presses rewound to the start and two RT presses reached the last checkpoint.
+Changing camera, toggling the timeline and choosing Exit Replay returned to
+Press Start. Closing the window at the same checkpoint with the menu open
+also succeeded. The copied profile and both Replay files stayed unchanged.
+
+## Replay Menu backdrop
+
+The Xbox menu places its shade three units below the top edge. The
+[widescreen renderer](../../../src/game/frontend/ui/mesh.c) missed that
+rectangle and left both sides bright in live and saved playback. It now
+accounts for the offset when fitting the shade to the viewport. A saved
+Replay at 1280 × 800 showed full coverage with the menu still centered.
+
 ## Ownership and return
 
 [The context](../../../src/game/gameplay/ui/replay_ui.c) retains its

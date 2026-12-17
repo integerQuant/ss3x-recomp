@@ -226,7 +226,9 @@ int ssx3_game_services_song_profile_unlocked(struct ssx3_game_services_owner *ow
 int ssx3_game_services_song_purchase(struct ssx3_game_services_owner *owner,unsigned player,unsigned character,unsigned song,int debit,int32_t *credit,int *error)
 {
  if(!credit||song>=64){if(error)*error=EINVAL;return 0;}struct ssx3_character_settings *s;if(!song_profile(owner,player,character,&s,error))return 0;
- s->detail[16+song/32]|=UINT32_C(1)<<(song%32);if(debit&&player<2)s->progress[0]-=UINT32_C(5000);
+ uint32_t bit=UINT32_C(1)<<(song%32);
+ if((s->detail[16+song/32]&bit)||(debit&&player<2&&(s->progress[0]<5000||s->progress[0]>INT32_MAX))){*error=EINVAL;return 0;}
+ s->detail[16+song/32]|=bit;if(debit&&player<2)s->progress[0]-=UINT32_C(5000);
  uint32_t result=player<2?s->progress[0]:0;memcpy(credit,&result,4);return 1;
 }
 int ssx3_game_services_rider_name(struct ssx3_game_services_owner *owner,unsigned player,const char *name,int *error)

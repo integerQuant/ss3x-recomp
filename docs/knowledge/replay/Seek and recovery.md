@@ -2,6 +2,24 @@
 
 [Replay](Replay.md)
 
+## Skipping between checkpoints
+
+After a timed seek, the input cursor points one tick past the restored
+checkpoint. Looking up the previous checkpoint using the raw cursor meant
+LT could restore the same frame on every press. RT could skip an adjacent
+checkpoint. The [timeline](../../../src/game/replay/replay_timeline.c)
+compares each checkpoint in cursor units and chooses the first strictly
+later or last strictly earlier position. Standard recordings use the
+checkpoint tick directly. The frame reserved for returning to the live
+game is never a skip destination.
+
+The [input check](../../../tests/native/input/test_input_delivery.c)
+covers both cursor conventions, adjacent checkpoints, gaps and boundaries.
+On Linux at 1280 × 800 and 90 Hz physics, LT and RT moved repeatedly between
+the start, tunnel, finish approach and final frame of a saved Launch Time
+run. LT also worked after normal playback reached the end. All nine
+camera selections were accessible. The copied save files stayed unchanged.
+
 ## Timed seek and recovery
 
 PC12h connects the [timeline](../../../src/game/replay/replay_timeline.c)

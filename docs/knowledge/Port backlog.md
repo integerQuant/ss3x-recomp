@@ -122,9 +122,11 @@ The [implementation gap audit](Implementation%20gaps.md) distinguishes native co
 ## Release preparation
 
 - [ ] L1 — **Partial.** Check reproducibility of [installer CI artifacts](../build.md#continuous-integration) across clean runners and local builds. Reconcile the Vulkan driver and library versions with the recorded host before claiming a reproducible build. Preserve the original evidence.
+- [ ] L2a — Verify [Setup updates](host/Native%20installation.md#update-setup) on native Windows and SteamOS Desktop Mode. Check reopening, read-only folders, interrupted downloads and Windows file locks.
 - [ ] L2 — **Partial.** [Portable updates](host/Native%20installation.md#update-an-existing-game) preserve player files and artwork under the instance lock. Check interrupted upgrades on native Windows and SteamOS. Plan separate media repair, removal of obsolete runtime files and optional artwork changes.
 - [ ] L3 — **Open.** Review signing and supported configurations. Keep public downloads Classic only and retain dependency notices. Resolve which artwork must be generated locally from player media.
 - [ ] L6 — Verify [course entry and pacing](Work%20checklist.md#steam-deck-reliability) on Steam Deck after local fixes. Compare the same camera, course and display settings. Include the countdown handoff, short Career transition and connected routes with an earned profile.
+- [ ] L6a — Check [Lodge returns](behavior/Course%20entry%20and%20rider%20timing.md#career-profiles-in-the-lodge) and keyboard focus on Deck with an existing Career save. If the radio drops out, compare the course audio profile with the audible output.
 - [x] L7 — Keep [Launch Time results](behavior/Course%20entry%20and%20rider%20timing.md#launch-time-results) active across Replay wraps and finish cleanup on window close.
 - [ ] L8 — Check [spin recovery](behavior/Racing%20and%20Replay%20fixes.md#spin-recovery-and-rider-stutter) and [switch landings](behavior/Racing%20and%20Replay%20fixes.md#sideways-slide-at-touchdown) on Deck at both rates and compare [chained Über tricks](behavior/Racing%20and%20Replay%20fixes.md#chained-uber-tricks) on Pro and on a physical controller. Capture the inputs if a rider reverses abruptly.
 - [ ] L8a — Check [moving scenery](gameplay/Gameplay%20frames.md#moving-scenery) on Deck across courses, including props with multiple parts and props that use separate draw paths.
@@ -136,6 +138,31 @@ Add discoveries here or to the active checklist, link dependencies and commit up
 
 ## Observed frontend presentation
 
+- [ ] Check [Lodge purchases](behavior/Course%20entry%20and%20rider%20timing.md#lodge-purchases-after-restart)
+  and Session restarts at 60 Hz on Deck using a copy of a Career save.
+  Check 16:9 purchase, overwrite and Options dialogs on Windows.
+- [ ] Check [Transport and Single Event](behavior/Presentation%20and%20audio%20fixes.md#transport-and-single-event-navigation) on Deck and Windows, including
+  the [post-event map](behavior/Presentation%20and%20audio%20fixes.md#single-event-results-and-settings). Verify B on Save Records and the occupied slot prompts
+  with Steam Input and at 16:9 on Windows. Compare a peak at the exact earnings goal with the
+  summary, then switch from platinum Freeride goals to an unfinished peak.
+- [ ] Check camera clearance approaching the Launch Time finish along the edge of
+  the course. Foliage crossed the center of Mid-cam for roughly 0.4 seconds
+  on a saved 90 Hz run. A second live run took a different line and cleared it.
+  Web-cam also lost sight of the rider behind trees near the Launch Time
+  tunnel at 60 Hz. Compare both lines on Xbox before changing the camera.
+- [ ] Check [Replay finish and skip controls](replay/Seek%20and%20recovery.md#skipping-between-checkpoints)
+  on Deck and Windows and with an original Xbox recording. Check
+  [shutdown](replay/Replay%20UI.md#exiting-at-the-finish) during the transition
+  to results and at standings with the game running.
+- [ ] Check [playlist editing](behavior/Presentation%20and%20audio%20fixes.md#career-purchases-and-playlist-navigation) on Deck. Listen for song previews,
+  resume playback after Back and check the No DJ mix. Verify [both Lodge exits](behavior/Presentation%20and%20audio%20fixes.md#declining-the-lodge)
+  at 1280×800 with Steam Input.
+- [ ] Check [Ubertrick Setup](input/Controller%20mappings.md#ubertrick-setup)
+  with Steam Input on Deck. Compare both preset prompts with actual grabs
+  and check trigger labels in other supported languages where available.
+- [ ] Check the [Message Center](presentation/HUD%20and%20frontend.md#message-center)
+  on Deck with earned messages. Check long subjects and the three footer
+  prompts without deleting any messages.
 - [x] Correct shared Peak/Mode/Event panel visibility through actual context-owned
   screen lookup; normal title forward/back/reopen navigation renders separate panels.
   Gameplay-map info/confirmation qualification stays with the gameplay checkpoint.

@@ -676,10 +676,14 @@ int ssx3_game_services_uber_purchase(struct ssx3_game_services_owner *owner,unsi
 {
  if(!remaining||!error)return 0;const struct ssx3_game_uber_choice *table=NULL;unsigned count=0;struct ssx3_character_option *option=NULL;
  if(!ssx3_game_services_uber_options(owner,player,group,&table,&count,&option,error))return 0;
- if(character>=10||choice>=count){*error=EINVAL;return 0;}
+ if(character>=10||choice>=count||table[choice].cost!=price){*error=EINVAL;return 0;}
  struct ssx3_character_process *c=NULL;if(!ssx3_game_services_characters(owner,&c,error))return 0;
- uint32_t *credit=&c->profiles[player][character].progress[0];*credit-=price;memcpy(remaining,credit,sizeof *remaining);
- option->available&=(uint16_t)~(UINT32_C(1)<<(choice&31));return 1;
+ uint16_t bit=(uint16_t)(1u<<choice);
+ uint32_t *credit=&c->profiles[player][character].progress[0];
+ if(c->selections[c->active_selections[player]].character!=(int)character||
+    !(option->unlocked&option->available&bit)||*credit>INT32_MAX||*credit<price){*error=EINVAL;return 0;}
+ *credit-=price;memcpy(remaining,credit,sizeof *remaining);
+ option->available&=(uint16_t)~bit;option->selected=(uint8_t)choice;return 1;
 }
 
 /* 4AB70 searches the six actual mapped entries by the player flag. It does

@@ -93,6 +93,27 @@ cover both shapes and 4:3.
 The [event menu shutdown](../behavior/Scene%20and%20menu%20fixes.md#closing-from-event-selection)
 uses the live renderer to retire map textures.
 
+## Message Center
+
+The inbox and reader kept their 4:3 widths on wider screens. The reader
+left the edges undimmed and exposed part of the inbox footer. Dark header
+text also made sender and subject hard to read.
+
+On widescreen, the [inbox and reader](../../../src/game/gameplay/hud/message_center.c)
+use the [menu margin](../../../src/game/frontend/menus/menu_layout.h) to
+space the columns and wrap text. Folder icons and scroll arrows follow
+the sender column. The reader expands its frame while preserving the
+corners, uses white labels and shades the full display. Opening it hides
+the inbox rows and prompts until the reader closes. The original 4:3
+positions and type sizes are preserved.
+
+Linux checks covered Pause → Messages in English with Remix at 1280 × 800
+and Classic at 1920 × 1080. Both showed aligned folder rows and a readable
+FAQ, then restored the list and returned to Pause. The 16:10 check also
+covered scrolling and the 16:9 check covered switching folders. The layout
+test covers column offsets at 4:3, 16:10 and 16:9. Physical Deck testing
+and the delete prompt for earned messages remain open.
+
 ## Widescreen HUD spacing
 
 The gameplay camera expands the 640 × 480 canvas by 40 units per side. After

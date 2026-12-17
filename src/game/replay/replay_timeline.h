@@ -44,6 +44,7 @@ int ssx3_native_replay_timeline_frame(struct ssx3_native_replay *,struct ssx3_na
 int ssx3_native_replay_timeline_stop_continue(struct ssx3_native_replay *,struct ssx3_native_gameplay_state *,const void *,int *,int *);
 int ssx3_native_replay_timeline_stop_retained(const struct ssx3_native_replay *,const struct ssx3_native_gameplay_state *,const void *);
 int ssx3_native_replay_timeline_stop(struct ssx3_native_replay *,struct ssx3_native_gameplay_state *,int *);
+struct ssx3_replay_frame *ssx3_native_replay_skip_target(const struct ssx3_native_replay *,int forward);
 int ssx3_native_replay_skip_simulation(const struct ssx3_native_replay *);
 int ssx3_native_replay_select_frame(struct ssx3_native_replay *,struct ssx3_replay_frame *);
 int ssx3_native_replay_seek_frame(struct ssx3_native_replay_seek *,struct ssx3_native_replay *,struct ssx3_native_gameplay_state *,struct ssx3_renderer *,struct ssx3_native_sound_context *,int *);

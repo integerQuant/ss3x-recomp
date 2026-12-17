@@ -1,5 +1,29 @@
 # Patch notes
 
+## v0.3.5
+
+### Portable installer
+
+- Download this installer once if you have v0.3.4 or earlier. For future versions, choose **Check for updates** and then **Update Setup**. Setup checks the latest stable Classic release from this repository, verifies its size and SHA-256 digest, and reopens.
+- To update the game, close it, back up `userdata`, choose **Update existing game** and select the folder containing `portable.txt`. Your game data, saves, settings, artwork and shortcuts stay in place. No ISO is needed for updates.
+- The new terminal options are `--check-for-updates` and `--self-update`. Offline installation and `--update` still work without a network connection.
+
+### Career and menus
+
+- Fixed crashes in Transport and when restarting from **Session → Top of run**. Preserved the selected Career rider and Radio BIG after Lodge visits.
+- Fixed purchase and save prompts, equipped outfit previews after loading, sold-out gear, attribute previews and cash overflow at the maximum balance.
+- Improved widescreen Messages, Lodge and save dialogs. Restored the keyboard selection highlight and corrected Ubertrick Setup prompts.
+- Fixed Single Event course selection, **Next Event**, records navigation and Settings overlays. Improved playlist navigation.
+
+### Replay
+
+- Kept playback controls available at the finish and fixed repeated LT and RT checkpoint skips.
+- Fixed a crash when exiting after jumping to the final checkpoint. The Replay Menu now shades the full widescreen view.
+
+### Known limitations
+
+Trees can briefly obscure the rider in Launch Time replay cameras. Native Windows and Steam Deck testing remains open.
+
 ## v0.3.4
 
 ### Update an existing game

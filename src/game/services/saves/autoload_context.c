@@ -837,7 +837,7 @@ int ssx3_save_context_base_resume_update(struct ssx3_save_context_base *base,int
   }
   base->ui_update_stage=5;
  }
- if(base->ui_update_stage==5){if(base->popup_refresh&&!refresh_progress_message(base,error))return 0;base->ui_update_stage=6;}
+ if(base->ui_update_stage==5){if(base->popup_refresh&&base->popup_code==22&&!refresh_progress_message(base,error))return 0;base->ui_update_stage=6;}
  if(base->ui_update_stage==6){
   if(!base->derived_ops->status_64){*error=ENOTSUP;return 0;}
   if(!base->derived_ops->status_64(base,error))return 0;base->ui_update_stage=7;

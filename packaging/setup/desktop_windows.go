@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
 	"unsafe"
 )
@@ -147,4 +148,30 @@ func loadSDL(b bundle) (uintptr, func(), error) {
 		return uintptr(lib), func() { syscall.FreeLibrary(lib); os.RemoveAll(dir) }, nil
 	}
 	return 0, nil, errors.New("missing SDL2.dll in installer")
+}
+
+func openSetup(path string) (*os.File, error) {
+	h, err := syscall.CreateFile(wide(path), syscall.GENERIC_READ, syscall.FILE_SHARE_READ|syscall.FILE_SHARE_DELETE, nil, syscall.OPEN_EXISTING, syscall.FILE_ATTRIBUTE_NORMAL, 0)
+	if err != nil {
+		return nil, err
+	}
+	return os.NewFile(uintptr(h), path), nil
+}
+
+func replaceSetup(src, dest string) error {
+	if err := os.Rename(src, dest); err == nil {
+		return nil
+	}
+	previous := dest + ".old-" + strings.TrimPrefix(filepath.Base(filepath.Dir(src)), ".ss3x-setup-")
+	if err := publish(dest, previous); err != nil {
+		return err
+	}
+	if err := publish(src, dest); err != nil {
+		if rollback := publish(previous, dest); rollback != nil {
+			return fmt.Errorf("could not restore Setup. Original saved at %s: %w", previous, errors.Join(err, rollback))
+		}
+		return err
+	}
+	os.Remove(previous)
+	return nil
 }

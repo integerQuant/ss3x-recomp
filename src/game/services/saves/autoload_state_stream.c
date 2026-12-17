@@ -19,6 +19,7 @@ static int commit_prefix(struct ssx3_autoload_state_stream *stream)
    }
    stream->crc_declined=1;return EBADMSG;
   }
+  stream->process->profile_reset_pending=1;
   stream->committed=1;
  }
  return 0;

@@ -5,6 +5,7 @@
 #include "frontend/options/video_layout.h"
 #include "frontend/ui/first_state_context.h"
 #include "frontend/ui/sprite.h"
+#include "frontend/ui/text.h"
 #include <math.h>
 #include <SDL.h>
 #include <errno.h>
@@ -44,6 +45,12 @@ static int menu_snow(void)
 
 static int video_layout(void)
 {
+ struct ssx3_ui_text heading={0};
+ ssx3_ui_text_bind_node(&heading);
+ heading.object.position[0]=68.0f;heading.object.position[1]=43.0f;
+ if(!ssx3_ui_screen_heading(&heading.object))return __LINE__;
+ heading.object.position[1]=407.0f;
+ if(ssx3_ui_screen_heading(&heading.object))return __LINE__;
  static const uint32_t sizes[][2]={{1280,960},{1920,1200},{1920,1080}};
  float prior=0.0f;
  for(unsigned i=0;i<3;i++){
@@ -52,8 +59,22 @@ static int video_layout(void)
   float span=layout.right-layout.left;
   if(!i&&(layout.left!=70.0f||span!=522.0f||layout.value_x!=378.0f||layout.help_width!=326.0f))return __LINE__;
   float margin=ssx3_widescreen_margin(width,height);
+  if(ssx3_fe_prompt_offset(SSX3_OV_SAVE_REPLAY,0x09cbb693,margin)!=0.0f||
+     ssx3_fe_prompt_offset(0x5380,0x09cb6f33,margin)!=ssx3_fe_menu_right(margin))return __LINE__;
+  float edge=ssx3_fe_message_edge(margin),subject=ssx3_fe_message_column(0x0ebe40d3,margin);
+  float from=ssx3_fe_message_column(0x059d35c3,margin);
+  if(from!=-edge||from!=ssx3_fe_message_column(0x062b9005,margin)||
+     subject!=ssx3_fe_message_column(0x01cc2a45,margin)||
+     from!=ssx3_fe_message_column(0x075c9ab3,margin)||from!=ssx3_fe_message_column(0x0902a8d3,margin)||
+     from!=ssx3_fe_message_column(0x068986c0,margin)||from!=ssx3_fe_message_column(0x0985bbde,margin)||
+     from!=ssx3_fe_menu_offset(SSX3_FE_MESSAGE_LIST,0x03253174,margin)||
+     edge!=ssx3_fe_menu_offset(SSX3_FE_MESSAGE_LIST,0x09cbb693,margin)||
+     (!i&&(edge!=0||subject!=0))||(i&&(edge<=0||edge>=margin||from>=subject||subject>=0)))return __LINE__;
   float menu=ssx3_fe_menu_offset(0x08065fde,0x53c55,margin);
   float pause=ssx3_fe_menu_offset(0x05a57e05,0x53c55,margin);
+  struct ssx3_fe_badge_layout badge=ssx3_fe_menu_badge(margin);
+  float title=65.0f+ssx3_fe_menu_heading(margin,1);
+  if((!i&&title!=65.0f)||(i&&(badge.x+badge.width>=title||badge.y+badge.height>=78.0f)))return __LINE__;
   float list=ssx3_fe_menu_offset(0x5380,0x00535a23,margin);
   float map=ssx3_fe_menu_offset(0x5380,0x0ba2533b,margin);
   if(map!=ssx3_fe_menu_offset(0x5380,0x0328a1dc,margin)||map!=ssx3_fe_menu_offset(0x5380,0x0a3f5134,margin)||

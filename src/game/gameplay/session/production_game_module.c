@@ -523,6 +523,19 @@ static struct ssx3_native_game_state_result ready(struct ssx3_native_game_state 
  ssx3_ui_locale_release_loan(&g->timer->text);ssx3_ui_fonts_release_loan(&g->timer->font);
  g->timer->flags=0;g->timer->elapsed=0.0f;r.value=1;return r;
 }
+int ssx3_gameplay_state_ready_to_stop(const struct ssx3_native_gameplay_state *g)
+{
+ if(!g||g->state_service.entry_incomplete||ssx3_gameplay_pause_transition_retained(g))return 0;
+ if(!g->state_service.current_present)return 1;
+ switch(g->state_service.current){
+ case 1:case 2:case 3:case 4:case 6:case 10:case 13:case 14:case 15:case 16:return 1;
+ case 5:return !g->cancellations.five.active;
+ case 7:return !g->state_seven.script_owned&&!g->state_seven.script_pending;
+ case 11:return g->course_phase.transport_loan||ssx3_gameplay_course_phase_from_ride(g);
+ case 12:return !g->state_twelve.entry_stage;
+ default:return 0;
+ }
+}
 /* CC650 through CC98D. Cursors own already committed effects, including
  * native partial failures. The existing loader close is the real ordered
  * CC68F..CC96D graph; it keeps every parent until the child consumes it. */
@@ -578,11 +591,8 @@ static struct ssx3_native_game_state_result stop_step(struct ssx3_native_game_st
    if(!child.completed){r.native_error=e?e:EBUSY;*pending=e==EBUSY||e==EAGAIN;return r;}}
  }
  if(!m->stop_stage){
-  if(g->state_service.module_snapshot_active||g->restart_request.owner||g->course_restart.owner||ssx3_gameplay_map_contexts_active(g)||ssx3_gameplay_pause_transition_retained(g)||g->activation.stage||g->state_two.active||g->state_three.stage||g->state_three_update.stage||
-     (g->state_service.current_present&&g->state_service.current!=10&&g->state_service.current!=1&&g->state_service.current!=2&&g->state_service.current!=3&&g->state_service.current!=4&&g->state_service.current!=6&&
-      !(g->state_service.current==11&&g->course_phase.transport_loan)&&!ssx3_gameplay_course_phase_from_ride(g)&&
-      g->state_service.current!=13&&g->state_service.current!=14&&g->state_service.current!=15&&g->state_service.current!=16)||
-     g->update_frame.stage||g->update_frame.error||g->state_service.entry_incomplete||g->simulation_frame.stage||g->simulation_frame.error||
+  if(g->state_service.module_snapshot_active||g->restart_request.owner||g->course_restart.owner||ssx3_gameplay_map_contexts_active(g)||!ssx3_gameplay_state_ready_to_stop(g)||g->activation.stage||g->state_two.active||g->state_three.stage||g->state_three_update.stage||
+     g->update_frame.stage||g->update_frame.error||g->simulation_frame.stage||g->simulation_frame.error||
      (g->replay&&(g->replay->recording_pending||g->replay->recording_frame_error))||
      g->stream_frame.stage||g->stream_frame.error||g->ui_frame.stage||g->message_sound.stage||
      g->pause_frame.stage||g->pause_frame.context||g->pause_frame.stack_owned||g->pause_frame.sound||g->pause_profile||g->pause_audio_menu||g->pause_request_menu||

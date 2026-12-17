@@ -315,7 +315,7 @@ static int begin_actor(struct ssx3_menu_actor *actor,const struct ssx3_menu_acto
  static const uint32_t masks[10]={1,4,32,2,8,256,512,128,16,64};
  int32_t group=actor->requested_asset_group,category=actor->asset_category;
  uint8_t mode=actor->requested_mode;
- if(group==actor->asset_group&&mode==actor->current_mode)return 1;
+ if(!actor->equipment_changed&&group==actor->asset_group&&mode==actor->current_mode)return 1;
  if(group<0||group>=10||category<0||category>=3){*error=EINVAL;return 0;}
  if(actor->asset_group>=0&&!ssx3_menu_actor_stop(actor,in->renderer)){*error=EIO;return 0;}
  struct ssx3_bolt_equipment *equipment=&in->characters->profiles[category][group].equipment;
@@ -329,7 +329,7 @@ static int begin_actor(struct ssx3_menu_actor *actor,const struct ssx3_menu_acto
  if(equipment->catalog->borrowers==UINT_MAX){*error=EOVERFLOW;return 0;}
  actor->catalog_loan=equipment->catalog;++actor->catalog_loan->borrowers;
  actor->asset_group=group;actor->asset_category=category;actor->current_mode=mode;
- actor->draw_visible=0;
+ actor->draw_visible=0;actor->equipment_changed=0;
  actor->requested_asset_group=-1;actor->requested_mode=0;
  actor->activation_requested=(uint8_t)(actor->activation_requested||actor->effects_visible);
  actor->effects_visible=0;memset(actor->state_flags,0,4);

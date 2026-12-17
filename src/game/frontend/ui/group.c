@@ -10,10 +10,17 @@
 #include <stdlib.h>
 static float header_rule_start(const struct ssx3_ui_screen *s,float offset)
 {
+ if(s&&s->asset_id==SSX3_FE_MAP_TEMPLATE){
+  const struct ssx3_ui_object *title=ssx3_ui_context_find(s->context,SSX3_FE_MAP_TITLE);
+  float bounds[4];
+  if(ssx3_ui_screen_heading(title)&&
+     ssx3_ui_text_line_bounds((const struct ssx3_ui_text *)title,bounds))
+   return bounds[2]-title->screen->root.position[0]+offset+18.0f;
+ }
  float start=0.0f;
  if(s)for(const struct ssx3_ui_object *o=s->first;o;o=o->next){
   float bounds[4];
-  if(ssx3_ui_screen_heading(o)&&ssx3_ui_text_is(o)&&
+  if(ssx3_ui_screen_heading(o)&&
      ssx3_ui_text_line_bounds((const struct ssx3_ui_text *)o,bounds)){
    float end=bounds[2]-s->root.position[0]+offset+18.0f;
    if(end>start)start=end;
@@ -30,9 +37,9 @@ static void draw(struct ssx3_ui_object *object,struct ssx3_renderer *renderer,
  uint32_t asset=object->screen?object->screen->asset_id:0;
  const struct ssx3_ui_object *badge=margin>0.0f&&(object->identifier==0x0a7f2263||object->identifier==0x0b626874)?
   ssx3_ui_screen_badge(object->screen):NULL;
- if(spread>0.0f&&asset!=0x05a57e05&&asset!=0x061777d3&&object->position[0]>=420.0f&&object->position[0]<=435.0f&&object->position[1]==370.0f&&
-    (object->identifier==UINT32_C(0x06196af3)||object->identifier==UINT32_C(0x0069acf4)||
-     object->identifier==UINT32_C(0x09cbb693)||object->identifier==UINT32_C(0x09cb6f33)))x+=spread;
+ int pause_prompts=asset==SSX3_FE_MESSAGE_LIST||asset==0x05a57e05||asset==0x061777d3;
+ if(spread>0.0f&&!pause_prompts&&object->position[0]>=420.0f&&object->position[0]<=435.0f&&object->position[1]==370.0f)
+  x+=ssx3_fe_prompt_offset(asset,object->identifier,margin);
  float edge=margin>0.0f&&asset==0x0cee25e5?
   ssx3_widescreen_margin(renderer->graphics->default_width,renderer->graphics->default_height)+15.0f:0.0f;
  if(edge&&object->identifier==0x093e3fd4)x+=edge;
@@ -64,6 +71,9 @@ static void draw(struct ssx3_ui_object *object,struct ssx3_renderer *renderer,
       struct ssx3_fe_badge_layout box=ssx3_fe_menu_badge(margin);
       child_x+=box.x-object->position[0]-child->position[0];
       child_y+=box.y-object->position[1]-child->position[1];
+      for(const struct ssx3_ui_object *p=object->parent;p&&p!=&object->screen->root;p=p->parent){
+       child_x-=p->position[0];child_y-=p->position[1];
+      }
       child->scale[0]=box.width/child->parameters[0];child->scale[1]=box.height/child->parameters[1];
      }else if(id==0x06884d63)child_x+=child->position[0]>400.0f?spread:left;
      if(id==0x0122a8e5&&asset==0x08065fde){
@@ -107,10 +117,31 @@ static void draw(struct ssx3_ui_object *object,struct ssx3_renderer *renderer,
       }
      }
     }
-    if(((asset==0x067aafb3||asset==0x063496a4)&&object->identifier==0x6894)||
+    if(asset==0x5380&&object->identifier==0x006cb894&&id==SSX3_FE_MAP_TITLE){
+     const struct ssx3_ui_object *header=ssx3_ui_context_find(object->screen->context,0x0b626874);
+     int has_badge=header&&header->screen&&header->screen->asset_id==SSX3_FE_MAP_TEMPLATE&&ssx3_ui_screen_badge(header->screen);
+     child_x+=ssx3_fe_menu_heading(margin,has_badge);
+    }else if(((asset==0x067aafb3||asset==0x063496a4)&&object->identifier==0x6894)||
        (asset==0x5380&&object->identifier==0x006cb894)||
        (asset==0x0cee25e5&&object->identifier==0x687))
      child_x+=ssx3_fe_menu_offset(asset,id,margin);
+    if(asset==SSX3_FE_MESSAGE_LIST&&object->identifier==0x0781a584)
+     child_x+=ssx3_fe_message_column(id,margin);
+    if(asset==SSX3_FE_MESSAGE_VIEW){
+     float inset=ssx3_fe_message_edge(margin);
+     if(object->identifier==0x077d5ae7&&(id==0x007b0b25||id==0x077e0099))child_x-=inset;
+     if(object->identifier==0x007b0b25){
+      if(id==0x0b0cfa42)child->scale[0]*=1.0f+2.0f*inset/522.0f;
+      else{
+       if(id==0x055c38c2||id==0x0004d95d||id==0x0ab90b04)child_x+=ssx3_fe_message_gap(margin);
+       child_y+=child->position[1]*(4.0f/15.0f)-3.0f;
+      }
+     }
+     if(object->identifier==0x0fb1f600||object->identifier==0x06196af3){
+      if(id==0x7e82||id==0x08cd0c23)child_x-=inset;
+      if(id==0x7e81||id==0x0b49fbd5)child_x+=inset;
+     }
+    }
     if(asset==0x0cee25e5){
      if(object->identifier==0x0bc2dfb5){
       if(id==0x6d41||id==0x072fdfb3)child_x+=edge;
@@ -123,7 +154,7 @@ static void draw(struct ssx3_ui_object *object,struct ssx3_renderer *renderer,
       child->scale[0]*=fit;child->scale[1]*=fit;
      }
     }
-    if((asset==0x05a57e05||asset==0x061777d3)&&object->parent&&
+    if(pause_prompts&&object->parent&&
        (object->parent->identifier==0x09cbb693||object->parent->identifier==0x09c562b3)){
      int icon=object->identifier==0x06196af3||object->identifier==0x0818b453;
      int label=object->identifier==0x0069acf4||object->identifier==0x0a79a234;
@@ -142,9 +173,9 @@ static void draw(struct ssx3_ui_object *object,struct ssx3_renderer *renderer,
      float ratio=margin*0.0021f;
      child_y+=(child_y+child->position[1]-80.0f)*ratio;child->scale[1]*=1.0f+ratio;
     }
-    if(object->identifier==0x05c5de78&&(asset==0x08065fde||asset==0x0c23e1a2||asset==0x0437fec5)){
+    if(object->identifier==0x05c5de78&&(asset==0x08065fde||asset==0x0c23e1a2||asset==SSX3_FE_MAP_TEMPLATE)){
      float extra=asset==0x08065fde?ssx3_fe_menu_split(margin)+margin*0.0015f*309.0f:0.72f*margin;
-     float ratio=(extra-left)/(asset==0x0437fec5?578.0f:518.0f);
+     float ratio=(extra-left)/(asset==SSX3_FE_MAP_TEMPLATE?578.0f:518.0f);
      child_x+=(child->position[0]-5.0f)*ratio;child->scale[0]*=1.0f+ratio;
     }
    }

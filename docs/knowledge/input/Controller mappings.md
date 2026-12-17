@@ -82,3 +82,20 @@ swap X and LT for the grab combinations and modifier in `data/config/input.map`.
 Pro uses the original grab expressions in `data/config/input2.map`.
 Both presets use White and Black for punches. The [controller options](../../../src/game/frontend/options/controller_options.c)
 select a scheme for each player. The launcher leaves that setting to the game.
+
+## Ubertrick Setup
+
+[Ubertrick Setup](../../../src/game/frontend/riders/rider_uber.c) treated
+normalized texture coordinates as pixel sizes. Button icons disappeared
+and each category change moved the next phrase farther right. The icons
+now use the authored height and texture aspect ratio. Instructions start
+from the measured text each time. Category and trick selection now show
+one highlight and one help message at a time.
+
+The Default controller diagram and grab prompts now follow the port's
+X and LT swap. The original instructions also mixed up several grab
+combinations. In English Classic on Linux at 1080p, Mute, Indy,
+Stalefish, Method, Nose and Tail matched the table on both presets.
+Repeated switches kept the whole instruction visible. Previewing Morgan
+Grinder, declining the purchase and choosing Done preserved the balance
+and equipped trick. The instructions were checked in menus only.

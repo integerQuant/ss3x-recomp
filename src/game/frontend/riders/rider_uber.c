@@ -101,20 +101,19 @@ static int activate(struct ssx3_ui_context *base,int *error)
  if(o->phase==3){if(!ssx3_fe_uber_camera_start(&o->frontend->camera,p->renderer->owner->world)){*error=ERANGE;return 0;}
   uint32_t fov_bits=UINT32_C(0x3edf66f3);memcpy(&o->frontend->camera.projection[0],&fov_bits,4);o->phase=4;}
  if(o->phase==4){if(!ssx3_native_game_audio_set_mode(p->audio,5,error))return 0;o->phase=5;}
- if(o->phase==5){visible(o,"cost_num",0);visible(o,"cost_text",0);visible(o,"have_num",0);visible(o,"have_text",0);visible(o,"btext5",0);visible(o,"xby",0);o->phase=6;}
  return 1;
 }
 /* 8A280, 1A9350 and 1AC450: admitted texture dimensions and actual
  * localized text/parent positions, rather than baked button sizes. */
-static int icon(struct ssx3_fe_rider_uber *o,struct ssx3_ui_object *v,const char *image,float scale,int *error)
+static int icon(struct ssx3_fe_rider_uber *o,struct ssx3_ui_object *v,const char *image,int *error)
 {
  if(!v||!v->definition||v->definition->node_kind!=1){*error=EINVAL;return 0;}
  struct ssx3_ui_sprite *sprite=(void *)v;if(image){if(!texture(o,v,image,error))return 0;}else{sprite->texture=NULL;sprite->fallback_texture_selector=-1;}
  if(!sprite->texture){ssx3_ui_object_set_visible(v,0);return 1;}
- const float *c=sprite->texture->coordinate;float extent[3];
- if(v->node_ops->extent)v->node_ops->extent(v,extent);else memcpy(extent,v->parameters,sizeof extent);
- extent[0]=ssx3_native_original_mul3_f32(ssx3_native_original_sub_f32(c[2],c[1]),scale,0.5f);
- extent[1]=ssx3_native_original_mul3_f32(ssx3_native_original_sub_f32(c[3],c[0]),scale,0.5f);
+ const float *c=sprite->texture->coordinate;
+ float width=c[2]-c[1],height=c[3]-c[0];
+ if(width<=0||height<=0){*error=EINVAL;return 0;}
+ float extent[3]={16.0f*width/height,16.0f,0};
  ssx3_ui_node_set_extent(v,extent);ssx3_ui_object_set_visible(v,1);return 1;
 }
 static int text_size(struct ssx3_fe_rider_uber *o,struct ssx3_ui_object *v,float size[2],int *error)
@@ -127,28 +126,37 @@ static int text_size(struct ssx3_fe_rider_uber *o,struct ssx3_ui_object *v,float
 }
 static void absolute_position(const struct ssx3_ui_object *v,float out[3])
 {memcpy(out,v->position,3*sizeof(float));for(v=v->parent;v;v=v->parent)for(unsigned i=0;i<3;i++)out[i]=ssx3_native_original_add_f32(v->position[i],out[i]);}
-static void extent(const struct ssx3_ui_object *v,float out[3])
-{if(v->node_ops->extent)v->node_ops->extent(v,out);else memcpy(out,v->parameters,3*sizeof(float));}
 static int button_icons(struct ssx3_fe_rider_uber *o,unsigned group,int *error)
 {
  int rumble=0;int32_t scheme=0;if(!ssx3_game_services_controller_options_get(o->frontend->process->services,o->player,&rumble,&scheme,error))return 0;
  struct ssx3_game_configuration *config=NULL;if(!ssx3_game_services_configuration(o->frontend->process->services,&config,error))return 0;
- const char *left=NULL,*right=NULL;switch((config->current.flags>>22)&7u){case 0:case 2:left="xbtr_L";right="xbtr_R";break;case 1:left="Left Trigger";right="Right Trigger";break;case 3:left="Left Trigger span";right="Right Trigger";break;default:break;}
- const char *first=NULL,*second=NULL;float first_scale=0.8f,second_scale=0.8f;
- if(scheme){switch(group){case 0:first="xbbt_y";break;case 1:first="xbbt_b";break;case 2:first="xbbt_a";break;case 3:first="xbbt_x";break;case 4:first="xbbt_x";second="xbbt_y";break;case 9:first="xbbt_a";second="xbbt_b";break;}}
- else {switch(group){case 0:first="xbbt_y";break;case 1:first="xbbt_b";break;case 2:first=right;first_scale=0.65f;break;case 3:first="xbbt_x";break;case 4:first="xbbt_x";second=right;second_scale=0.65f;break;case 9:first="xbbt_x";second=right;second_scale=0.65f;break;}}
+ const char *left="xbtr_L",*right="xbtr_R";
+ unsigned language=(config->current.flags>>22)&7u;
+ if(language==1||language==3){left=language==1?"Left Trigger":"Left Trigger span";right="Right Trigger";}
+ const char *first=NULL,*second=NULL;
+ switch(group){
+ case 0:first=scheme?"xbbt_x":left;break;
+ case 1:first="xbbt_y";break;
+ case 2:first=scheme?"xbbt_a":right;break;
+ case 3:first="xbbt_b";break;
+ case 4:first=scheme?"xbbt_x":left;second=scheme?"xbbt_y":right;break;
+ case 9:first=scheme?"xbbt_a":right;second="xbbt_b";break;
+ default:*error=EINVAL;return 0;
+ }
  struct ssx3_ui_object *i0=find(o,"InstBtn0"),*i1=find(o,"InstBtn1"),*i2=find(o,"InstBtn2");
- if(!icon(o,i0,first,first_scale,error)||!icon(o,i1,second,second_scale,error)||!icon(o,i2,left,0.65f,error))return 0;
- struct ssx3_ui_object *t0=find(o,"inst0"),*t1=find(o,"inst1"),*t2=find(o,"inst2_xbox");float a[2],c[2],unused[2],p0[3],p2[3],e0[3],e1[3],e2[3];
- if(!text_size(o,t0,a,error)||!text_size(o,t1,unused,error)||!text_size(o,t2,c,error))return 0;
- absolute_position(t0,p0);absolute_position(t2,p2);extent(i0,e0);extent(i1,e1);extent(i2,e2);
- float x=ssx3_native_original_add_f32(a[0],p0[0]);i0->position[0]=x;
- if(((struct ssx3_ui_sprite *)i1)->texture){i1->position[0]=ssx3_native_original_add_f32(ssx3_native_original_add_f32(x,e0[0]),10.0f);i1->position[1]=ssx3_native_original_add_f32(i1->position[1],10.0f);}
- else memset(i1->position,0,sizeof i1->position);
- i2->position[0]=ssx3_native_original_add_f32(c[0],p2[0]);
- float next=ssx3_native_original_add_f32(i1->position[0],e0[0]);next=ssx3_native_original_add_f32(next,ssx3_native_original_add_f32(a[1],10.0f));
- t1->position[0]=ssx3_native_original_add_f32(ssx3_native_original_add_f32(next,t1->position[0]),10.0f);
- (void)rumble;(void)e1;(void)e2;return 1;
+ if(!icon(o,i0,first,error)||!icon(o,i1,second,error)||!icon(o,i2,scheme?left:"xbbt_x",error))return 0;
+ struct ssx3_ui_object *t0=find(o,"inst0"),*t1=find(o,"inst1"),*t2=find(o,"inst2_xbox");
+ float a[2],c[2],p0[3],p2[3];
+ if(!t0||!t1||!ssx3_ui_text_is(t1)||t1->parent!=t0->parent){*error=EINVAL;return 0;}
+ if(!key(t2,scheme?"kT_CMNThenPull":"kT_66ThenPress",error))return 0;
+ if(!text_size(o,t0,a,error)||!text_size(o,t2,c,error))return 0;
+ absolute_position(t0,p0);absolute_position(t2,p2);
+ i0->position[0]=p0[0]+a[0]+6.0f;
+ float end=i0->position[0]+i0->parameters[0];
+ if(second){i1->position[0]=end+3.0f;end=i1->position[0]+i1->parameters[0];}
+ t1->position[0]=end+6.0f-(p0[0]-t0->position[0]);
+ i2->position[0]=p2[0]+c[0]+6.0f;
+ return 1;
 }
 static int money(struct ssx3_fe_rider_uber *o,struct ssx3_ui_object *v,int32_t value,int *error)
 {
@@ -177,20 +185,34 @@ static int cost_help(struct ssx3_fe_rider_uber *o,int *error)
 }
 static void details_visible(struct ssx3_fe_rider_uber *o,int on)
 {static const char *const names[]={"To Execute info","Checkboxes","MenuTrick","InstBtn0","InstBtn1","InstBtn2"};for(unsigned i=0;i<6;i++)visible(o,names[i],on);}
-static void purchase_visible(struct ssx3_fe_rider_uber *o,int on)
-{static const char *const names[]={"cost_num","cost_text","have_num","have_text","btext5","xby"};for(unsigned i=0;i<6;i++)visible(o,names[i],on);}
+static void focus(struct ssx3_fe_rider_uber *o,int submenu)
+{
+ static const char *const names[]={"cost_num","cost_text","have_num","have_text","btext5","xby","hilite right","helptext_custom"};
+ for(unsigned i=0;i<sizeof names/sizeof names[0];i++)visible(o,names[i],submenu);
+ visible(o,"hilite left",!submenu);visible(o,"helptext_choose",!submenu);o->submenu=(uint8_t)submenu;
+}
 static int refresh_all(struct ssx3_fe_rider_uber *o,int *error)
-{if(!refresh_rows(o,error))return 0;unsigned group=o->main&&o->main->selected?o->main->selected->command:1;return button_icons(o,group,error);}
+{
+ unsigned group=o->main&&o->main->selected?o->main->selected->command:1;
+ if(group==UINT32_MAX){details_visible(o,0);return 1;}
+ return refresh_rows(o,error)&&button_icons(o,group,error);
+}
 static int transition(struct ssx3_ui_context *base,int requested,int *complete,int *error)
 {if(!complete||!error)return 0;*complete=0;*error=0;struct ssx3_fe_rider_uber *o=(void *)base;if(requested&&!refresh_all(o,error))return 0;return 1;}
 static int poll(struct ssx3_ui_context *base,int *complete,int *error)
 {(void)base;if(!complete||!error)return 0;*complete=0;*error=0;return 1;}
 static int apply(struct ssx3_ui_context *base,int active,int *error)
-{(void)active;struct ssx3_fe_rider_uber *o=(void *)base;return !o->screen||ssx3_ui_screen_set_active(o->screen,1,error);}
+{
+ (void)active;struct ssx3_fe_rider_uber *o=(void *)base;
+ if(!o->screen)return 1;
+ if(!o->main||!o->trick){*error=ENODATA;return 0;}
+ if(!ssx3_ui_screen_set_active(o->screen,1,error)||!ssx3_ui_menu_set_active(o->submenu?o->main:o->trick,0,error))return 0;
+ focus(o,o->submenu);return 1;
+}
 static void deactivate(struct ssx3_ui_context *base,int arg)
 {(void)arg;struct ssx3_fe_rider_uber *o=(void *)base;ssx3_menu_actor_request_active(&o->frontend->actors[o->player],0);}
 static int close_screens(struct ssx3_ui_context *base,int *error)
-{if(!error)return 0;*error=0;struct ssx3_fe_rider_uber *o=(void *)base;if(!ssx3_fe_buy_close(&o->buy,error))return 0;ssx3_ui_context_close_screens(base);o->screen=NULL;o->main=o->trick=NULL;o->phase=0;o->activation_error=0;return 1;}
+{if(!error)return 0;*error=0;struct ssx3_fe_rider_uber *o=(void *)base;if(!ssx3_fe_buy_close(&o->buy,error))return 0;ssx3_ui_context_close_screens(base);o->screen=NULL;o->main=o->trick=NULL;o->phase=0;o->submenu=0;o->activation_error=0;return 1;}
 static int play_error(struct ssx3_fe_rider_uber *o,int *error)
 {struct ssx3_ui_sound *sound=o->context.base.engine->sound;if(!sound||!sound->play){*error=ENOTSUP;return 0;}return sound->play(sound,4,error);}
 static int preview(struct ssx3_fe_rider_uber *o,const struct ssx3_game_uber_choice *choice,int *error)
@@ -235,7 +257,7 @@ static int notice(struct ssx3_ui_context *base,struct ssx3_ui_object *v,uint32_t
  if(code==5&&o->main&&v->parent==&o->main->group.object){
   if(v->command==UINT32_MAX)return return_parent(o,v,error);if(!o->trick){*error=EINVAL;return 0;}
   if(!ssx3_ui_menu_set_active(o->main,0,error)||!ssx3_ui_menu_select_index(o->trick,0,error)||!ssx3_ui_menu_set_active(o->trick,1,error))return 0;
-  visible(o,"hilite right",1);visible(o,"hilite left",0);visible(o,"helptext_choose",0);visible(o,"helptext_custom",1);purchase_visible(o,1);o->submenu=1;return 1;}
+  focus(o,1);return 1;}
  if(code==5&&o->trick&&v->parent==&o->trick->group.object){
   unsigned group,choice;const struct ssx3_game_uber_choice *choices;struct ssx3_character_option *option;if(!current(o,&group,&choice,&choices,&option,error))return 0;
   uint16_t bit=(uint16_t)(UINT32_C(1)<<(choice&31));
@@ -247,7 +269,7 @@ static int notice(struct ssx3_ui_context *base,struct ssx3_ui_object *v,uint32_t
    if(!ssx3_ui_menu_set_active(o->main,1,error)||!ssx3_ui_menu_set_active(o->trick,0,error))return 0;
    if(o->trick->selected){static const float black[4]={1.0f,0.0f,0.0f,0.0f};ssx3_ui_node_set_color(o->trick->selected,black);}
    if(!ssx3_ui_menu_select_index(o->trick,0xff,error))return 0;
-   visible(o,"hilite right",0);visible(o,"hilite left",1);visible(o,"helptext_choose",1);visible(o,"helptext_custom",0);purchase_visible(o,0);o->submenu=0;return 1;}
+   focus(o,0);return 1;}
   return return_parent(o,v,error);}
  if(code==7&&o->trick&&v->parent==&o->trick->group.object){unsigned group,choice;const struct ssx3_game_uber_choice *choices;struct ssx3_character_option *option;
   if(!current(o,&group,&choice,&choices,&option,error))return 0;return preview(o,&choices[choice],error);}
@@ -260,13 +282,17 @@ static int parent_operation(struct ssx3_ui_context *base,struct ssx3_ui_context 
  if(!complete||!error)return 0;*complete=0;*error=0;struct ssx3_fe_rider_uber *o=(void *)base;
  if(event!=22){*complete=1;return 1;}
  if(!o->buy||child!=ssx3_fe_buy_ui(o->buy)||!ssx3_fe_buy_accepted(o->buy)){if(!refresh_all(o,error))return 0;*complete=1;return 1;}
- if(!o->buy_phase){unsigned group,choice;const struct ssx3_game_uber_choice *choices;struct ssx3_character_option *option;
-  if(!current(o,&group,&choice,&choices,&option,error))return 0;o->buy_group=group;o->buy_choice=choice;int32_t remaining;
-  if(!ssx3_game_services_uber_purchase(o->frontend->process->services,o->player,(unsigned)o->character,group,choice,o->buy_cost,&remaining,error))return 0;o->buy_phase=1;}
- if(o->buy_phase==1){unsigned group,choice;const struct ssx3_game_uber_choice *choices;struct ssx3_character_option *option;
-  if(!current(o,&group,&choice,&choices,&option,error))return 0;option->selected=(uint8_t)choice;if(!ssx3_game_services_uber_commit(o->frontend->process->services,error))return 0;o->buy_phase=2;}
- if(o->buy_phase==2){if(!key(find(o,"helptext_custom"),"kT_66HELPCustomUber",error)||!cost_help(o,error))return 0;o->buy_phase=3;}
- if(o->buy_phase==3){if(!refresh_all(o,error))return 0;o->buy_phase=4;}
+ if(!o->buy_phase){
+  int32_t remaining;
+  if(!ssx3_game_services_uber_purchase(o->frontend->process->services,o->player,(unsigned)o->character,
+     o->buy_group,o->buy_choice,o->buy_cost,&remaining,error))return 0;
+  o->buy_phase=1;
+ }
+ if(o->buy_phase==1){
+  if(!ssx3_game_services_uber_commit(o->frontend->process->services,error))return 0;
+  o->buy_phase=2;
+ }
+ if(o->buy_phase==2){if(!refresh_all(o,error)||!cost_help(o,error))return 0;o->buy_phase=3;}
  *complete=1;return 1;
 }
 static int input(struct ssx3_native_ui_input *input,struct ssx3_ui_context *base)

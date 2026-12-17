@@ -7,6 +7,7 @@
 #include "frontend/ui/input.h"
 #include "frontend/ui/context_registration.h"
 #include "frontend/ui/menu.h"
+#include "frontend/ui/object.h"
 #include "frontend/ui/text.h"
 #include "frontend/ui/fonts.h"
 #include "frontend/ui/locale.h"
@@ -1198,6 +1199,13 @@ static void keyboard_move_horizontal(struct ssx3_autoload_keyboard *keyboard,int
   keyboard_move_horizontal(keyboard,right,0);if(alternate)keyboard->selection_state=!normal;
  }else keyboard->selection_state=2;
 }
+static void keyboard_set_cursor(struct ssx3_autoload_keyboard *keyboard,unsigned key,int selected)
+{
+ char name[32];if(!keyboard_node_name(key,1,name))return;
+ struct ssx3_ui_object *node=ssx3_ui_graph_find(&keyboard->screen->graph,ssx3_ui_name_id(name));
+ const float color[4]={selected?1.0f:0.3f,0,0,0};
+ if(node)ssx3_ui_node_set_color(node,color);
+}
 /* 74DB0 updates the actual key labels and both layers of cursor nodes. */
 static int keyboard_refresh(struct ssx3_autoload_keyboard *keyboard,int *error)
 {
@@ -1205,7 +1213,6 @@ static int keyboard_refresh(struct ssx3_autoload_keyboard *keyboard,int *error)
  static const float disabled[4]={0.4f,0,0,0};
  static const float enabled[4]={1,1,1,1};
  static const float cursor_off[4]={0.3f,0,0,0};
- static const float cursor_on[4]={1,0,0,0};
  for(unsigned key=0;key<84;++key){
   char name[32];if(!keyboard_node_name(key,0,name))continue;
   struct ssx3_ui_object *object=ssx3_ui_graph_find(&keyboard->screen->graph,ssx3_ui_name_id(name));
@@ -1216,15 +1223,15 @@ static int keyboard_refresh(struct ssx3_autoload_keyboard *keyboard,int *error)
    char value[2]={(char)(normal?keyboard_normal[key]:keyboard_shifted[key]),0};
    if(object){struct ssx3_autoload_popup_label label={.kind=2,.value.narrow=value};
     if(!ui_set_label(keyboard->process,object,&label,error))return 0;
-    memcpy(object->color,keyboard_enabled(keyboard,key)?enabled:disabled,sizeof enabled);}
+    ssx3_ui_node_set_color(object,keyboard_enabled(keyboard,key)?enabled:disabled);}
   }else if(object){
    const char *locale=NULL;char value[8];
-   memcpy(object->color,keyboard_enabled(keyboard,key)?enabled:disabled,sizeof enabled);
+   ssx3_ui_node_set_color(object,keyboard_enabled(keyboard,key)?enabled:disabled);
    switch(key){
    case 0:locale="kT_POPUPKeyboardESC";break;
    case 27:locale="kT_POPUPKeyboardBackspace";break;
-   case 28:locale="kT_POPUPKeyboardTab";memcpy(object->color,enabled,sizeof enabled);break;
-   case 42:locale="kT_POPUPKeyboardCapsLock";memcpy(object->color,enabled,sizeof enabled);break;
+   case 28:locale="kT_POPUPKeyboardTab";ssx3_ui_node_set_color(object,enabled);break;
+   case 42:locale="kT_POPUPKeyboardCapsLock";ssx3_ui_node_set_color(object,enabled);break;
    case 55:locale="kT_POPUPKeyboardEnter";break;
    case 56:locale="kT_POPUPKeyboardShift";break;
    case 70:locale="kT_POPUPKeyboardClear";break;
@@ -1244,14 +1251,11 @@ static int keyboard_refresh(struct ssx3_autoload_keyboard *keyboard,int *error)
   object=ssx3_ui_graph_find(&keyboard->screen->graph,ssx3_ui_name_id(name));
   if(object){
    if(keyboard->screen_mode==1&&key<=13){keyboard_set_visible(object,0);}
-   else {if(keyboard->screen_mode!=1)memcpy(object->color,cursor_off,sizeof cursor_off);
+   else {if(keyboard->screen_mode!=1)ssx3_ui_node_set_color(object,cursor_off);
     keyboard_set_visible(object,1);}
   }
  }
- char name[32];if(keyboard_node_name((unsigned)keyboard->key,1,name)){
-  struct ssx3_ui_object *object=ssx3_ui_graph_find(&keyboard->screen->graph,ssx3_ui_name_id(name));
-  if(object)memcpy(object->color,cursor_on,sizeof cursor_on);
- }
+ keyboard_set_cursor(keyboard,(unsigned)keyboard->key,1);
  return 1;
 }
 static int keyboard_destroy(struct ssx3_ui_context_owner *owner,struct ssx3_ui_context *base)
@@ -1317,11 +1321,7 @@ static int keyboard_input(struct ssx3_native_ui_input *input,struct ssx3_ui_cont
  if(!consumed||!error)return 0;*consumed=1;*error=0;
  int value=0;if(!ssx3_native_ui_input_action(input,0x7d,&value)){*error=EIO;return 0;}
  if(value)return 1;
- char name[32];const float dark[4]={0.3f,0,0,0},bright[4]={1,0,0,0};
- if(keyboard_node_name((unsigned)keyboard->key,1,name)){
-  struct ssx3_ui_object *node=ssx3_ui_graph_find(&keyboard->screen->graph,ssx3_ui_name_id(name));
-  if(node)memcpy(node->color,dark,sizeof dark);
- }
+ keyboard_set_cursor(keyboard,(unsigned)keyboard->key,0);
  static const uint8_t actions[]={0x74,0x75,0x72,0x73,0x7a,0x7c,0x7b,0x7e,0x80};
  unsigned selected=sizeof actions;for(unsigned i=0;i<sizeof actions;++i){
   if(!ssx3_native_ui_input_action(input,actions[i],&value)){*error=EIO;return 0;}
@@ -1343,10 +1343,7 @@ static int keyboard_input(struct ssx3_native_ui_input *input,struct ssx3_ui_cont
  case 8:keyboard->shift=!keyboard->shift;if(!keyboard_refresh(keyboard,error))return 0;break;
  default:changed=0;break;
  }
- if(keyboard_node_name((unsigned)keyboard->key,1,name)){
-  struct ssx3_ui_object *node=ssx3_ui_graph_find(&keyboard->screen->graph,ssx3_ui_name_id(name));
-  if(node)memcpy(node->color,bright,sizeof bright);
- }
+ keyboard_set_cursor(keyboard,(unsigned)keyboard->key,1);
  if(changed&&base->engine->sound){
   if(!base->engine->sound->play){*error=EINVAL;return 0;}
   if(!base->engine->sound->play(base->engine->sound,sound,error))return 0;
@@ -1559,9 +1556,7 @@ int ssx3_ui_keyboard_select_current(struct ssx3_autoload_keyboard *keyboard,int 
  if(keyboard->allow_delete)keyboard->allow[0][75]=keyboard->allow[1][75]=(uint8_t)(length!=0);
  keyboard->allow[0][55]=keyboard->allow[1][55]=(uint8_t)(length>=keyboard->input_limit);
  if(!keyboard_refresh(keyboard,error))return 0;
- if(redraw_clear){char name[32];if(keyboard_node_name(70,1,name)){
-  struct ssx3_ui_object *node=ssx3_ui_graph_find(&keyboard->screen->graph,ssx3_ui_name_id(name));
-  const float dark[4]={0.3f,0,0,0};if(node)memcpy(node->color,dark,sizeof dark);}}
+ if(redraw_clear)keyboard_set_cursor(keyboard,70,0);
  return 1;
 }
 /* 1B1210 zero-extends each source byte before the same

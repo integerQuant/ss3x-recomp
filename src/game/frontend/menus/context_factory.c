@@ -211,7 +211,6 @@ int ssx3_fe_delegate_create_next(struct ssx3_native_first_state *frontend,struct
    if(!ssx3_game_services_mode_course(p->services,course,error))return failed(frontend,error,EIO);
    *p->startup_flag=1;
    if(!ssx3_game_services_restore_active_selection_snapshot(p->services,error))return failed(frontend,error,EIO);
-   p->profile_reset_pending=1;
    return ssx3_fe_delegate_start_game(frontend,error);
   }
   if(session>2)return 1;
