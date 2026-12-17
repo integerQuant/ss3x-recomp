@@ -5,6 +5,7 @@
 #include "frontend/options/video_layout.h"
 #include "frontend/ui/first_state_context.h"
 #include "frontend/ui/sprite.h"
+#include "frontend/ui/text.h"
 #include <math.h>
 #include <SDL.h>
 #include <errno.h>
@@ -44,6 +45,12 @@ static int menu_snow(void)
 
 static int video_layout(void)
 {
+ struct ssx3_ui_text heading={0};
+ ssx3_ui_text_bind_node(&heading);
+ heading.object.position[0]=68.0f;heading.object.position[1]=43.0f;
+ if(!ssx3_ui_screen_heading(&heading.object))return __LINE__;
+ heading.object.position[1]=407.0f;
+ if(ssx3_ui_screen_heading(&heading.object))return __LINE__;
  static const uint32_t sizes[][2]={{1280,960},{1920,1200},{1920,1080}};
  float prior=0.0f;
  for(unsigned i=0;i<3;i++){
@@ -52,6 +59,8 @@ static int video_layout(void)
   float span=layout.right-layout.left;
   if(!i&&(layout.left!=70.0f||span!=522.0f||layout.value_x!=378.0f||layout.help_width!=326.0f))return __LINE__;
   float margin=ssx3_widescreen_margin(width,height);
+  if(ssx3_fe_prompt_offset(SSX3_OV_SAVE_REPLAY,0x09cbb693,margin)!=0.0f||
+     ssx3_fe_prompt_offset(0x5380,0x09cb6f33,margin)!=ssx3_fe_menu_right(margin))return __LINE__;
   float edge=ssx3_fe_message_edge(margin),subject=ssx3_fe_message_column(0x0ebe40d3,margin);
   float from=ssx3_fe_message_column(0x059d35c3,margin);
   if(from!=-edge||from!=ssx3_fe_message_column(0x062b9005,margin)||

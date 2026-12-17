@@ -20,6 +20,7 @@ still requires investigation before removing its guard.
 
 ## Unreleased
 
+- [Next Event, records navigation, save prompts and Settings](behavior/Presentation%20and%20audio%20fixes.md#single-event-results-and-settings)
 - [Transport crash, goal lists and Single Event selection](behavior/Presentation%20and%20audio%20fixes.md#transport-and-single-event-navigation)
 
 - [Career purchases and playlist navigation](behavior/Presentation%20and%20audio%20fixes.md#career-purchases-and-playlist-navigation)

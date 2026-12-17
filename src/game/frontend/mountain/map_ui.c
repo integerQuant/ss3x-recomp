@@ -685,7 +685,7 @@ static int map_refresh_stage(struct ssx3_frontend_map_ui_state *s,int world,int 
    uint32_t choice=((struct ssx3_ui_menu *)o)->selected->command;
    selectable=choice<3&&s->unavailable_peaks[choice];
   }
-  if(!world&&m->map_context_kind==0){
+  if(!world){
    visible(node(s->map,"btext1"),selectable);
    visible(node(s->map,"xba"),selectable);
   }
@@ -693,7 +693,7 @@ static int map_refresh_stage(struct ssx3_frontend_map_ui_state *s,int world,int 
   if(index==3)goto hide_tab;
   if(world)goto show_tabs;return 1;
  }
- if(!world&&m->map_context_kind==0){
+ if(!world){
   visible(node(s->map,"btext1"),1);
   visible(node(s->map,"xba"),1);
  }

@@ -966,9 +966,15 @@ static int activate9(struct ssx3_ui_context *base,int *error)
 static int menu_notify9(struct ssx3_ui_context *base,struct ssx3_ui_object *item,uint32_t event,int *error)
 {
  struct screen9 *s=(struct screen9 *)base;*error=0;
+ if(item&&s->kind==15&&(event==5||(event==6&&s->records_browse))){
+  if(!s->records_committed){
+   s->records_committed=1;s->result10_command=event==6?0:item->command;
+   s->game->process->hud.screen_selection=1;
+  }
+  return 1;
+ }
  if(item&&event==5){
   if(s->kind==16){if(!s->records_committed){int e=ssx3_game_services_award_initialize(s->game->process->frontend->services,s->game->process);if(e){*error=e;return 0;}s->records_committed=1;s->game->process->hud.screen_selection=1;}return 1;}
-  if(s->kind==15){if(!s->records_committed){s->records_committed=1;s->result10_command=item->command;s->game->process->hud.screen_selection=1;}return 1;}
   if(s->kind==10||s->kind==11||s->kind==22){s->result10_command=item->command;s->game->process->hud.screen_selection=1;return 1;}
   if(s->kind==20){
    if(!s->continue_stage){s->game->process->hud.screen_selection=3;s->continue_stage=1;}
@@ -1021,6 +1027,7 @@ static int query9(struct ssx3_ui_context *base,struct ssx3_ui_object *item,uint3
   if(code==4){if(!award_window9(s,index,error))return 0;*answer=1;return 1;}
   *answer=(code==2||code==3)?(s->award_count<=9?0:0x101):(code==7||code==8||code==9)?0:0x101;return 1;
  }
+ if(s->kind==15&&s->records_browse&&code==7){*answer=1;return 1;}
  *answer=code==6?0x101u:0u;return 1;
 }
 static int pulse9(struct screen9 *s,const char *name,int *error)

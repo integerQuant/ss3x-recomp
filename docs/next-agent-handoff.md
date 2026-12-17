@@ -4,7 +4,7 @@ Main owns Replay, gameplay and shared integration. The Windows machine agent
 owns Windows deployment and qualification. Read AGENTS, the
 [workflow](active-workflow.md), [checklist](knowledge/Work%20checklist.md)
 and [plan](knowledge/Development%20plan.md). The owner handles gameplay.
-Handle frontend work personally. Menu passes are complete. Preserve media,
+Handle frontend work personally. Preserve media,
 saves, installed title, recovery archives and unrelated sky notes. Local commits only.
 
 ## Rendering performance
@@ -18,6 +18,10 @@ host use an in-process SDL controller. System-wide virtual input can
 activate other applications even with a separate headless display.
 
 ## Steam Deck reliability
+
+The next menu check is [Single Event results and Settings](knowledge/behavior/Presentation%20and%20audio%20fixes.md#single-event-results-and-settings)
+with Steam Input. Verify that B on Save Records returns to standings without
+opening storage and that Revert leaves the main menu responsive.
 
 The owner requested local Linux testing of the Deck reports. See
 [course entry, Lodge and rider timing](knowledge/behavior/Course%20entry%20and%20rider%20timing.md)

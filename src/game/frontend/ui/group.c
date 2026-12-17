@@ -13,14 +13,14 @@ static float header_rule_start(const struct ssx3_ui_screen *s,float offset)
  if(s&&s->asset_id==SSX3_FE_MAP_TEMPLATE){
   const struct ssx3_ui_object *title=ssx3_ui_context_find(s->context,SSX3_FE_MAP_TITLE);
   float bounds[4];
-  if(ssx3_ui_screen_heading(title)&&ssx3_ui_text_is(title)&&
+  if(ssx3_ui_screen_heading(title)&&
      ssx3_ui_text_line_bounds((const struct ssx3_ui_text *)title,bounds))
    return bounds[2]-title->screen->root.position[0]+offset+18.0f;
  }
  float start=0.0f;
  if(s)for(const struct ssx3_ui_object *o=s->first;o;o=o->next){
   float bounds[4];
-  if(ssx3_ui_screen_heading(o)&&ssx3_ui_text_is(o)&&
+  if(ssx3_ui_screen_heading(o)&&
      ssx3_ui_text_line_bounds((const struct ssx3_ui_text *)o,bounds)){
    float end=bounds[2]-s->root.position[0]+offset+18.0f;
    if(end>start)start=end;
@@ -38,9 +38,8 @@ static void draw(struct ssx3_ui_object *object,struct ssx3_renderer *renderer,
  const struct ssx3_ui_object *badge=margin>0.0f&&(object->identifier==0x0a7f2263||object->identifier==0x0b626874)?
   ssx3_ui_screen_badge(object->screen):NULL;
  int pause_prompts=asset==SSX3_FE_MESSAGE_LIST||asset==0x05a57e05||asset==0x061777d3;
- if(spread>0.0f&&!pause_prompts&&object->position[0]>=420.0f&&object->position[0]<=435.0f&&object->position[1]==370.0f&&
-    (object->identifier==UINT32_C(0x06196af3)||object->identifier==UINT32_C(0x0069acf4)||
-     object->identifier==UINT32_C(0x09cbb693)||object->identifier==UINT32_C(0x09cb6f33)))x+=spread;
+ if(spread>0.0f&&!pause_prompts&&object->position[0]>=420.0f&&object->position[0]<=435.0f&&object->position[1]==370.0f)
+  x+=ssx3_fe_prompt_offset(asset,object->identifier,margin);
  float edge=margin>0.0f&&asset==0x0cee25e5?
   ssx3_widescreen_margin(renderer->graphics->default_width,renderer->graphics->default_height)+15.0f:0.0f;
  if(edge&&object->identifier==0x093e3fd4)x+=edge;

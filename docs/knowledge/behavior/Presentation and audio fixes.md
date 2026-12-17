@@ -190,6 +190,32 @@ The isolated save, image and metadata retained their hashes. The layout
 test passed. The earnings boundary and platinum transition were reviewed
 in source and still need saves with those results.
 
+## Single Event results and Settings
+
+Next Event used the Single Event controls but left Select visible on locked
+peaks. The [map](../../../src/game/frontend/mountain/map_ui.c) now checks the
+same peak access for the prompt and the action on both screens. In the
+[records list](../../../src/game/gameplay/ui/screen9.c), B used to do
+nothing. When browsing from results it now chooses Return even with Save
+Records highlighted. Automatic record prompts keep their Continue action.
+
+Save Replay and Save Records share an Xbox dialog with separate groups for
+icons and labels. The [widescreen layout](../../../src/game/frontend/menus/menu_layout.h)
+moved only the icons, covering the text. Both groups now keep their positions
+inside the centered dialog. The [video settings](../../../src/game/rendering/display/fe_video_settings.c)
+title used the help text margin and overlapped the orange 3. The screen now
+positions it like other headings and measures the current title for the divider.
+
+Desktop Linux checks used Classic at 1280 × 800. At 60 Hz physics, Next Event
+rejected both locked peaks after Crow's Nest. B returned from the course list
+through mode and peak selection to results. Reopening the map started Metro-City.
+At 90 Hz, Launch Time results accepted B on either records action. Both saves
+reopened with separate Save, Previous and Delete prompts. An empty Replay slot
+hid Delete. The Throne started from Next Event and the saved Launch Time Replay
+played from Options after quitting. Applying a terrain change showed the full
+confirmation heading. Revert restored Maximum and B returned to a responsive
+main menu. The isolated career profile retained its original file hashes.
+
 ## Widescreen menu snow
 
 The original `snowanim` screen has 20 sprite tracks. Nineteen finish with

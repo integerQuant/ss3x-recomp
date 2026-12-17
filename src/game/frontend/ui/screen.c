@@ -244,7 +244,7 @@ const struct ssx3_ui_object *ssx3_ui_screen_badge(const struct ssx3_ui_screen *s
 }
 int ssx3_ui_screen_heading(const struct ssx3_ui_object *o)
 {
- return o&&o->definition&&o->definition->node_kind==7&&o->position[0]>=65.0f&&
+ return ssx3_ui_text_is(o)&&o->position[0]>=65.0f&&
   o->position[0]<=68.0f&&o->position[1]>=42.0f&&o->position[1]<=43.0f;
 }
 void ssx3_ui_screen_draw(struct ssx3_ui_screen *s,struct ssx3_renderer *r,

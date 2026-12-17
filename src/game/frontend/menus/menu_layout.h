@@ -17,8 +17,18 @@ static inline float ssx3_fe_pause_icon_size(float margin){return margin>0.0f?30.
 
 #define SSX3_FE_MAP_TEMPLATE UINT32_C(0x0437fec5)
 #define SSX3_FE_MAP_TITLE UINT32_C(0x0b9d1d65)
+#define SSX3_OV_SAVE_REPLAY UINT32_C(0x0c5f6769)
 #define SSX3_FE_MESSAGE_LIST UINT32_C(0x0c046722)
 #define SSX3_FE_MESSAGE_VIEW UINT32_C(0x0ad36355)
+
+static inline float ssx3_fe_prompt_offset(uint32_t asset,uint32_t group,float margin)
+{
+ if(asset==SSX3_OV_SAVE_REPLAY)return 0.0f;
+ switch(group){
+ case 0x06196af3:case 0x0069acf4:case 0x09cbb693:case 0x09cb6f33:return ssx3_fe_menu_right(margin);
+ default:return 0.0f;
+ }
+}
 
 static inline float ssx3_fe_message_edge(float margin){return 0.80f*margin;}
 static inline float ssx3_fe_message_gap(float margin){return margin<6.0f?margin:6.0f;}

@@ -141,8 +141,12 @@ Add discoveries here or to the active checklist, link dependencies and commit up
   and Session restarts at 60 Hz on Deck using a copy of a Career save.
   Check 16:9 purchase, overwrite and Options dialogs on Windows.
 - [ ] Check [Transport and Single Event](behavior/Presentation%20and%20audio%20fixes.md#transport-and-single-event-navigation) on Deck and Windows, including
-  the post-event map. Compare a peak at the exact earnings goal with the
+  the [post-event map](behavior/Presentation%20and%20audio%20fixes.md#single-event-results-and-settings). Verify B on Save Records and the occupied slot prompts
+  with Steam Input and at 16:9 on Windows. Compare a peak at the exact earnings goal with the
   summary, then switch from platinum Freeride goals to an unfinished peak.
+- [ ] Check camera clearance approaching the Launch Time finish along the edge of
+  the course. A single frame at 90 Hz showed foliage obscuring the rider.
+  Establish the duration and compare the same line on Xbox before changing the camera.
 - [ ] Check [playlist editing](behavior/Presentation%20and%20audio%20fixes.md#career-purchases-and-playlist-navigation) on Deck. Listen for song previews,
   resume playback after Back and check the No DJ mix. Verify [both Lodge exits](behavior/Presentation%20and%20audio%20fixes.md#declining-the-lodge)
   at 1280×800 with Steam Input.
