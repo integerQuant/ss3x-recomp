@@ -19,9 +19,10 @@ activate other applications even with a separate headless display.
 
 ## Steam Deck reliability
 
-Check the [saved Replay finish](knowledge/behavior/Course%20entry%20and%20rider%20timing.md#launch-time-results)
-at 60 Hz and rewind from the last frame. Compare the Launch Time cliffside
-approach on Xbox before adjusting camera clearance.
+Check [Replay shutdown](knowledge/replay/Replay%20UI.md#exiting-at-the-finish)
+during the results transition and at standings. The saved 60 Hz finish
+passed on Linux. Compare Launch Time Web-cam near the tunnel and Mid-cam
+on the cliffside approach on Xbox before adjusting camera clearance.
 
 The next menu check is [Single Event results and Settings](knowledge/behavior/Presentation%20and%20audio%20fixes.md#single-event-results-and-settings)
 with Steam Input. Verify that B on Save Records returns to standings without

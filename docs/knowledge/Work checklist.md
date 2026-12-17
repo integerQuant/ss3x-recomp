@@ -49,6 +49,8 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] SD22 — Review Launch Time camera clearance and [saved Replay camera controls](replay/Seek%20and%20recovery.md#skipping-between-checkpoints) at 90 Hz. Xbox route comparison remains open.
 - [x] SD23 — Prevent a [replayed finish](behavior/Course%20entry%20and%20rider%20timing.md#launch-time-results) from starting live results and closing interactive Replay. Check recorded and live finishes and exit.
 - [x] SD24 — Correct [Replay skip targets](replay/Seek%20and%20recovery.md#skipping-between-checkpoints) at exact checkpoints, including adjacent and final frames. Check LT and RT with a saved timed run.
+- [x] SD25 — Check a fresh 60 Hz Launch Time recording through manual Replay, save, reload, finish, rewind and [exit](replay/Replay%20UI.md#exiting-at-the-finish) on desktop Linux.
+- [x] SD26 — Correct shutdown at the final Replay checkpoint and fit the [Replay Menu shade](replay/Replay%20UI.md#replay-menu-backdrop) to widescreen. Check Exit Replay and window close.
 
 ## Native installation
 

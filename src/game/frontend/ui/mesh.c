@@ -215,9 +215,10 @@ void ssx3_ui_mesh_draw(struct ssx3_ui_mesh *m,struct ssx3_renderer *r,
     if((x==0.0f||x==candidate)&&(y==0.0f||y==480.0f))wide_corners|=1u<<((x==candidate?1u:0u)|(y==480.0f?2u:0u));}
    if(candidate>=760.0f&&candidate<=1150.0f&&wide_corners==15u){source_right=candidate;pda=1;}
   }
+  float shade_top=shade&&screen==SSX3_OV_REPLAY?3.0f:0.0f;
   unsigned corners=0;int full=margin>0.0f;
   for(unsigned i=0;i<4&&full;i++){
-   float x=m->scaled_positions[i][0]+ox,y=m->scaled_positions[i][1]+oy;
+   float x=m->scaled_positions[i][0]+ox,y=m->scaled_positions[i][1]+oy-shade_top;
    if(shade){
     if(x>=-2.0f&&x<=2.0f)x=0.0f;
     if(x>=638.0f&&x<=642.0f)x=640.0f;
@@ -235,7 +236,7 @@ void ssx3_ui_mesh_draw(struct ssx3_ui_mesh *m,struct ssx3_renderer *r,
    }
    for(unsigned i=0;i<4;i++){
     m->scaled_positions[i][0]=(m->scaled_positions[i][0]+ox<=2.0f?left:pda?source_right:right)-ox;
-    m->scaled_positions[i][1]=(m->scaled_positions[i][1]+oy<=2.0f?top:bottom)-oy;
+    m->scaled_positions[i][1]=(m->scaled_positions[i][1]+oy-shade_top<=2.0f?top:bottom)-oy;
    }
   }
  }

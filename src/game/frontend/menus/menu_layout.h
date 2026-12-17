@@ -18,6 +18,7 @@ static inline float ssx3_fe_pause_icon_size(float margin){return margin>0.0f?30.
 #define SSX3_FE_MAP_TEMPLATE UINT32_C(0x0437fec5)
 #define SSX3_FE_MAP_TITLE UINT32_C(0x0b9d1d65)
 #define SSX3_OV_SAVE_REPLAY UINT32_C(0x0c5f6769)
+#define SSX3_OV_REPLAY UINT32_C(0x0b8c75a9)
 #define SSX3_FE_MESSAGE_LIST UINT32_C(0x0c046722)
 #define SSX3_FE_MESSAGE_VIEW UINT32_C(0x0ad36355)
 

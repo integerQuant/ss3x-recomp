@@ -147,9 +147,12 @@ Add discoveries here or to the active checklist, link dependencies and commit up
 - [ ] Check camera clearance approaching the Launch Time finish along the edge of
   the course. Foliage crossed the center of Mid-cam for roughly 0.4 seconds
   on a saved 90 Hz run. A second live run took a different line and cleared it.
-  Compare the same approach on Xbox before changing the camera.
+  Web-cam also lost sight of the rider behind trees near the Launch Time
+  tunnel at 60 Hz. Compare both lines on Xbox before changing the camera.
 - [ ] Check [Replay finish and skip controls](replay/Seek%20and%20recovery.md#skipping-between-checkpoints)
-  at 60 Hz, on Deck and Windows and with an original Xbox recording.
+  on Deck and Windows and with an original Xbox recording. Check
+  [shutdown](replay/Replay%20UI.md#exiting-at-the-finish) during the transition
+  to results and at standings with the game running.
 - [ ] Check [playlist editing](behavior/Presentation%20and%20audio%20fixes.md#career-purchases-and-playlist-navigation) on Deck. Listen for song previews,
   resume playback after Back and check the No DJ mix. Verify [both Lodge exits](behavior/Presentation%20and%20audio%20fixes.md#declining-the-lodge)
   at 1280×800 with Steam Input.
