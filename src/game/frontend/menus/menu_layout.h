@@ -15,6 +15,8 @@ static inline float ssx3_fe_map_list_offset(float margin)
 {return ssx3_fe_map_image_offset(margin)-(margin<24.0f?margin:24.0f);}
 static inline float ssx3_fe_pause_icon_size(float margin){return margin>0.0f?30.0f:37.0f;}
 
+#define SSX3_FE_MAP_TEMPLATE UINT32_C(0x0437fec5)
+#define SSX3_FE_MAP_TITLE UINT32_C(0x0b9d1d65)
 #define SSX3_FE_MESSAGE_LIST UINT32_C(0x0c046722)
 #define SSX3_FE_MESSAGE_VIEW UINT32_C(0x0ad36355)
 
@@ -67,12 +69,12 @@ static inline float ssx3_fe_menu_offset(uint32_t screen,uint32_t node,float marg
      node==0x061a3f05||node==0x00cfa1f3||node==0x06cc88cc||node==0x0870ff82||node==0x0674fb82||
      (node>=0x3762&&node<=0x3d62&&(node&255)==0x62))return 0.78f*margin;
   break;
- case 0x0437fec5:
+ case SSX3_FE_MAP_TEMPLATE:
   if(node==0x05c5de78)return left;
   if(node==0x02a2a302||node==0x0e75f658)return 0.72f*margin;
   break;
  case 0x5380:
-  if(node==0x0b9d1d65||node==0x0c35a534)return left;
+  if(node==SSX3_FE_MAP_TITLE||node==0x0c35a534)return left;
   if(node==0x00535a23)return ssx3_fe_map_list_offset(margin);
   if(node==0x0ba2533b||node==0x0328a1dc||node==0x0a3f5134||node==0x07386894||
      node==0x006bfdc0||node==0x0f92bfd3||node==0x0c5faa7b||node==0x0ec1897b||

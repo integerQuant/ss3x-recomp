@@ -10,6 +10,13 @@
 #include <stdlib.h>
 static float header_rule_start(const struct ssx3_ui_screen *s,float offset)
 {
+ if(s&&s->asset_id==SSX3_FE_MAP_TEMPLATE){
+  const struct ssx3_ui_object *title=ssx3_ui_context_find(s->context,SSX3_FE_MAP_TITLE);
+  float bounds[4];
+  if(ssx3_ui_screen_heading(title)&&ssx3_ui_text_is(title)&&
+     ssx3_ui_text_line_bounds((const struct ssx3_ui_text *)title,bounds))
+   return bounds[2]-title->screen->root.position[0]+offset+18.0f;
+ }
  float start=0.0f;
  if(s)for(const struct ssx3_ui_object *o=s->first;o;o=o->next){
   float bounds[4];
@@ -111,7 +118,11 @@ static void draw(struct ssx3_ui_object *object,struct ssx3_renderer *renderer,
       }
      }
     }
-    if(((asset==0x067aafb3||asset==0x063496a4)&&object->identifier==0x6894)||
+    if(asset==0x5380&&object->identifier==0x006cb894&&id==SSX3_FE_MAP_TITLE){
+     const struct ssx3_ui_object *header=ssx3_ui_context_find(object->screen->context,0x0b626874);
+     int has_badge=header&&header->screen&&header->screen->asset_id==SSX3_FE_MAP_TEMPLATE&&ssx3_ui_screen_badge(header->screen);
+     child_x+=ssx3_fe_menu_heading(margin,has_badge);
+    }else if(((asset==0x067aafb3||asset==0x063496a4)&&object->identifier==0x6894)||
        (asset==0x5380&&object->identifier==0x006cb894)||
        (asset==0x0cee25e5&&object->identifier==0x687))
      child_x+=ssx3_fe_menu_offset(asset,id,margin);
@@ -163,9 +174,9 @@ static void draw(struct ssx3_ui_object *object,struct ssx3_renderer *renderer,
      float ratio=margin*0.0021f;
      child_y+=(child_y+child->position[1]-80.0f)*ratio;child->scale[1]*=1.0f+ratio;
     }
-    if(object->identifier==0x05c5de78&&(asset==0x08065fde||asset==0x0c23e1a2||asset==0x0437fec5)){
+    if(object->identifier==0x05c5de78&&(asset==0x08065fde||asset==0x0c23e1a2||asset==SSX3_FE_MAP_TEMPLATE)){
      float extra=asset==0x08065fde?ssx3_fe_menu_split(margin)+margin*0.0015f*309.0f:0.72f*margin;
-     float ratio=(extra-left)/(asset==0x0437fec5?578.0f:518.0f);
+     float ratio=(extra-left)/(asset==SSX3_FE_MAP_TEMPLATE?578.0f:518.0f);
      child_x+=(child->position[0]-5.0f)*ratio;child->scale[0]*=1.0f+ratio;
     }
    }

@@ -20,6 +20,8 @@ still requires investigation before removing its guard.
 
 ## Unreleased
 
+- [Transport crash, goal lists and Single Event selection](behavior/Presentation%20and%20audio%20fixes.md#transport-and-single-event-navigation)
+
 - [Career purchases and playlist navigation](behavior/Presentation%20and%20audio%20fixes.md#career-purchases-and-playlist-navigation)
 - [Full-height riding after declining the Lodge](behavior/Presentation%20and%20audio%20fixes.md#declining-the-lodge)
 

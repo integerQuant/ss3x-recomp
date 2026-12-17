@@ -43,6 +43,7 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] SD16 — Verify [Ubertrick Setup](input/Controller%20mappings.md#ubertrick-setup) for six categories on both presets, preview and cancellation, and check widescreen menu headers and Options dialogs.
 - [x] SD17 — Check [paid Ubertricks and playlist purchases](behavior/Presentation%20and%20audio%20fixes.md#career-purchases-and-playlist-navigation) through a full reload. Verify Back and full-height pause menus on Linux at 60 Hz.
 - [x] SD18 — Restore [full-height riding after declining the Lodge](behavior/Presentation%20and%20audio%20fixes.md#declining-the-lodge) with No and B. Check a second approach via Session → Top of run.
+- [x] SD19 — Fix [Transport and Single Event navigation](behavior/Presentation%20and%20audio%20fixes.md#transport-and-single-event-navigation). Check long lists on all three peaks, goal panels, the rider marker, widescreen headings and My Rules returns on Linux.
 
 ## Native installation
 

@@ -157,6 +157,39 @@ The 4∶3 positions stay unchanged.
 Live review on Linux at 1280 × 800 with Remix covered the seven pause actions,
 locked peaks, goals, Freeride and Race lists, confirmation and cancellation.
 
+## Transport and Single Event navigation
+
+Pressing B on All Peak Jam in Transport could close the game. The Xbox map
+uses four goal rows per peak and up to eight destination rows. Hidden menus
+retain their selections and send a notification when deactivated. The port
+had already switched to the goal list when the fifth event lost focus. It
+treated that row as an invalid goal and stopped with a range error.
+[Map focus handling](../../../src/game/frontend/mountain/map_ui.c) now reads
+each row from the menu that owns it, including on repeated closures.
+
+The Race panel hides unused rows. Switching to Freestyle now restores all five
+labels, and switching away from platinum progress restores the next medal
+hint. Peak summaries and the Earnings panel share the inclusive completion
+check used by the map. Locked entries no longer offer Select. The
+[Transport marker](../../../src/game/gameplay/world/world_map.c) follows the
+rider's course even while browsing another peak.
+
+In Single Event, the orange 3 overlapped the map heading on widescreen.
+The badge belongs to the background template while the heading belongs to
+the map. The [header layout](../../../src/game/frontend/ui/group.c) now
+positions both together and measures the title before drawing the divider.
+Backing out of My Rules also restores the selected course and event, mode
+and peak. Entering from character setup still starts at Peak 1.
+
+On desktop Linux with Classic at 1280 × 800 and 60 Hz physics, B returned
+from All Peak Jam and the last Freeride row on every peak. Both No and B
+canceled transport. Traveling to Intimidator moved the marker from Peak 1
+to Peak 2, where it stayed while browsing Peak 1. My Rules returned to
+Happiness Jam, Throne Jam and Intimidator. A fresh visit reset to Peak 1.
+The isolated save, image and metadata retained their hashes. The layout
+test passed. The earnings boundary and platinum transition were reviewed
+in source and still need saves with those results.
+
 ## Widescreen menu snow
 
 The original `snowanim` screen has 20 sprite tracks. Nineteen finish with

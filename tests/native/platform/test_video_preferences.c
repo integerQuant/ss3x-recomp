@@ -63,6 +63,9 @@ static int video_layout(void)
      (!i&&(edge!=0||subject!=0))||(i&&(edge<=0||edge>=margin||from>=subject||subject>=0)))return __LINE__;
   float menu=ssx3_fe_menu_offset(0x08065fde,0x53c55,margin);
   float pause=ssx3_fe_menu_offset(0x05a57e05,0x53c55,margin);
+  struct ssx3_fe_badge_layout badge=ssx3_fe_menu_badge(margin);
+  float title=65.0f+ssx3_fe_menu_heading(margin,1);
+  if((!i&&title!=65.0f)||(i&&(badge.x+badge.width>=title||badge.y+badge.height>=78.0f)))return __LINE__;
   float list=ssx3_fe_menu_offset(0x5380,0x00535a23,margin);
   float map=ssx3_fe_menu_offset(0x5380,0x0ba2533b,margin);
   if(map!=ssx3_fe_menu_offset(0x5380,0x0328a1dc,margin)||map!=ssx3_fe_menu_offset(0x5380,0x0a3f5134,margin)||
