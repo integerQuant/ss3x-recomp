@@ -160,7 +160,10 @@ struct ssx3_vk_runtime_draw_target {
  * image owners and serialize all their mutations until close. Successful
  * append means prepared, not GPU submitted or completed. */
 #define SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT 2048u
+#define SSX3_VK_SHADOW_PASS_LIMIT 8u
 struct ssx3_vk_runtime_draw_batch;
+enum ssx3_vk_status ssx3_vk_runtime_draw_batch_append_shadow(struct ssx3_vk_context *,
+ struct ssx3_vk_runtime_draw_batch *,const struct ssx3_vk_runtime_draw_target *,const struct ssx3_vk_runtime_draw_request *,const uint8_t [4]);
 enum ssx3_vk_status ssx3_vk_runtime_draw_batch_open(struct ssx3_vk_context *,
  struct ssx3_vk_runtime_pipeline_cache **,struct ssx3_vk_runtime_draw_batch **,const struct ssx3_vk_runtime_draw_target *);
 enum ssx3_vk_status ssx3_vk_runtime_draw_batch_append(struct ssx3_vk_context *,

@@ -1,6 +1,7 @@
 #include "input/input_owner.h"
 #include "input/replay_input.h"
 #include "platform/common/frame_profile.h"
+#include "platform/common/condition.h"
 #include <errno.h>
 #include <pthread.h>
 #include <sched.h>
@@ -12,7 +13,7 @@ int ssx3_native_input_owner_open(struct ssx3_native_input_owner **out,ssx3_host_
  if(!out||*out||!host||!wake||!background_allowed||!describe||!resolve_port||!transition||!error)return 0;*error=0;struct ssx3_native_input_owner *o=calloc(1,sizeof *o);if(!o){*error=ENOMEM;return 0;}
  o->host=host;o->actor=pthread_self();o->tail=&o->head;o->wake=wake;o->background_allowed=background_allowed;o->describe=describe;o->resolve_port=resolve_port;o->transition=transition;o->wake_context=context;
  int e=pthread_mutex_init(&o->queue_lock,NULL);if(e)goto fail_alloc;e=pthread_mutex_init(&o->host_lock,NULL);if(e)goto fail_queue;
- e=pthread_cond_init(&o->changed,NULL);if(e)goto fail_host;*out=o;return 1;
+ e=ssx3_host_condition_init(&o->changed);if(e)goto fail_host;*out=o;return 1;
 fail_host:pthread_mutex_destroy(&o->host_lock);
 fail_queue:pthread_mutex_destroy(&o->queue_lock);
 fail_alloc:free(o);*error=e;return 0;
@@ -28,6 +29,21 @@ static void perform(struct ssx3_native_input_owner *o,struct input_request *q)
  pthread_mutex_unlock(&o->host_lock);}
 int ssx3_native_input_owner_idle(struct ssx3_native_input_owner *o)
 {if(!o||!pthread_equal(o->actor,pthread_self()))return 0;pthread_mutex_lock(&o->queue_lock);int idle=!o->in_flight&&!o->head;pthread_mutex_unlock(&o->queue_lock);return idle;}
+int ssx3_native_input_owner_wait_capture(struct ssx3_native_input_owner *o,uint64_t until,int *ready)
+{
+ if(!o||!ready)return EINVAL;
+ if(!pthread_equal(o->actor,pthread_self()))return EPERM;
+ struct timespec deadline={(time_t)(until/1000000000u),(long)(until%1000000000u)};
+ *ready=0;
+ int e=pthread_mutex_lock(&o->queue_lock);if(e)return e;
+ while(!o->head&&!o->stopping){
+  e=ssx3_host_condition_wait_until(&o->changed,&o->queue_lock,&deadline);
+  if(e)break;
+ }
+ if(!e&&o->head&&o->head->operation==6)*ready=1;
+ int unlock=pthread_mutex_unlock(&o->queue_lock);
+ return e&&e!=ETIMEDOUT?e:unlock;
+}
 int ssx3_native_input_owner_dispatch(struct ssx3_native_input_owner *o,int *error)
 {
  if(!o||!error)return 0;*error=0;if(!pthread_equal(o->actor,pthread_self())){*error=EPERM;return 0;}
@@ -45,7 +61,9 @@ static ssx3_host_input_code request(struct ssx3_native_input_owner *o,struct inp
  ++o->in_flight;
  if(pthread_equal(o->actor,pthread_self())){pthread_mutex_unlock(&o->queue_lock);perform(o,q);pthread_mutex_lock(&o->queue_lock);--o->in_flight;pthread_mutex_unlock(&o->queue_lock);return q->result;}
  if(ssx3_frame_profile_enabled())q->queued_ns=ssx3_frame_profile_clock(CLOCK_MONOTONIC);
- *o->tail=q;o->tail=&q->next;pthread_mutex_unlock(&o->queue_lock);
+ *o->tail=q;o->tail=&q->next;
+ if(q->operation==6)pthread_cond_broadcast(&o->changed);
+ pthread_mutex_unlock(&o->queue_lock);
  int wake_error=0;int woke=o->wake(o->wake_context,&wake_error);if(!woke&&!wake_error)wake_error=EIO;
  uint64_t notified=q->queued_ns?ssx3_frame_profile_clock(CLOCK_MONOTONIC):0;
  pthread_mutex_lock(&o->queue_lock);

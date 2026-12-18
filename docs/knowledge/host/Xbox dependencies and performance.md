@@ -1,10 +1,10 @@
 # Xbox dependencies and performance
 
-Start with **rider shadows and render target changes** for frame pacing,
-**controller requests during presentation** for input latency, and
-**local save transactions** for menu delays. The first two have timing
-evidence. The storage and loading findings come from code and data review.
-None of the proposed changes has a measured speedup.
+The Linux port now groups rider shadow passes and services controller
+captures while waiting for the frame deadline. See the
+[Snow Jam measurements](../presentation/Frame%20pacing.md#shadow-submission-and-input-scheduling)
+for the results and limits. The desktop traces below describe the original
+behavior. The storage and loading findings come from code and data review.
 
 ## Scope
 
@@ -55,8 +55,7 @@ queue or retire work already submitted. GPU execution overlaps fence waits.
 it, clears it, draws the rider and board, then restores the default target.
 Some captures already reuse a held image. The [commands](../../../src/game/rendering/commands/commands.c)
 reach [change_targets](../../../src/game/rendering/startup/graphics_owner.c),
-which flushes before checking for identical default attachments. Only an
-early batch can overlap other work, and queuing the next draw can close it.
+which previously flushed before checking for identical default attachments.
 
 Across the four windows, target switches accounted for 68–69% of draw
 batches. Each frame averaged one overlapped batch. With Gamescope's layer
@@ -65,14 +64,11 @@ averaged two target flushes. The 369 ending with at least 48 averaged
 seven. These groups differ in scene complexity. They do not establish
 how many flushes were redundant or how much GPU time shadows took.
 
-First count unchanged surface pairs, actual attachment changes, pending
-clears and the reason each in-flight batch closes. Attribute wall time
-to recording, submission, fence, query and presentation separately in
-Gaming Mode. If identical binds split draws, skip only proven redundant
-boundaries. If genuine changes dominate, record successive passes together
-where dependencies allow. Keep shadow sampling order, depth, clears,
-[visibility reads](../../../src/game/rendering/scene/occlusion.c), captures,
-texture ownership, error handling and shutdown intact.
+The new counters distinguish repeated default targets, shadow passes and
+submitted shadow groups. Compatible passes share one submission. Each
+retains its own clear, viewport, draws and image. Check the remaining
+target and fence costs on Deck alongside [visibility reads](../../../src/game/rendering/scene/occlusion.c)
+and presentation.
 
 ### 2. Service input during long presentation waits
 
@@ -84,15 +80,12 @@ accepted [presentation](../../../src/runtime/vulkan/present.c) returned.
 The main thread claimed it afterward. In all four runs the 95th percentile
 from claim to completion was below 0.04 ms.
 
-Check which portion of [frame pacing](../../../src/platform/common/frame_present.c)
-holds the owner when the request arrives. Compare absolute clock waits,
-image acquisition, queueing and retirement. The timestamps show ordering
-and leave end-to-end input latency unknown. If clock sleep is
-responsible, allow the SDL owner to service queued captures and resume the
-same deadline. Avoid reentering rendering. Preserve focus changes, device
-removal, edge order, rumble, sample timestamps, Replay publication and
-cancellation. The [existing wakeup](../behavior/Input%20and%20pause%20fixes.md#controller-request-wakeups)
-already signals the graphics work queue.
+The SDL owner can now service queued captures during the absolute
+[frame clock wait](../../../src/platform/common/frame_clock.c). The
+[existing wakeup](../behavior/Input%20and%20pause%20fixes.md#controller-request-wakeups)
+still signals the graphics work queue. Blocking image acquisition, GPU
+work and compositor calls can still delay a capture. Request timings
+exclude physical input and display latency.
 
 ### 3. Avoid recopying immutable geometry
 

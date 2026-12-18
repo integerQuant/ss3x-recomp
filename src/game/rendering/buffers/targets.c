@@ -70,7 +70,7 @@ static int live_aa_dispose(struct ssx3_graphics *g)
 static int live_detach(struct ssx3_renderer *r)
 {
  struct ssx3_graphics *g=r->graphics;struct ssx3_renderer_owner *owner=r->owner;int e;
- if(g->packet_active&&!ssx3_graphics_flush(g))return EBUSY;
+ if((g->shadow_count||g->packet_active)&&!ssx3_graphics_flush(g))return EBUSY;
  if(g->packet_clear.aspects||g->packet_count||g->packet_active||g->packet_flushing||g->draw_active||g->readback_surface||g->copy_destination||g->pending_color||g->pending_depth||g->retired_color||g->retired_depth||g->pending_texture||g->retired_texture||g->draw_texture_hold[0]||g->draw_texture_hold[1]||g->draw_texture_hold[2])return EBUSY;
  if(g->aa_active||g->aa_cached){struct ssx3_native_image_call q={.operation=SSX3_IMAGE_AA_CLOSE,.aa_active=g->aa_active,.aa_cached=g->aa_cached};e=live_call(g,&q);g->aa_active=q.aa_active;g->aa_cached=q.aa_cached;if(e)return e;if(g->aa_active||g->aa_cached)return EBUSY;}
  if((g->color_target&&g->color_target!=r->default_color_target)||(g->depth_target&&g->depth_target!=r->default_depth_target))return EBUSY;
@@ -80,7 +80,7 @@ static int live_detach(struct ssx3_renderer *r)
  if((e=live_surface_release(g,&g->live_front_check))||(e=live_surface_release(g,&g->color_target))||(e=live_surface_release(g,&g->depth_target))||
     (e=live_surface_release(g,&r->default_color_target))||(e=live_surface_release(g,&r->default_depth_target)))return e;
  if((e=live_image_release(g,&owner->default_back_image))||(e=live_image_release(g,&owner->default_depth_image))||(e=live_image_release(g,&r->capture_source)))return e;
- g->target_batch_clear=g->target_width=g->target_height=g->target_samples=g->default_width=g->default_height=g->default_scale=0;g->live_attach_stage=0;return 0;
+ g->shadow_target=g->target_batch_clear=g->target_width=g->target_height=g->target_samples=g->default_width=g->default_height=g->default_scale=0;g->live_attach_stage=0;return 0;
 }
 static int live_adopt(struct ssx3_graphics *g,struct ssx3_native_texture **slot,unsigned plane)
 {if(*slot)return 0;struct ssx3_native_image_call q={.operation=SSX3_IMAGE_ADOPT_DEFAULT,.texture_slot=slot,.default_plane=plane};return live_call(g,&q);}
@@ -94,7 +94,7 @@ static int live_retain(struct ssx3_graphics *g,struct ssx3_native_surface **slot
 static int live_attach(struct ssx3_renderer *r,uint32_t width,uint32_t height)
 {
  struct ssx3_graphics *g=r->graphics;struct ssx3_renderer_owner *owner=r->owner;int e;
- if(!width||!height||g->packet_clear.aspects||g->packet_count||g->packet_active||g->draw_active)return EINVAL;
+ if(!width||!height||g->shadow_count||g->packet_clear.aspects||g->packet_count||g->packet_active||g->draw_active)return EINVAL;
  if(!g->live_attach_stage){
  if((e=live_adopt(g,&r->capture_source,1))||(e=live_adopt(g,&owner->default_back_image,0))||
     (e=live_level(g,&owner->default_back_image,&r->default_color_target))||

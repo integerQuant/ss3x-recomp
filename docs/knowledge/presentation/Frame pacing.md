@@ -81,6 +81,64 @@ open. A matched Gaming Mode check should trace the opening with and without
 the Gamescope Vulkan layer and compare application intervals to Gamescope
 delivery before changing defaults.
 
+## Shadow submission and input scheduling
+
+The [renderer](../../../src/game/rendering/startup/graphics_owner.c) keeps
+up to eight consecutive rider shadows in one
+[Vulkan submission](../../../src/runtime/vulkan/runtime_draw.c). Each
+single-sample target gets a separate render pass and clear. The group
+retains its surfaces and draw data through fence completion. Sampling,
+depth, visibility queries and frame capture use the existing draw path.
+The [offscreen test](../../../tests/native/fixtures/renderer-version-fixture.inc)
+compares all pixels of three grouped targets with separate submissions,
+then checks reuse, duplicate rejection and failure partway through the group.
+
+The [frame clock](../../../src/platform/common/frame_clock.c) can wake
+the SDL thread for a queued controller capture. It runs the normal
+[input dispatch](../../../src/game/input/main_input_session.c) and resumes
+the same absolute deadline. Capture time runs from enqueue through return
+to the requesting thread. It excludes device polling before the request and
+the delay until the next visible frame.
+
+The same Linux host as above ran before and after builds with frame
+profiling, a private controller and separate portable data directories.
+Both used Zoe, Remix, Maximum terrain, 90 Hz physics and 1280 × 800
+headless Gamescope output. Each sample covers the first 30 seconds of live
+Snow Jam racing with neutral controls. The 90 FPS pair used FIFO, the
+Gamescope Vulkan layer and no AA. The 240 FPS pair ran in reverse order
+with immediate presentation, the layer disabled and 2× SSAA at 1920 × 1200
+(3840 × 2400 before resolve).
+
+| Limit and build | FPS | Interval p95 | Draw batches per frame | Draw fence wait per frame | Capture p95 | Captures over 1 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 90 before | 90.0 | 11.13 ms | 6.06 | 0.599 ms | 5.206 ms | 900 |
+| 90 after | 90.0 | 11.13 ms | 4.00 | 0.507 ms | 0.210 ms | 0 |
+| 240 before | 224.6 | 5.70 ms | 5.21 | 1.764 ms | 0.756 ms | 40 |
+| 240 after | 225.2 | 5.20 ms | 4.00 | 1.877 ms | 0.895 ms | 62 |
+
+Each 90 FPS run completed 2,700 presentations and 1,800 captures without
+a missed frame deadline or input error. Time from enqueue to claim at p95
+fell from 5.17 to 0.18 ms. All 900 slow captures in the baseline crossed
+a presentation before the SDL thread claimed them. Mean renderer time
+outside presentation fell from 1.76 to 1.52 ms. Fence waits overlap GPU work.
+
+Rider paths and visible shadows varied. At 90 FPS, frames with six shadow
+clears needed nine draw batches before and four after. In the three seconds
+before racing, both runs had 181 intervals with six clears and 89 with one.
+Mean renderer time outside presentation in this countdown fell from 2.01
+to 1.67 ms. Each racing frame in the updated runs used one shadow submission.
+The updated runs recorded no redundant default target binds.
+
+With SSAA the countdown rose from 207.0 to 218.3 FPS. Racing gained
+0.6 FPS in this pair, too little to establish a repeatable improvement.
+The new run reached segment 46 at 30 seconds and the baseline reached 49.
+Shadow clears per frame rose from 2.21 to 3.25. The game spent just 0.35 ms
+per frame waiting for its clock in the new run. Mean capture time fell from
+0.286 to 0.238 ms, but p95 rose by 0.139 ms. None of the 62 slow captures
+in the new run crossed a presentation before claim. Profile the remaining
+waits during GPU work separately. These single runs measure application
+timing on desktop Linux. Deck Gaming Mode and Windows remain unverified.
+
 ## Snow Jam at 1080p with SSAA
 
 Classic Single Event ran under headless Gamescope on Linux with the

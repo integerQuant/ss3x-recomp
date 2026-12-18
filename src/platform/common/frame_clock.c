@@ -115,7 +115,7 @@ ssx3_frame_clock_outcome ssx3_host_frame_clock_get_state(ssx3_host_frame_clock *
     ssx3_frame_clock_outcome r=enter(p);if(r.code)return r;
     *out=p->state;return leave(p,result(SSX3_FRAME_CLOCK_OK));
 }
-static ssx3_frame_clock_outcome frame_clock_admit(ssx3_host_frame_clock *p,ssx3_frame_clock_frame *out,unsigned blocking){
+static ssx3_frame_clock_outcome frame_clock_admit(ssx3_host_frame_clock *p,ssx3_frame_clock_frame *out,unsigned blocking,const struct ssx3_frame_wait_service *service){
     if(!out)return result(SSX3_FRAME_CLOCK_ARGUMENT);
     ssx3_frame_clock_outcome r=enter(p);if(r.code)return r;
     if(p->state.pending)return leave(p,result(SSX3_FRAME_CLOCK_BUSY));
@@ -142,7 +142,19 @@ static ssx3_frame_clock_outcome frame_clock_admit(ssx3_host_frame_clock *p,ssx3_
             alarm-=remaining<700000?remaining:700000;
         }
 #endif
-        int error=ssx3_host_sleep_until(&p->pacing,alarm);
+        uint64_t current=f.wait_started_ns;
+        if(service&&service->run&&alarm>current){
+            uint64_t until=alarm;
+#ifdef _WIN32
+            until-=alarm-current>1500000?1500000:alarm-current;
+#endif
+            if(until>current){
+                int e=service->run(service->context,until);
+                if(e)return leave(p,native_error(e));
+                r=now(&current);if(r.code)return leave(p,r);
+            }
+        }
+        int error=current<alarm?ssx3_host_sleep_until(&p->pacing,alarm):0;
         if(error)return leave(p,native_error(error));
 #ifdef _WIN32
         if(alarm<f.deadline_ns){
@@ -174,10 +186,13 @@ static ssx3_frame_clock_outcome frame_clock_admit(ssx3_host_frame_clock *p,ssx3_
     return leave(p,result(SSX3_FRAME_CLOCK_OK));
 }
 ssx3_frame_clock_outcome ssx3_host_frame_clock_wait(ssx3_host_frame_clock *p,ssx3_frame_clock_frame *out){
- return frame_clock_admit(p,out,1);
+ return frame_clock_admit(p,out,1,NULL);
+}
+ssx3_frame_clock_outcome ssx3_host_frame_clock_wait_servicing(ssx3_host_frame_clock *p,ssx3_frame_clock_frame *out,const struct ssx3_frame_wait_service *service){
+ return frame_clock_admit(p,out,1,service);
 }
 ssx3_frame_clock_outcome ssx3_host_frame_clock_poll(ssx3_host_frame_clock *p,ssx3_frame_clock_frame *out){
- return frame_clock_admit(p,out,0);
+ return frame_clock_admit(p,out,0,NULL);
 }
 ssx3_frame_clock_outcome ssx3_host_frame_clock_acknowledge(ssx3_host_frame_clock *p,ssx3_frame_clock_frame *frame){
     if(!frame)return result(SSX3_FRAME_CLOCK_ARGUMENT);

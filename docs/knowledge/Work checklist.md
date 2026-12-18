@@ -55,6 +55,8 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [ ] SD28 — Trace the same opening in Gaming Mode with internal timing. Separate render target changes, game thread waits and presentation at matched settings.
 - [x] SD29 — Compare [local Gamescope and Sway](presentation/Frame%20pacing.md#local-gamescope-comparison) with matching game settings. Isolate Gamescope’s limiter and Vulkan layer. All four runs held 90 FPS.
 - [x] SD30 — Audit [Xbox dependencies and performance](host/Xbox%20dependencies%20and%20performance.md) against source, disc directories, locale data and saved desktop traces. SD28 remains open for Gaming Mode.
+- [x] SD31 — Group [rider shadow passes](presentation/Frame%20pacing.md#shadow-submission-and-input-scheduling) per Vulkan submission. Compare pixels against separate passes and measure Snow Jam on Linux.
+- [x] SD32 — Service queued controller captures during frame clock waits. Check input delivery, full queues, retirement and [Linux capture times](presentation/Frame%20pacing.md#shadow-submission-and-input-scheduling). SD28 remains open.
 
 ## Native installation
 

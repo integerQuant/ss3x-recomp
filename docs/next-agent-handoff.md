@@ -16,13 +16,15 @@ downloaded files against v0.3.4. Use a release tag when packaging.
 
 ## Rendering performance
 
-The [performance audit](knowledge/host/Xbox%20dependencies%20and%20performance.md#frame-pacing)
-links shadow passes to target flushes and shows controller requests
-waiting across presentation on desktop. For SD28 on Deck, separate
-unchanged binds, real target switches, draw fences and input waits. Keep visibility
-results, ownership and submission order intact. Check SSAA resize and
-brightness repaint separately. For authorized automated runs on a Steam
-host use an in-process SDL controller. System-wide virtual input can
+The [Linux measurements](knowledge/presentation/Frame%20pacing.md#shadow-submission-and-input-scheduling)
+cover grouped rider shadow submissions and controller service during frame
+waits. For SD28, trace Snow Jam in Deck Gaming Mode at matched settings.
+Compare shadow passes per submission, target switches, fence waits, input
+queue times and compositor delivery. Check packet copies and cache resets
+against the [audit](knowledge/host/Xbox%20dependencies%20and%20performance.md#frame-pacing).
+
+Check SSAA resize and brightness repaint separately. For authorized
+automated runs on a Steam host use an in-process SDL controller. System-wide virtual input can
 activate other applications even with a separate headless display.
 
 ## Steam Deck reliability

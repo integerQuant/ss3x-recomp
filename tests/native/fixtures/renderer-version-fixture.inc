@@ -1,4 +1,6 @@
 #include "runtime/render/frame_version.h"
+#include "scene/mesh/shader.h"
+#include "scene/mesh/secondary_shader.h"
 #include "rendering/frames/gameplay_scene_draw.h"
 #include "rendering/renderer/renderer.h"
 #include "runtime/vulkan/surface.h"
@@ -62,12 +64,78 @@ static void check_target_changes(struct ssx3_vk_context *context)
  assert(!ssx3_native_texture_release(&color)&&!color);
  assert(!ssx3_native_texture_release(&shadow)&&!shadow);
 }
+static void check_shadow_passes(struct ssx3_vk_context *context,ssx3_gpu_gl_surface *surface,
+ const struct ssx3_vk_runtime_draw_request *plain)
+{
+ struct ssx3_native_texture *textures[3]={0};
+ struct ssx3_native_surface *targets[3]={0};
+ struct ssx3_native_shadow_pass passes[3]={0};
+ struct ssx3_vk_mesh_vertex vertices[3]={
+  {.position={-1,-1,0}},{.position={10,-1,0}},{.position={-1,10,0}}};
+ struct ssx3_vk_mesh_secondary_uniforms uniforms={.viewport_scale={1,1,1,1},.color_rgba={1,0,0,1}};
+ for(unsigned i=0;i<4;i++)uniforms.palette_rows[i][i]=uniforms.final_transform[i][i]=1;
+ struct ssx3_vk_runtime_draw_request mesh=*plain;
+ mesh.vertex_layout=SSX3_VK_VERTEX_MESH_SECONDARY;mesh.fragment_kind=SSX3_VK_FRAGMENT_MESH_SECONDARY;
+ mesh.mesh_secondary_uniforms=&uniforms;mesh.vertices=vertices;mesh.scissor_width=2;
+ const struct ssx3_vk_runtime_draw_request *requests[]={&mesh,&mesh,&mesh,&mesh};
+ unsigned char expected[3][64];
+ for(unsigned i=0;i<3;i++){
+  assert(!ssx3_native_texture_create(context,&textures[i],4,4,1,VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,NULL));
+  assert(!ssx3_native_texture_level_acquire(textures[i],0,&targets[i]));
+  struct ssx3_native_image_clear work={0};
+  ssx3_native_graphics_clear clear={.aspects=SSX3_CLEAR_COLOR};
+  assert(!ssx3_native_image_clear_begin(context,&work,ssx3_native_surface_image(targets[i]),0,NULL,&clear));
+  assert(!ssx3_native_image_clear_finish(&work)&&!ssx3_native_image_clear_close(&work));
+  passes[i].surface=targets[i];passes[i].end=i+2;passes[i].rgba[1]=40+i*60;
+  struct ssx3_native_image_call draw={.operation=SSX3_IMAGE_BATCH_DRAW,.color_surface=targets[i],
+   .batch_requests=requests,.batch_count=i?1:2,.clear.aspects=SSX3_CLEAR_COLOR};
+  memcpy(draw.clear.rgba,passes[i].rgba,4);
+  assert(!ssx3_gpu_gl_surface_native_image(surface,NULL,&draw)&&!draw.batch_active);
+  struct ssx3_vk_transfer transfer={0};
+  assert(!ssx3_vk_images_readback(context,&transfer,ssx3_native_surface_image(targets[i]),NULL,expected[i],64,NULL,0));
+  assert(!ssx3_vk_transfer_close(context,&transfer));
+  assert(expected[i][0]==255&&expected[i][13]==passes[i].rgba[1]);
+ }
+ for(unsigned run=0;run<2;run++){
+  for(unsigned i=0;i<3;i++){
+   assert(!ssx3_native_surface_retain(targets[i]));passes[i].surface=targets[i];
+   struct ssx3_native_image_clear work={0};
+   ssx3_native_graphics_clear clear={.aspects=SSX3_CLEAR_COLOR};
+   assert(!ssx3_native_image_clear_begin(context,&work,ssx3_native_surface_image(targets[i]),0,NULL,&clear));
+   assert(!ssx3_native_image_clear_finish(&work)&&!ssx3_native_image_clear_close(&work));
+  }
+  uint64_t before=context->submitted;
+  struct ssx3_native_image_call draw={.operation=SSX3_IMAGE_BATCH_DRAW,.batch_requests=requests,
+   .batch_count=4,.shadow_count=3,.shadows=passes};
+  passes[1].surface=targets[0];
+  assert(ssx3_gpu_gl_surface_native_image(surface,NULL,&draw)==SSX3_VK_ARGUMENT);
+  assert(!draw.batch_active&&!draw.shadow_released&&context->submitted==before);
+  passes[1].surface=targets[1];
+  if(!run){
+   requests[2]=plain;
+   assert(ssx3_gpu_gl_surface_native_image(surface,NULL,&draw)==SSX3_VK_ARGUMENT);
+   assert(!draw.batch_active&&!draw.shadow_released&&context->completed==before+2);
+   version_pixels(context,ssx3_native_surface_image(targets[1]),passes[1].rgba);
+   before=context->submitted;requests[2]=&mesh;
+  }
+  assert(!ssx3_gpu_gl_surface_native_image(surface,NULL,&draw));
+  assert(!draw.batch_active&&!draw.batch_pending&&draw.shadow_released==3&&context->completed==before+1);
+  for(unsigned i=0;i<3;i++){
+   assert(!passes[i].surface&&ssx3_native_texture_references(textures[i])==2);
+   struct ssx3_vk_transfer transfer={0};unsigned char pixels[64];
+   assert(!ssx3_vk_images_readback(context,&transfer,ssx3_native_surface_image(targets[i]),NULL,pixels,64,NULL,0));
+   assert(!ssx3_vk_transfer_close(context,&transfer)&&!memcmp(expected[i],pixels,64));
+  }
+ }
+ for(unsigned i=0;i<3;i++)assert(!ssx3_native_surface_release(&targets[i])&&!ssx3_native_texture_release(&textures[i]));
+}
 static void check_early_overlap(struct ssx3_vk_context *context,
  const struct ssx3_vk_runtime_draw_request *plain,const struct ssx3_vk_runtime_draw_request *query)
 {
  ssx3_gpu_gl_surface *surface=NULL;
  struct ssx3_gpu_gl_options opts={.profile=SSX3_GPU_VULKAN_NATIVE_V1,.adapter=SSX3_GPU_GL_AMD,.width=4,.height=4,.maximum_readback_bytes=64};
  assert(!ssx3_gpu_gl_surface_create(&surface,context,&opts,NULL));
+ check_shadow_passes(context,surface,plain);
  struct ssx3_native_texture *color=NULL;struct ssx3_native_surface *front=NULL;
  assert(!ssx3_native_texture_create(context,&color,4,4,1,VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,NULL));
  assert(!ssx3_native_texture_level_acquire(color,0,&front));

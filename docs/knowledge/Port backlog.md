@@ -34,7 +34,9 @@ receipt filenames and machine paths in ignored local context.
 
 ## Native performance
 
-- [ ] PF1 — Separate repeated target binds from genuine shadow passes and measure input queue time during [presentation](host/Xbox%20dependencies%20and%20performance.md#frame-pacing). Check packet copies and cache resets after SD28.
+- [x] PF1 — Separate repeated target binds from genuine shadow passes and measure input queue time during [presentation on Linux](presentation/Frame%20pacing.md#shadow-submission-and-input-scheduling). See SD31 and SD32.
+- [ ] PF1a — Check [packet copies and cache resets](host/Xbox%20dependencies%20and%20performance.md#frame-pacing) after the SD28 Deck trace.
+- [ ] PF1b — Trace [SSAA capture delays](presentation/Frame%20pacing.md#shadow-submission-and-input-scheduling) at high frame rates against draw fence waits and image acquisition. Compare equivalent scene loads.
 - [ ] PF2 — Reduce [local save work](host/Xbox%20dependencies%20and%20performance.md#storage-and-loading) on existing slots, manual dialog delays and repeated space queries. Check duplicate metadata, cancellation, recovery and 32-slot navigation.
 - [ ] PF3 — Measure archive lookup, texture expansion and Replay read admission during loading. Preserve first-match lookup, texel parity and restore order.
 - [ ] PF4 — Review [remaining console prompts](host/Xbox%20dependencies%20and%20performance.md#visible-remnants-and-compatibility) and profile text updates with both controller presets and supported languages.

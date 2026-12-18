@@ -61,7 +61,11 @@ struct ssx3_graphics {
     struct ssx3_native_frame_packet *packets[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT];
     struct ssx3_native_frame_packet_arena packet_arena;
     unsigned packet_count,packet_active,packet_flushing,frame_bound;
-    unsigned target_batch_clear;
+    unsigned target_batch_clear,shadow_target;
+    struct ssx3_native_shadow_pass shadows[SSX3_VK_SHADOW_PASS_LIMIT];
+    const struct ssx3_vk_runtime_draw_request *shadow_requests[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT];
+    unsigned shadow_count,shadow_draws;
+    uint64_t profile_shadow_batches,profile_shadow_passes,profile_repeated_targets;
     ssx3_native_graphics_clear packet_clear;
     uint64_t profile_batch_clears;
     struct ssx3_native_render_frame_version *frame_candidate;

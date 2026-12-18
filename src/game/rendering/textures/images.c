@@ -320,6 +320,7 @@ enum ssx3_vk_status ssx3_native_targets_change(struct ssx3_vk_context *context,s
   if(!image||image->owner!=context||level>=image->levels||level>=32)return SSX3_VK_ARGUMENT;
   q->width=image->width>>level;q->height=image->height>>level;q->samples=(uint32_t)image->samples;
   q->batch_clear=q->texture&&ssx3_native_surface_batch_clear(q->next_color);
+  q->shadow_target=q->batch_clear&&q->next_color->view==image->view;
   if(!q->width)q->width=1;
   if(!q->height)q->height=1;
  }

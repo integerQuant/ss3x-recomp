@@ -2,6 +2,7 @@
 #include "platform/common/menu_input.h"
 #include "input/sdl_input_queue.h"
 #include "platform/common/frame_profile.h"
+#include "platform/common/time.h"
 #include <SDL_vulkan.h>
 #include <errno.h>
 #include <pthread.h>
@@ -122,6 +123,19 @@ int ssx3_native_main_input_dispatch(struct ssx3_native_main_input_session *s,str
  *result=input_result;if(focus_error!=SSX3_HOST_INPUT_OK)result->host=focus_error;
  if(!window_valid&&!result->native_error)result->native_error=EINVAL;
  return window_valid&&focus_error==SSX3_HOST_INPUT_OK&&input_ok;
+}
+int ssx3_native_main_input_service_until(struct ssx3_native_main_input_session *s,uint64_t until)
+{
+ if(!on_main(s)||!s->bridge)return EINVAL;
+ struct ssx3_native_input_owner *owner=ssx3_native_sdl_input_bridge_owner(s->bridge);
+ for(;;){
+  struct timespec now;int e=ssx3_host_monotonic(&now);if(e)return e;
+  if((uint64_t)now.tv_sec*1000000000u+now.tv_nsec>=until)return 0;
+  int ready=0;e=ssx3_native_input_owner_wait_capture(owner,until,&ready);
+  if(e||!ready)return e;
+  struct ssx3_native_controller_result result={0};
+  if(!ssx3_native_main_input_dispatch(s,&result))return result.native_error?result.native_error:EIO;
+ }
 }
 int ssx3_native_main_input_close(struct ssx3_native_main_input_session **owner,struct ssx3_native_controller_result *result)
 {

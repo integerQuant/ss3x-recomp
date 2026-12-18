@@ -12,7 +12,8 @@ enum ssx3_native_window_code {SSX3_NATIVE_WINDOW_OK=0,SSX3_NATIVE_WINDOW_ARGUMEN
  SSX3_NATIVE_WINDOW_STATE,SSX3_NATIVE_WINDOW_CLOSING};
 struct ssx3_native_window_options {unsigned version,flags,event_capacity;
  uint32_t width,height;size_t maximum_readback_bytes;ssx3_frame_clock_prepared pacing;
- uint32_t source_width,source_height;size_t maximum_source_bytes,maximum_staging_bytes;uint32_t startup_fallback_width,startup_fallback_height;};
+ uint32_t source_width,source_height;size_t maximum_source_bytes,maximum_staging_bytes;uint32_t startup_fallback_width,startup_fallback_height;
+ struct ssx3_frame_wait_service wait_service;};
 struct ssx3_native_window_state {uint64_t owner_generation,minimize_requests,restore_requests;
  struct ssx3_frame_present_state frame;struct ssx3_window_events_state events;
  unsigned needs_rebind,closing;};

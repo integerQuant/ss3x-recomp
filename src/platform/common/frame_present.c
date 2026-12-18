@@ -572,7 +572,7 @@ static enum ssx3_frame_present_code attempt_image(ssx3_host_frame_present *p){
   }
  }
  uint64_t prepared=profiling?ssx3_frame_profile_clock(CLOCK_MONOTONIC):0;
- if(!f->clock.receipt_id){ssx3_frame_clock_outcome c=p->display_clock?ssx3_host_frame_clock_poll(p->clock,&f->clock):ssx3_host_frame_clock_wait(p->clock,&f->clock);if(c.code==SSX3_FRAME_CLOCK_BUSY)return SSX3_FRAME_PRESENT_BUSY;if(c.code)return clock_error(p,c,SSX3_FRAME_PRESENT_WAIT);}
+ if(!f->clock.receipt_id){ssx3_frame_clock_outcome c=p->display_clock?ssx3_host_frame_clock_poll(p->clock,&f->clock):ssx3_host_frame_clock_wait_servicing(p->clock,&f->clock,&p->options.wait_service);if(c.code==SSX3_FRAME_CLOCK_BUSY)return SSX3_FRAME_PRESENT_BUSY;if(c.code)return clock_error(p,c,SSX3_FRAME_PRESENT_WAIT);}
  {enum ssx3_frame_present_code c=retire_display(p,0);if(c)return c;}
  if(p->display_clock&&!f->display_clock.receipt_id){ssx3_frame_clock_outcome t=ssx3_host_frame_clock_poll(p->display_clock,&f->display_clock);if(t.code==SSX3_FRAME_CLOCK_BUSY)return SSX3_FRAME_PRESENT_BUSY;if(t.code)return clock_error(p,t,SSX3_FRAME_PRESENT_WAIT);}
  uint64_t ready=profiling?ssx3_frame_profile_clock(CLOCK_MONOTONIC):0;
@@ -680,7 +680,7 @@ static enum ssx3_frame_present_code attempt(ssx3_host_frame_present *p){
         gamma_transform(p->gamma_effective,data,f->gamma_rgba,bytes);
         data=f->gamma_rgba;
     }
-    if(!f->clock.receipt_id){ssx3_frame_clock_outcome c=p->display_clock?ssx3_host_frame_clock_poll(p->clock,&f->clock):ssx3_host_frame_clock_wait(p->clock,&f->clock);
+    if(!f->clock.receipt_id){ssx3_frame_clock_outcome c=p->display_clock?ssx3_host_frame_clock_poll(p->clock,&f->clock):ssx3_host_frame_clock_wait_servicing(p->clock,&f->clock,&p->options.wait_service);
         if(c.code==SSX3_FRAME_CLOCK_BUSY)return SSX3_FRAME_PRESENT_BUSY;
         if(c.code)return clock_error(p,c,SSX3_FRAME_PRESENT_WAIT);}
     {enum ssx3_frame_present_code c=retire_display(p,0);if(c)return c;}
