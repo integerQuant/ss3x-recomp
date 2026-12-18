@@ -9,6 +9,7 @@ struct ssx3_native_save_device;
 int ssx3_native_save_device_open(struct ssx3_native_save_device **,ssx3_host_directory save_dir_fd);
 /* Operations are serialized by the owning actor. Close requires a terminal
  * operation or a prior cancellation and then joins the worker. */
+int ssx3_native_save_local_signature(const void *,size_t,unsigned char [20]);
 int ssx3_native_save_device_local(const struct ssx3_native_save_device *);
 int ssx3_native_save_device_set_replays(struct ssx3_native_save_device *,int);
 int ssx3_native_save_device_require_integrity(const struct ssx3_native_save_device *);

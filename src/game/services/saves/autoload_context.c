@@ -1,3 +1,5 @@
+#include "services/saves/autosave.h"
+#include <math.h>
 #include "platform/common/install.h"
 #include "services/saves/autoload_context.h"
 #include "audio/process/sound_cancel_outcome.h"
@@ -197,15 +199,14 @@ int ssx3_autoload_context_read_complete(struct ssx3_autoload_context *context,in
 static int selection_display_index(struct ssx3_save_context_base *context,unsigned index,uint16_t *out,size_t capacity,int *error)
 {
  struct ssx3_native_save_manager *m=context->manager;
- if(index>=6||m->applied_device>=9){*error=EINVAL;return 0;}
+ if(index>=ssx3_save_manager_limit(m)||m->applied_device>=9){*error=EINVAL;return 0;}
  const struct ssx3_save_manager_entry *entry=&m->entries[index];
  const uint16_t *text=NULL;const char *key=NULL;
  if(entry->no_capacity)key="kT_MEMNoFreeSpace";
  else if(!ssx3_native_save_device_mounted(m->device,m->applied_device)||m->device_status[m->applied_device]==4)
   key="kT_MEMUnusableXBOX";
  else if(!entry->name[0])key="kT_MEMEmpty";
- else {text=entry->name;
-  if(text[0]=='g'&&text[1]=='a'&&text[2]=='m'&&text[3]=='e'&&text[4]==' ')text+=5;}
+ else text=ssx3_save_profile_label(entry->name);
  if(key&&!ssx3_ui_locale_lookup(context->process->locale,ssx3_ui_name_id(key),&text,error))return 0;
  size_t i=0;while(text[i]){if(i+1>=capacity){*error=ENAMETOOLONG;return 0;}
   out[i]=text[i];++i;}
@@ -311,6 +312,67 @@ static int checking_text(struct ssx3_save_context_base *context,int *error)
  }
  return write_status_text(context,value,error);
 }
+static int has_auto(const struct ssx3_save_context_base *b)
+{return b->profile_loading&&b->manager->entries[SSX3_AUTOSAVE_SLOT].present;}
+unsigned ssx3_profile_page_count(const struct ssx3_save_context_base *b)
+{
+ if(ssx3_save_manager_limit(b->manager)!=SSX3_PROFILE_SLOTS)return 1;
+ unsigned count=b->manager->manual_slots+has_auto(b);
+ return count?(count+SSX3_SAVE_ROWS-1)/SSX3_SAVE_ROWS:1;
+}
+unsigned ssx3_profile_slot(const struct ssx3_save_context_base *b,unsigned row)
+{
+ if(ssx3_save_manager_limit(b->manager)!=SSX3_PROFILE_SLOTS)return row;
+ unsigned slot=b->profile_page*SSX3_SAVE_ROWS+row;
+ if(has_auto(b)){
+  if(!slot)return SSX3_AUTOSAVE_SLOT;
+  --slot;
+ }
+ return slot<b->manager->manual_slots?slot:SSX3_PROFILE_SLOTS;
+}
+int ssx3_profile_page_input(struct ssx3_save_context_base *b,struct ssx3_native_ui_input *input,int *consumed,int *error)
+{
+ if(b->dialog_phase!=1||b->popup||b->nested_input_active)return 1;
+ int left=0,right=0;
+ if(!ssx3_native_ui_input_action(input,0x74,&left)||!ssx3_native_ui_input_action(input,0x75,&right)){*error=EIO;return 0;}
+ if(!left&&!right)return 1;
+ *consumed=1;
+ unsigned pages=ssx3_profile_page_count(b);
+ if(left&&b->profile_page)b->profile_page--;
+ else if(right&&b->profile_page+1<pages)b->profile_page++;
+ return 1;
+}
+int ssx3_profile_number(struct ssx3_save_context_base *b,unsigned row,unsigned slot,int *error)
+{
+ char name[8];snprintf(name,sizeof name,"%u",row+1);
+ struct ssx3_ui_object *o=ssx3_ui_graph_find(&b->screen->graph,ssx3_ui_name_id(name));
+ if(!o||!o->definition||o->definition->node_kind!=7||!b->fe.base.engine->text_globals){*error=EINVAL;return 0;}
+ uint16_t label[3]={0};unsigned n=slot+1;
+ if(slot==SSX3_AUTOSAVE_SLOT)label[0]='A';
+ else if(slot<SSX3_MANUAL_SLOTS){if(n>=10)label[0]='0'+n/10;label[n>=10]='0'+n%10;}
+ struct ssx3_ui_text *text=(void *)o;text->text_key=0;
+ size_t length=label[1]?2:label[0]?1:0;
+ if(text->text_buffer&&text->text_capacity==length+1&&!memcmp(text->text_buffer,label,(length+1)*sizeof *label))return 1;
+ return ssx3_ui_text_set_wide(text,label,length,&b->fe.base.engine->text_globals->separator,error);
+}
+static int storage_text(uint16_t *out,size_t capacity,const char *text,int *error)
+{
+ size_t n=strlen(text);
+ if(n>=capacity){*error=ENAMETOOLONG;return 0;}
+ for(size_t i=0;i<=n;i++)out[i]=(unsigned char)text[i];
+ return 1;
+}
+static int space_text(uint16_t *out,size_t capacity,uint64_t blocks,int needed,int *error)
+{
+ static const char *units[]={"KB","MB","GB","TB","PB","EB"};
+ double size=(double)blocks*16.384;
+ unsigned u=0;
+ while(size>=1000.0&&u<5){size/=1000.0;u++;}
+ char buffer[96];
+ if(needed)snprintf(buffer,sizeof buffer,"Not enough space. Free %.1f %s and try again.",ceil(size*10.0)/10.0,units[u]);
+ else snprintf(buffer,sizeof buffer,"%.1f %s free",size,units[u]);
+ return storage_text(out,capacity,buffer,error);
+}
 int ssx3_save_context_entry_display(struct ssx3_save_context_base *base,unsigned index,uint16_t *out,size_t capacity,int *error)
 {if(!error)return 0;*error=0;if(!base||!base->manager||!out||!capacity){*error=EINVAL;return 0;}return selection_display_index(base,index,out,capacity,error);}
 int ssx3_save_context_device_display(struct ssx3_save_context_base *base,unsigned slot,uint16_t *out,size_t capacity,int *error)
@@ -319,9 +381,8 @@ int ssx3_save_context_device_display(struct ssx3_save_context_base *base,unsigne
  unsigned status=base->manager->device_status[slot];const uint16_t *value=NULL;uint16_t text[800];
  if(status==1){text[0]=' ';text[1]=0;value=text;}
  else if(status==7){if(!ssx3_ui_locale_lookup(base->process->locale,ssx3_ui_name_id("kT_MEMUnusableXBOX"),&value,error))return 0;}
- else {uint64_t blocks=base->manager->free_blocks[slot];
-  if(blocks>50000){if(!ssx3_ui_locale_lookup(base->process->locale,ssx3_ui_name_id("kT_MEM50KFreeXBOX"),&value,error))return 0;}
-  else {if(!format_dialog(base,"kT_MEMFree",NULL,(int32_t)blocks,1,text,error))return 0;value=text;}}
+ else if(base->manager->capacity_error[slot])return storage_text(out,capacity,"Space unavailable",error);
+ else return space_text(out,capacity,base->manager->free_blocks[slot],0,error);
  size_t n=0;do {if(n>=capacity){*error=ENAMETOOLONG;return 0;}out[n]=value[n];}while(value[n++]);return 1;
 }
 int ssx3_save_context_device_message(struct ssx3_save_context_base *base,unsigned slot,uint16_t *out,size_t capacity,int *error)
@@ -330,6 +391,12 @@ int ssx3_save_context_device_message(struct ssx3_save_context_base *base,unsigne
  const uint16_t empty[]={0},*name=empty;uint16_t text[800],nested[800];
  if(!slot&&!ssx3_ui_locale_lookup(base->process->locale,ssx3_ui_name_id("kT_MEMHardDisk"),&name,error))return 0;
  unsigned status=base->manager->device_status[slot];
+ if(!slot&&status==0&&ssx3_native_save_device_local(base->manager->device)){
+  char label[48]="Local storage";
+  unsigned pages=ssx3_profile_page_count(base);
+  if(pages>1)snprintf(label,sizeof label,"Page %u / %u",base->profile_page+1,pages);
+  return storage_text(out,capacity,label,error);
+ }
  if(status==4){if(!format_dialog(base,"kT_MEMOVNotFormattedXBOX",name,0,0,nested,error))return 0;name=nested;}
  else if(status==0&&base->manager->free_blocks[slot]<(uint64_t)ssx3_native_save_required_blocks((int32_t)base->manager->payload_size)){
   if(!format_dialog(base,"kT_MEMFullMemoryUnit",name,0,0,text,error))return 0;
@@ -422,13 +489,14 @@ int ssx3_autoload_context_capacity_dialog(struct ssx3_autoload_context *c,int *e
  }
  if(c->base.manager->selected_device!=0){*error=ENOTSUP;return 0;}
  if(c->base.dialog_callback_phase==1){uint16_t text[800];
-  if(!format_dialog(&c->base,"kT_MEMOVTooBigHardDrive",NULL,(int32_t)c->required_blocks,1,text,error))return 0;
+  uint64_t free_blocks=c->base.manager->free_blocks[0];
+  if(!space_text(text,800,c->required_blocks>free_blocks?c->required_blocks-free_blocks:c->required_blocks,1,error))return 0;
   if(!show_message(&c->base,text,2,0,0,error))return 0;c->base.dialog_callback_phase=2;}
  if(c->base.dialog_callback_phase==2){
   c->base.modal_layout.choices[0].kind=3;c->base.modal_layout.choices[0].value.locale_key=ssx3_ui_name_id("kT_MEMGenContinue");
   if(!ssx3_autoload_popup_set_layout(c->base.popup,&c->base.modal_layout,error))return 0;c->base.dialog_callback_phase=3;}
  if(c->base.dialog_callback_phase==3){
-  c->base.modal_layout.choices[1].kind=3;c->base.modal_layout.choices[1].value.locale_key=ssx3_ui_name_id("kT_MEMOVExitToDashBoard");
+  c->base.modal_layout.choices[1].kind=2;c->base.modal_layout.choices[1].value.narrow="Open save folder";
   if(!ssx3_autoload_popup_set_layout(c->base.popup,&c->base.modal_layout,error))return 0;c->base.dialog_callback_phase=4;}
  c->base.modal_layout.context_value=(int32_t)c->required_blocks;
  if(!ssx3_autoload_popup_set_layout(c->base.popup,&c->base.modal_layout,error))return 0;
@@ -535,8 +603,8 @@ int ssx3_autoload_context_too_big(struct ssx3_save_context_base *c,int *error)
  uint64_t required=ssx3_native_save_required_blocks((int32_t)c->manager->payload_size);
  uint64_t delta=c->manager->write_shortfall;
  if(!delta&&required>available)delta=required-available;
- int32_t amount=delta>INT32_MAX?INT32_MAX:(int32_t)delta;uint16_t text[800];
- if(!format_dialog(c,"kT_MEMOVTooBigHardDrive",NULL,amount,1,text,error))return 0;
+ uint16_t text[800];
+ if(!space_text(text,800,delta,1,error))return 0;
  return callback_message(c,9,19,text,1,3,NULL,error);
 }
 int ssx3_save_context_create_edit_popup(struct ssx3_save_context_base *base,int *error)
@@ -710,7 +778,7 @@ static int status_message(struct ssx3_save_context_base *context,uint16_t output
   key="kT_MEMOVCheckingCardXBOX";
  else if(event>=0x0f&&event<=0x12){
   int e=ssx3_native_save_manager_format_creation_name(m,argument,sizeof argument/sizeof *argument);if(e){*error=e;return 0;}
-  if(m->kind==SSX3_SAVE_MANAGER_PROFILE)value=argument+4;
+  if(m->kind==SSX3_SAVE_MANAGER_PROFILE)value=ssx3_save_profile_label(argument);
   key="kT_MEMOVSaveToHardDrive";formatted=1;
  }else if((event>=0x1f&&event<=0x22)||event==0x19||event==0x1a||event==0x2c){
   if(!selection_display_to(context,argument,sizeof argument/sizeof *argument,error))return 0;
@@ -721,6 +789,15 @@ static int status_message(struct ssx3_save_context_base *context,uint16_t output
   value=device;key="kT_MEMOVNoCardsErrorXBOX";formatted=2;
  }else {output[0]=0;return 1;}
  const uint16_t *format=NULL;
+ const struct ssx3_host_install *host=ssx3_host_install_current();
+ if(host&&!host->language&&ssx3_native_save_device_local(m->device)&&formatted!=2){
+  if(!formatted)return storage_text(output,800,"Checking local storage...",error);
+  const char *action=event==0x19||event==0x1a||event==0x2c?"Deleting ":event>=0x1f?"Loading ":"Saving ";
+  size_t n=strlen(action);
+  if(!storage_text(output,800,action,error))return 0;
+  for(size_t j=0;value[j];j++){if(n>=796){*error=EOVERFLOW;return 0;}output[n++]=value[j];}
+  return storage_text(output+n,800-n,"...",error);
+ }
  if(!ssx3_ui_locale_lookup(context->process->locale,ssx3_ui_name_id(key),&format,error))return 0;
  size_t used=0;
  for(size_t i=0;format[i];++i){uint16_t c=format[i];
@@ -848,7 +925,8 @@ int ssx3_save_context_base_resume_update(struct ssx3_save_context_base *base,int
   if(object){if(!object->definition||object->definition->node_kind!=3){*error=EINVAL;return 0;}index=((struct ssx3_ui_menu *)object)->selected_index;}
   if(index>=6){*error=EINVAL;return 0;}
   unsigned status=m->device_status[m->applied_device];int mounted=status!=1;
-  int present=m->entries[index].name[0]!=0;
+  index=ssx3_profile_slot(base,index);
+  int present=index<SSX3_PROFILE_SLOTS&&m->entries[index].name[0]!=0;
   if(base->ui_update_stage==7){
    if(base->derived_ops->visual_94&&!base->derived_ops->visual_94(base,(uint8_t)!(present&&mounted),error))return 0;
    base->ui_update_stage=8;
@@ -1201,6 +1279,7 @@ int ssx3_autoload_process_close_continue(struct ssx3_native_first_state_process 
  if(!out)return EINVAL;*out=(struct ssx3_native_save_retirement){0};if(!process)return EINVAL;
  if(process->save_manager&&process->save_manager->context)return EBUSY;
  process->save_close_active=1;
+ int drain=ssx3_autosave_drain(process);if(drain)return drain;
  if(process->save_device){struct ssx3_native_save_retirement child={0};int e=ssx3_native_save_device_close_continue(&process->save_device,&child);
   process_save_child(process,&child);
   if(child.completed&&process->save_manager)process->save_manager->device=NULL;

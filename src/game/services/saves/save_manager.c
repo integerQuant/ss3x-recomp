@@ -1,3 +1,4 @@
+#include "platform/common/install.h"
 #include "services/saves/save_manager.h"
 #include "replay/replay_file.h"
 #include "services/saves/autoload_context.h"
@@ -9,6 +10,27 @@
 #include <errno.h>
 #include <limits.h>
 #include <string.h>
+
+const uint16_t ssx3_autosave_name[]={'A','u','t','o','s','a','v','e',0};
+static int local_profiles(const struct ssx3_native_save_manager *m)
+{return m->kind==SSX3_SAVE_MANAGER_PROFILE&&ssx3_native_save_device_local(m->device);}
+unsigned ssx3_save_manager_limit(const struct ssx3_native_save_manager *m)
+{return local_profiles(m)?SSX3_PROFILE_SLOTS:SSX3_SAVE_ROWS;}
+static unsigned numbered_slot(const uint16_t *s)
+{
+ if(s[0]!='g'||s[1]!='a'||s[2]!='m'||s[3]!='e'||s[4]!='#'||
+    s[5]<'0'||s[5]>'9'||s[6]<'0'||s[6]>'9'||s[7]!=' ')return 0;
+ unsigned n=10*(s[5]-'0')+s[6]-'0';
+ return n<=SSX3_MANUAL_SLOTS?n:0;
+}
+const uint16_t *ssx3_save_profile_label(const uint16_t *s)
+{
+ if(numbered_slot(s))return s+8;
+ if(s[0]=='g'&&s[1]=='a'&&s[2]=='m'&&s[3]=='e'&&s[4]==' ')return s+5;
+ return s;
+}
+static int writable_slot(const struct ssx3_native_save_manager *m,unsigned slot)
+{return slot<(local_profiles(m)?m->manual_slots:SSX3_SAVE_ROWS);}
 
 static int save_error(struct ssx3_native_save_manager *m,int error)
 {if(error&&!m->native_error)m->native_error=error;return error;}
@@ -169,7 +191,7 @@ static int input_name_matches(const struct ssx3_native_save_manager *m,const uin
 {
  /* The device +34 returns the displayed profile name, omitting the
   * physical save-name prefix (the same conversion used by the list). */
- if(name[0]=='g'&&name[1]=='a'&&name[2]=='m'&&name[3]=='e'&&name[4]==' ')name+=5;
+ name=ssx3_save_profile_label(name);
  size_t i=0;while(m->input_name[i]&&m->input_name[i]==name[i])++i;
  return m->input_name[i]==name[i];
 }
@@ -192,17 +214,31 @@ static int complete_entry(const struct ssx3_native_save_entry_files *files)
 static int scan_entry(void *opaque,const uint16_t *name,const char *directory,const struct ssx3_native_save_entry_files *files)
 {
  struct scan_call *call=opaque;struct ssx3_native_save_manager *m=call->manager;
- size_t i=0;while(call->filter[i]&&(call->replay_order||(call->filter[i]!=' '&&call->filter[i]!=','))){
+ size_t a=0;
+ while(ssx3_autosave_name[a]&&name[a]==ssx3_autosave_name[a])++a;
+ int automatic=local_profiles(m)&&!name[a]&&!ssx3_autosave_name[a];
+ size_t i=0;while(!automatic&&call->filter[i]&&(call->replay_order||(call->filter[i]!=' '&&call->filter[i]!=','))){
   if(name[i]!=call->filter[i])return 0;
   ++i;
  }
  size_t slot=m->entry_count;
+ if(local_profiles(m)){
+  if(automatic){
+   if(!files->data_present)return 0;
+   slot=SSX3_AUTOSAVE_SLOT;
+  }
+  else {
+   if(i!=4||(name[4]!=' '&&!numbered_slot(name)))return 0;
+   for(slot=0;slot<SSX3_MANUAL_SLOTS&&m->entries[slot].present;++slot){}
+   if(slot==SSX3_MANUAL_SLOTS)return 0;
+  }
+ }
  if(call->replay_order){
   if(name[i]<'1'||name[i]>'4'||name[i+1])return 0;
   slot=(size_t)(name[i]-'1');
   if(m->entries[slot].present){m->entries[slot].valid=0;return 0;}
  }
- if(slot>=6)return EOVERFLOW;
+ if(slot>=ssx3_save_manager_limit(m))return EOVERFLOW;
  struct ssx3_save_manager_entry *entry=&m->entries[slot];
  int error=wide_copy(entry->name,sizeof entry->name/sizeof *entry->name,name);if(error)return error;
  size_t n=strlen(directory);if(n>=sizeof entry->directory)return ENAMETOOLONG;
@@ -225,29 +261,42 @@ int ssx3_native_save_manager_scan_filter(struct ssx3_native_save_manager *m,cons
  size_t i=0;while(filter[i]&&filter[i]==replay[i])++i;
  struct scan_call call={m,filter,filter[i]==replay[i]};
  int error=ssx3_native_save_device_enumerate_inspected(m->device,scan_entry,&call);
+ unsigned limit=ssx3_save_manager_limit(m);
  m->entry_count=0;
- for(size_t i=0;i<6;++i)if(m->entries[i].present)++m->entry_count;
+ for(unsigned i=0;i<limit;i++)if(m->entries[i].present)++m->entry_count;
+ m->manual_slots=SSX3_SAVE_ROWS;
  if(!call.replay_order){
-  /* 11F390 repeatedly takes the newest remaining entry, keeping the first
-   * encountered entry on a timestamp tie. */
-  struct ssx3_save_manager_entry remaining[6];
-  memcpy(remaining,m->entries,sizeof remaining);memset(m->entries,0,sizeof m->entries);
-  for(size_t out=0;out<m->entry_count;++out){
-   int newest=-1;
-   for(size_t i=0;i<6;++i)if(remaining[i].present&&
-     (newest<0||remaining[i].files.last_write_time>remaining[newest].files.last_write_time))newest=(int)i;
-   if(newest<0)break;
-   m->entries[out]=remaining[newest];memset(&remaining[newest],0,sizeof remaining[newest]);
+  struct ssx3_save_manager_entry remaining[SSX3_MANUAL_SLOTS];
+  unsigned count=local_profiles(m)?SSX3_MANUAL_SLOTS:SSX3_SAVE_ROWS;
+  memcpy(remaining,m->entries,count*sizeof *remaining);
+  memset(m->entries,0,count*sizeof *remaining);
+  if(local_profiles(m)){
+   const struct ssx3_host_install *host=ssx3_host_install_current();
+   m->manual_slots=host&&host->manual_slots?host->manual_slots:SSX3_MANUAL_SLOTS;
+   for(unsigned i=0;i<count;i++){
+    unsigned n=numbered_slot(remaining[i].name);
+    if(n&&!m->entries[n-1].present){m->entries[n-1]=remaining[i];remaining[i].present=0;}
+   }
+  }
+  for(unsigned out=0;out<count;out++){
+   if(!m->entries[out].present){
+    int newest=-1;
+    for(unsigned i=0;i<count;i++)if(remaining[i].present&&
+      (newest<0||remaining[i].files.last_write_time>remaining[newest].files.last_write_time))newest=(int)i;
+    if(newest<0)continue;
+    m->entries[out]=remaining[newest];remaining[newest].present=0;
+   }
+   if(m->context->profile_loading&&out>=m->manual_slots)m->manual_slots=out+1;
   }
  }
  if(m->capacity_known[m->applied_device]){
   uint64_t remaining=m->free_blocks[m->applied_device];
   uint64_t required=ssx3_native_save_required_blocks((int32_t)m->payload_size);
-  for(size_t j=0;j<6;++j){
+  for(size_t j=0;j<m->manual_slots;++j){
    m->entries[j].no_capacity=0;
    if(!m->entries[j].name[0]){
     if(required>remaining)m->entries[j].no_capacity=1;
-    else remaining-=required;
+    else if(!local_profiles(m))remaining-=required;
    }
   }
  }
@@ -263,6 +312,19 @@ int ssx3_native_save_manager_format_creation_name(struct ssx3_native_save_manage
  if(!error)error=wide_copy(out,capacity,m->name);
  memcpy(m->name,saved,sizeof saved);
  if(error)return error;
+ if(local_profiles(m)){
+  if(!writable_slot(m,m->selected))return ERANGE;
+  size_t n=0;while(out[n])++n;
+  if(n<5||n+4>capacity)return ENAMETOOLONG;
+  const uint16_t *old=m->entries[m->selected].name;
+  if(old[0]&&!numbered_slot(old)){
+   size_t i=0;while(old[i]&&old[i]==out[i])++i;
+   if(!old[i]&&!out[i])return 0;
+  }
+  memmove(out+8,out+5,(n-4)*sizeof *out);
+  unsigned number=m->selected+1;
+  out[4]='#';out[5]='0'+number/10;out[6]='0'+number%10;out[7]=' ';
+ }
  if(m->kind==SSX3_SAVE_MANAGER_REPLAY){
   size_t n=0;while(out[n])++n;
   if(m->selected>=4)return ERANGE;
@@ -296,18 +358,19 @@ int ssx3_native_save_manager_latest_entry(const struct ssx3_native_save_manager 
 {
  if(!m||!m->context)return -1;
  int latest=-1;
- for(size_t i=0;i<6;i++)
-  if(!m->entries[i].no_capacity&&m->entries[i].name[0]&&
+ for(size_t i=0;i<ssx3_save_manager_limit(m);i++)
+  if((!local_profiles(m)||m->entries[i].valid)&&!m->entries[i].no_capacity&&m->entries[i].name[0]&&
      (latest<0||m->entries[i].files.last_write_time>m->entries[latest].files.last_write_time))latest=(int)i;
  return latest;
 }
 
 static int begin_io(struct ssx3_native_save_manager *m,unsigned slot,unsigned profile,int write)
 {
- if(!m||!m->context||(m->kind==SSX3_SAVE_MANAGER_PROFILE&&profile>=3)||slot>=6||(!write&&!m->entries[slot].name[0]))return EINVAL;
+ if(!m||!m->context||(m->kind==SSX3_SAVE_MANAGER_PROFILE&&profile>=3)||slot>=ssx3_save_manager_limit(m)||(!write&&!m->entries[slot].name[0]))return EINVAL;
  if(m->retiring)return EBUSY;
  if(m->cancel_requested)return ECANCELED;
  if(m->io_owned||manager_busy(m))return EBUSY;
+ if(write&&!writable_slot(m,slot))return EINVAL;
  if(write&&!m->transaction_active)return ENOTSUP;
  if(!write&&m->kind==SSX3_SAVE_MANAGER_REPLAY&&m->callbacks_installed){
   uint64_t file=m->entries[slot].files.data_size;
@@ -329,7 +392,7 @@ static int begin_io(struct ssx3_native_save_manager *m,unsigned slot,unsigned pr
 }
 int ssx3_native_save_manager_read(struct ssx3_native_save_manager *m,unsigned slot,unsigned profile)
 {
- if(!m||!m->context||slot>=6||!m->entries[slot].name[0]||
+ if(!m||!m->context||slot>=ssx3_save_manager_limit(m)||!m->entries[slot].name[0]||
     (m->kind==SSX3_SAVE_MANAGER_PROFILE&&profile>=3))return EINVAL;
  m->selected=slot;m->profile=profile;
  return ssx3_native_save_manager_dispatch(m,0x1f);
@@ -597,7 +660,7 @@ int ssx3_native_save_manager_dispatch(struct ssx3_native_save_manager *m,unsigne
   m->write_shortfall=0;error=prepare_creation_name(m);if(error){okay=0;break;}
   m->progress=0.0f;m->submitted_bytes=0;m->timer=0;break;
  case 0x0e:case 0x19:
-  if(manager_busy(m)||m->selected>=6||!m->entries[m->selected].present){error=EINVAL;okay=0;break;}
+  if(manager_busy(m)||!writable_slot(m,m->selected)||!m->entries[m->selected].present){error=EINVAL;okay=0;break;}
   if(event==0x0e&&m->kind==SSX3_SAVE_MANAGER_REPLAY){
    const uint16_t *old=m->entries[m->selected].name;size_t i=0;
    while(old[i]&&old[i]==m->creation_name[i])++i;
@@ -623,7 +686,7 @@ int ssx3_native_save_manager_dispatch(struct ssx3_native_save_manager *m,unsigne
   if(!m->callbacks_installed){m->timer=event==0x11?0xb4:0x78;break;}
   --m->dispatch_depth;return begin_io(m,m->selected,m->profile,event==0x11);
  case 0x1f:
-  if(m->selected>=6||!m->entries[m->selected].name[0]||m->entries[m->selected].no_capacity){error=EINVAL;okay=0;break;}
+  if(m->selected>=ssx3_save_manager_limit(m)||!m->entries[m->selected].name[0]||m->entries[m->selected].no_capacity){error=EINVAL;okay=0;break;}
   error=wide_copy(m->read_name,sizeof m->read_name/sizeof *m->read_name,m->entries[m->selected].name);
   if(error){okay=0;break;}
   m->fade=1.0f;m->fade_step=0.01667f;break;
@@ -737,7 +800,7 @@ int ssx3_native_save_manager_update(struct ssx3_native_save_manager *m)
  if(m->mode!=0)return 0;
  if(!manager_busy(m)&&m->device_active){m->device_active=0;m->sweep_timer=5;}
  m->selected_can_load=m->selected_can_write=m->selected_occupied=m->show_selection=0;
- if((m->event==7||m->event==0x1d)&&m->selected<6){
+ if((m->event==7||m->event==0x1d)&&m->selected<ssx3_save_manager_limit(m)){
   struct ssx3_save_manager_entry *entry=&m->entries[m->selected];
   unsigned status=m->device_status[m->applied_device];
   m->show_selection=1;
@@ -798,7 +861,7 @@ int ssx3_native_save_manager_update(struct ssx3_native_save_manager *m)
   if((m->callbacks_installed&&ssx3_autoload_context_take_493(m->context)))return reset_runtime(m);
   if((m->callbacks_installed&&ssx3_autoload_context_flag_491(m->context))){
    m->fade=1.0f;m->fade_step=0.01667f;
-   if(m->selected>=6)return EINVAL;
+   if(m->selected>=ssx3_save_manager_limit(m))return EINVAL;
    if(!m->selected_can_load){
     struct ssx3_save_manager_entry *selected=&m->entries[m->selected];
     if(selected->present&&!selected->valid)return ssx3_native_save_manager_dispatch(m,0x16);
@@ -812,7 +875,7 @@ int ssx3_native_save_manager_update(struct ssx3_native_save_manager *m)
     return ssx3_native_save_manager_dispatch(m,0x15);
    /*DDF40/172330: exact unsigned UTF16 equality; the selected slot is
     * allowed to match. The real profile-keyboard producer owns input_name. */
-   for(unsigned i=0;i<6;i++)if(i!=m->selected&&m->entries[i].name[0]&&
+   for(unsigned i=0;i<ssx3_save_manager_limit(m);i++)if(!local_profiles(m)&&i!=m->selected&&m->entries[i].name[0]&&
      input_name_matches(m,m->entries[i].name))return ssx3_native_save_manager_dispatch(m,0x37);
    if(entry->name[0])return ssx3_native_save_manager_dispatch(m,9);
    return ssx3_native_save_manager_dispatch(m,0x0d);
@@ -838,7 +901,7 @@ int ssx3_native_save_manager_update(struct ssx3_native_save_manager *m)
   if((m->callbacks_installed&&!m->context->derived_ops->check_capacity(m->context,&error)))return save_error(m,error?error:EIO);
   if(m->event!=0x1d)return 0;
   if((m->callbacks_installed&&ssx3_autoload_context_flag_497(m->context))){
-   if(m->selected>=6)return EINVAL;
+   if(m->selected>=ssx3_save_manager_limit(m))return EINVAL;
    if(m->entries[m->selected].present&&!m->entries[m->selected].valid)
     return ssx3_native_save_manager_dispatch(m,0x24);
    if(m->selected_can_write){
@@ -900,7 +963,7 @@ int ssx3_native_save_manager_update(struct ssx3_native_save_manager *m)
   return 0;
  }
  if(m->event==0x0d){
-  if(m->selected>=6)return EINVAL;
+  if(!writable_slot(m,m->selected))return EINVAL;
   if(m->callbacks_installed&&ssx3_native_save_device_mounted(m->device,m->applied_device)){
    if(manager_busy(m))return 0;
    int replay=m->kind==SSX3_SAVE_MANAGER_REPLAY,local=ssx3_native_save_device_local(m->device);
@@ -1132,7 +1195,7 @@ int ssx3_native_save_manager_update(struct ssx3_native_save_manager *m)
  if(!accepted){
   retain_io_error(m,&result);
   if(!result.native_error&&!result.progress_error&&!result.short_io&&!result.consumer_cancelled&&
-     result.signature_checked&&result.signature_valid&&m->selected<6)
+     result.signature_checked&&result.signature_valid&&m->selected<ssx3_save_manager_limit(m))
    m->entries[m->selected].valid=0;
   error=ssx3_native_save_manager_dispatch(m,0x24);
   if(error)return error;

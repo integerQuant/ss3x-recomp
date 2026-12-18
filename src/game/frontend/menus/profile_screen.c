@@ -124,7 +124,8 @@ int ssx3_fe_profile_mode2_notice(struct ssx3_save_context_base *b,
  unsigned s=m->device_status[m->selected_device];
  if(s==1||s==4||s==7)return 1;
  if(object->command>=6){*error=EINVAL;return 0;}
- b->selected_index=object->command;m->selected=object->command;m->profile=player;
+ b->selected_index=object->command;m->selected=ssx3_profile_slot(b,object->command);m->profile=player;
+ if(m->selected>=SSX3_PROFILE_SLOTS||!m->entries[m->selected].present)return 1;
  if(!b->flag_4ad)return 1;
  if(!b->dialog_callback_phase){
   int e=ssx3_native_save_manager_set_kind(m,SSX3_SAVE_MANAGER_PROFILE);
@@ -173,10 +174,11 @@ int ssx3_fe_profile_status(struct ssx3_save_context_base *b,int32_t mode,int *er
  }
  if(!ssx3_save_context_is_ready(b,&ready,error))return 0;
  if(!ready)return profile_not_ready(b,error);
+ unsigned pages=ssx3_profile_page_count(b);
+ if(b->profile_page>=pages)b->profile_page=pages-1;
  uint16_t value[800];unsigned device=m->selected_device;
  if(!ssx3_save_context_device_message(b,device,value,800,error)||
     !profile_text(b,"Memory card text",value,1,error)||
-    !ssx3_save_context_sync_selection(b,error)||
     !ssx3_save_context_device_display(b,m->applied_device,value,800,error)||
     !profile_text(b,"1percentage",value,0,error))return 0;
  int available=m->device_status[device]!=1&&m->device_status[device]!=4&&m->device_status[device]!=7;
@@ -190,28 +192,36 @@ int ssx3_fe_profile_status(struct ssx3_save_context_base *b,int32_t mode,int *er
   if(!o->definition||o->definition->node_kind!=7||!b->fe.base.engine->text_globals){*error=EINVAL;return 0;}
   struct ssx3_ui_text *text=(struct ssx3_ui_text *)o;
   memcpy(text->default_first,b->fe.base.engine->text_globals->default_vector,sizeof text->default_first);
-  if(!ssx3_save_context_entry_display(b,i,value,800,error)||!profile_text(b,player,value,0,error))return 0;
-  int occupied=m->entries[i].name[0]!=0;
+  unsigned slot=ssx3_profile_slot(b,i);
+  if(!ssx3_profile_number(b,i,slot,error))return 0;
+  if(slot>=SSX3_PROFILE_SLOTS){
+   o->flags|=0x20u;
+   value[0]=' ';value[1]=0;
+   if(!profile_text(b,player,value,0,error)||!profile_visible(b,date,0,error)||!profile_visible(b,time_name,0,error))return 0;
+   continue;
+  }
+  if(!ssx3_save_context_entry_display(b,slot,value,800,error)||!profile_text(b,player,value,0,error))return 0;
+  int occupied=m->entries[slot].name[0]!=0;
   int disabled;
-  if(!occupied&&!m->entries[i].no_capacity&&m->device_status[m->applied_device]!=7){
-   disabled=mode==2||empty_enabled;if(!disabled)empty_enabled=1;
-  }else disabled=!available||m->entries[i].no_capacity;
+  if(!occupied&&!m->entries[slot].no_capacity&&m->device_status[m->applied_device]!=7){
+   disabled=mode==2||(empty_enabled&&!ssx3_native_save_device_local(m->device));if(!disabled)empty_enabled=1;
+  }else disabled=!available||m->entries[slot].no_capacity;
   if(disabled){o->flags|=UINT32_C(0x20);text->text_flags|=0x10u;}
   else {o->flags&=~UINT32_C(0x20);text->text_flags&=(uint8_t)~0x10u;}
-  int show=occupied&&!m->entries[i].no_capacity&&m->device_status[m->applied_device]!=7&&available;
+  int show=occupied&&!m->entries[slot].no_capacity&&m->device_status[m->applied_device]!=7&&available;
   if(show){
    struct ssx3_native_game_process_context *process=b->frontend->process->process_context;
    if(!process||!process->system_preferences){*error=ENOTSUP;return 0;}
    struct ssx3_system_calendar fields;char buffer[64];uint16_t wide[64];
    int e=ssx3_native_system_file_calendar(&process->system_preferences->timezone,
-    m->entries[i].files.last_write_time,&fields);
+    m->entries[slot].files.last_write_time,&fields);
    if(e){*error=e;return 0;}
    int n=snprintf(buffer,sizeof buffer,"%u/%u/%u",fields.day,fields.month,fields.year);
    if(n<0||(size_t)n>=sizeof buffer){*error=EOVERFLOW;return 0;}
    for(int j=0;j<=n;j++)wide[j]=(uint8_t)buffer[j];
    if(!profile_text(b,date,wide,0,error)||!profile_visible(b,date,1,error))return 0;
    e=ssx3_native_system_file_calendar(&process->system_preferences->timezone,
-    m->entries[i].files.last_write_time,&fields);
+    m->entries[slot].files.last_write_time,&fields);
    if(e){*error=e;return 0;}
    n=snprintf(buffer,sizeof buffer,"%02u:%02u",fields.hour,fields.minute);
    if(n<0||(size_t)n>=sizeof buffer){*error=EOVERFLOW;return 0;}
@@ -220,6 +230,7 @@ int ssx3_fe_profile_status(struct ssx3_save_context_base *b,int32_t mode,int *er
   }
   if(!profile_visible(b,date,show,error)||!profile_visible(b,time_name,show,error))return 0;
  }
- if(!profile_visible(b,"arrw_left",device>0,error)||!profile_visible(b,"arrw_right",device<8,error))return 0;
- return 1;
+ int local=ssx3_native_save_device_local(m->device);
+ return profile_visible(b,"arrw_left",local?b->profile_page>0:device>0,error)&&
+  profile_visible(b,"arrw_right",local?b->profile_page+1<pages:device<8,error)&&ssx3_save_context_sync_selection(b,error);
 }

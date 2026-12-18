@@ -1,3 +1,4 @@
+#include "services/saves/autosave.h"
 #include "replay/replay_file.h"
 #include "player/manager/selection.h"
 #include "services/game/game_services_internal.h"
@@ -1597,6 +1598,7 @@ static void finish_result_on_source(void *context)
    (unsigned)p->selection_index,process->game_mode.ranks[p->selection_index],score);
  }
 
+ if(!e&&p->selection_index==0&&process->game_mode.selection.session==0)ssx3_autosave_request(process->frontend);
 done:if(e)fprintf(stderr,"FINISH_RESULT_FAILURE stage=%s handler=%d player=%d error=%d\n",stage,selected,p?p->selection_index:-1,e);
  call->base.native_error=e;call->base.result=!e;--owner->active_calls;
 }

@@ -34,6 +34,8 @@ receipt filenames and machine paths in ignored local context.
 
 ## Native installation
 
+- **Open** — Check [career saves](behavior/Save%20and%20playback%20fixes.md#career-autosave-and-manual-slots) on Windows and SteamOS, including slow removable storage, shutdown during a write, a full volume and backup recovery. Check the new storage labels in each menu language.
+
 Follow the [installation checklist](Work%20checklist.md#native-installation). Keep private data outside the build sources. Track signed save migration, package upgrades, multi-machine saves, controller editing, platform packaging and device qualification.
 
 ## Native PC presentation

@@ -928,6 +928,41 @@ int ssx3_test_local_storage(const char *media)
  }
  CHECK(!ssx3_native_save_device_delete_profile(d,name));
  CHECK(!ssx3_test_recovered(host.saves,slot));
+ CHECK(host.autosave&&host.manual_slots==SSX3_MANUAL_SLOTS);
+ {
+  struct ssx3_native_save_manager manager={0};
+  struct ssx3_save_context_base context={.manager=&manager};
+  manager.device=d;manager.context=&context;manager.kind=SSX3_SAVE_MANAGER_PROFILE;
+  static const uint16_t filter[]={'g','a','m','e',' ',0};
+  uint16_t profile[]={'g','a','m','e','#','0','0',' ','A',0};
+  for(unsigned n=SSX3_MANUAL_SLOTS;n;n--){
+   profile[5]='0'+n/10;profile[6]='0'+n%10;
+   CHECK(!ssx3_native_save_device_create_profile(d,profile,&created)&&created);
+  }
+  CHECK(!ssx3_native_save_device_create_profile(d,ssx3_autosave_name,&created)&&created);
+  CHECK(!ssx3_native_save_device_begin_data(d,ssx3_autosave_name,SSX3_SAVE_STORE_DATA,suffix,data,sizeof data,NULL,NULL));
+  CHECK(!finish_write_stage(d)&&!wait_result(d,&r)&&r.published);
+  CHECK(!ssx3_native_save_manager_scan_filter(&manager,filter)&&manager.entry_count==SSX3_PROFILE_SLOTS);
+  CHECK(ssx3_profile_page_count(&context)==6&&manager.entries[SSX3_AUTOSAVE_SLOT].present);
+  for(unsigned n=0;n<SSX3_MANUAL_SLOTS;n++){
+   context.profile_page=n/6;
+   CHECK(ssx3_profile_slot(&context,n%6)==n);
+   CHECK(manager.entries[n].name[5]=='0'+(n+1)/10&&manager.entries[n].name[6]=='0'+(n+1)%10);
+   CHECK(ssx3_save_profile_label(manager.entries[n].name)[0]=='A');
+  }
+  CHECK(ssx3_profile_slot(&context,2)==SSX3_PROFILE_SLOTS);
+  context.profile_loading=1;
+  CHECK(ssx3_profile_slot(&context,2)==31&&ssx3_profile_slot(&context,3)==SSX3_PROFILE_SLOTS);
+  context.profile_page=0;
+  CHECK(ssx3_profile_slot(&context,0)==SSX3_AUTOSAVE_SLOT&&ssx3_profile_slot(&context,1)==0);
+  manager.selected=SSX3_AUTOSAVE_SLOT;
+  CHECK(ssx3_native_save_manager_dispatch(&manager,0x19)==EINVAL&&!manager.deletion_pending);
+  uint16_t text[64];int native=0;
+  manager.free_blocks[0]=65536;
+  CHECK(ssx3_save_context_device_display(&context,0,text,64,&native)&&!native&&text[4]=='G'&&text[5]=='B');
+  manager.free_blocks[0]=6;
+  CHECK(ssx3_save_context_device_display(&context,0,text,64,&native)&&!native&&text[5]=='K'&&text[6]=='B');
+ }
  CHECK(!ssx3_native_save_device_close(&d));
 cleanup:
  if(d){

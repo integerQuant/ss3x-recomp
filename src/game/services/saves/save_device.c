@@ -107,6 +107,11 @@ static int integrity(const struct ssx3_native_save_device *d,const void *data,si
 {
  unsigned size=0;
  if(!d->local)return HMAC(EVP_sha1(),d->key,16,data,n,out,&size)&&size==20?0:EIO;
+ return ssx3_native_save_local_signature(data,n,out);
+}
+int ssx3_native_save_local_signature(const void *data,size_t n,unsigned char out[20])
+{
+ unsigned size=0;
  unsigned char digest[EVP_MAX_MD_SIZE];
  if(!EVP_Digest(data,n,digest,&size,EVP_sha256(),NULL)||size!=32)return EIO;
  memcpy(out,"SSN1",4);memcpy(out+4,digest,16);return 0;

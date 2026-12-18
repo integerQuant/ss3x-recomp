@@ -374,6 +374,8 @@ Static findings are labeled separately; neither establishes runtime restart or f
 - [ ] E6a — **Partial:** Autoload uses the original shared save-context draw and real disconnect overlay, preserving foreign-game guards. Source-reviewed and production-title compiled; runtime acceptance open.
 - [x] E6a1 — Autoload delegates its inherited draw to the existing owned save-context callback; original draw contract reviewed and production-title compiled. No gameplay Autoload constructor or runtime acceptance is added.
 - [ ] E6b — **Partial.** Large free-space counts and [Free More Blocks](behavior/Save%20and%20playback%20fixes.md#save-space-and-free-more-blocks) are integrated. Check desktop handoff, failure, Retry and Continue Without Saving in the running menu.
+- [x] E6c — Verify [career autosave and manual slots](behavior/Save%20and%20playback%20fixes.md#career-autosave-and-manual-slots) on Linux with an existing profile, purchase, denied write, retry, restart, event finish and reduced slot count.
+- [ ] E6d — Check autosave after podium rewards and unlocks. Repeat storage and paging checks on Steam Deck and native Windows.
 - [ ] E7 — **Deferred:** physical-controller delivery; software-input evidence remains separately scoped.
 - [ ] E8 — **Open:** full event/results/save/load/return loop, failures, cancellation and reentry.
 

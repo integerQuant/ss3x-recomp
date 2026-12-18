@@ -13,6 +13,7 @@ struct ssx3_ui_sound {int (*play)(struct ssx3_ui_sound *,uint32_t,int *native_er
 struct ssx3_ui_textures;
 struct ssx3_native_ui_input;
 struct ssx3_ui_engine {
+ const _Atomic uint64_t *autosave_notice;
  struct ssx3_ui_animations animations;
  struct ssx3_ui_engine_delegate *delegate;
  struct ssx3_ui_locale *locale;

@@ -1,3 +1,4 @@
+#include "services/saves/autosave.h"
 #include "frontend/lodge/attributes_screen.h"
 #include "frontend/lodge/attributes.h"
 #include "frontend/equipment/buy.h"
@@ -111,7 +112,7 @@ static int parent(struct ssx3_ui_context *b,struct ssx3_ui_context *child,uint32
  if(!o->commit_phase){uint32_t remaining=(uint32_t)o->transaction.credit-(uint32_t)o->transaction.cost;memcpy(&o->transaction.credit,&remaining,4);o->transaction.cost=0;o->commit_phase=1;}
  if(o->commit_phase==1){if(!money(o,"AttributeCost",0,error))return 0;struct ssx3_ui_object *popup=node(o,"PopupGroup");if(popup)ssx3_ui_object_set_visible(popup,0);
   if(!o->menu||!ssx3_ui_node_set_active(o->menu,1,error))return 0;o->commit_phase=2;}
- if(o->commit_phase==2){if(!ssx3_game_services_lodge_attributes_commit(o->frontend->process->services,&o->transaction,error))return 0;o->commit_phase=3;}
+ if(o->commit_phase==2){if(!ssx3_game_services_lodge_attributes_commit(o->frontend->process->services,&o->transaction,error))return 0;o->commit_phase=3;ssx3_autosave_request(o->frontend->process);}
  if(o->commit_phase==3){if(!refresh(o,error))return 0;o->commit_phase=4;}return 1;}
 static int query(struct ssx3_ui_context *b,struct ssx3_ui_object *v,uint32_t code,uint32_t index,uint32_t *answer,int *error)
 {(void)b;(void)v;(void)index;if(!answer||!error)return 0;*error=0;*answer=code==8||code==9?0x100u:0x101u;return 1;}

@@ -277,7 +277,7 @@ func (b bundle) install(ctx context.Context, c choices, notify func(phase)) erro
 	if c.remix {
 		style = "remix"
 	}
-	config := "[system]\nlanguage = \"auto\"\n\n[audio]\noutput = \"stereo\"\n\n[input]\nrumble = true\n\n[storage]\nbackup_count = 5\n\n[video]\ninterface_style = \"" + style + "\"\n"
+	config := "[system]\nlanguage = \"auto\"\n\n[audio]\noutput = \"stereo\"\n\n[input]\nrumble = true\n\n[storage]\nbackup_count = 5\nautosave = true\nmanual_slots = 32\n\n[video]\ninterface_style = \"" + style + "\"\n"
 	if err = writeFile(ctx, filepath.Join(stage, "userdata", "settings.toml"), strings.NewReader(config), 0600); err != nil {
 		return err
 	}

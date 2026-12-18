@@ -2,6 +2,44 @@
 
 [Known behavior](../Known%20behavior.md)
 
+## Career autosave and manual slots
+
+The original menu listed six named profiles. The local port now has one
+shared **Autosave** and up to 32 numbered manual destinations. Select
+**Load game** at character selection and use Left and Right to change
+pages. The first row shows Autosave once a checkpoint exists. Only manual
+slots appear under **Save game**. The newest profile is eligible for the
+normal startup load. An older career can replace the shared checkpoint
+when you play it, so keep a manual save for each career you want to retain.
+
+The [manager](../../../src/game/services/saves/save_manager.c) keeps the
+slot number in the metadata name. Two slots can share a rider name.
+Existing unnumbered profiles fill vacant positions in timestamp order.
+The internal Autosave name is separate even from a manual profile named
+Autosave. [Storage settings](../host/Native%20installation.md) control
+writes and the manual slot count. Disabling writes leaves Autosave loadable.
+
+[Autosave](../../../src/game/services/saves/autosave.c) captures career results
+after score and reward processing, confirmed attribute and gear purchases,
+equipment changes, Lodge exit prompts and confirmed career Quit. It saves
+progress across riders, without resuming a run in progress. The
+[encoder](../../../src/game/services/saves/game_save_encode.c) packs the
+same profile as a manual save without resetting live standings. The source
+thread keeps the latest pending snapshot while the worker publishes the
+previous one. Consecutive identical snapshots in one process skip backup
+rotation. Normal shutdown drains pending work. A write failure shows an
+alert and the next checkpoint can retry.
+
+Desktop Linux loaded a legacy profile, bought attributes and a board,
+equipped it and restored the balance, board and upgrades after restart.
+The manual slot 32 payload matched the simultaneous checkpoint. A
+read-only directory preserved the previous file and the next purchase
+succeeded after access returned. Both Crow’s Nest qualifier heats saved
+and the second score matched the standings. With automatic writes off and
+three manual destinations, Load still opened slot 32 and Quit preserved
+all files. The storage component also enumerated 32 manual profiles
+alongside Autosave and rejected manual deletion of the checkpoint.
+
 ## Numbered Replay saves
 
 Xbox uses the localized Replay name followed by the selected slot number
@@ -34,7 +72,10 @@ settings, profile and Replay requirements and passes that total to the
 Dashboard if the player chooses **Free More Blocks**. The port used a
 signed count that turned negative at 32 TiB free and became zero at 64 TiB.
 The [manager](../../../src/game/services/saves/save_manager.c) now keeps a
-64-bit count of whole blocks through selection and display.
+64-bit count of whole blocks for admission. The menus convert those
+blocks to decimal storage units and show available space without the
+50,000-block cap. Low-space prompts show the additional space needed
+and the startup action is **Open save folder**.
 
 An extended Replay overwrite used to credit the old slot before writing.
 The [local device](../../../src/game/services/saves/save_device.c) retains

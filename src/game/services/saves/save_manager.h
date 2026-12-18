@@ -7,6 +7,8 @@
 struct ssx3_native_first_state_process;
 struct ssx3_save_context_base;
 enum ssx3_save_manager_kind {SSX3_SAVE_MANAGER_REPLAY=0,SSX3_SAVE_MANAGER_PROFILE=1,SSX3_SAVE_MANAGER_SETTINGS=2};
+enum {SSX3_SAVE_ROWS=6,SSX3_MANUAL_SLOTS=32,SSX3_AUTOSAVE_SLOT=SSX3_MANUAL_SLOTS,SSX3_PROFILE_SLOTS=SSX3_MANUAL_SLOTS+1};
+extern const uint16_t ssx3_autosave_name[];
 struct ssx3_save_manager_entry {
  uint16_t name[128];char directory[256];
  struct ssx3_native_save_entry_files files;
@@ -18,7 +20,8 @@ struct ssx3_native_save_manager {
  struct ssx3_native_first_state_process *process;
  struct ssx3_native_save_device *device;
  struct ssx3_save_context_base *context;
- struct ssx3_save_manager_entry entries[6];
+ struct ssx3_save_manager_entry entries[SSX3_PROFILE_SLOTS];
+ unsigned manual_slots;
  uint16_t name[260];
  /*MCManager+61C: the real keyboard name, separate from generated paths. */
  uint16_t input_name[260];
@@ -54,6 +57,8 @@ struct ssx3_native_save_manager {
  int native_error;
  struct ssx3_native_save_retirement retirement;unsigned retiring;
 };
+unsigned ssx3_save_manager_limit(const struct ssx3_native_save_manager *);
+const uint16_t *ssx3_save_profile_label(const uint16_t *);
 int ssx3_native_save_manager_construct(struct ssx3_native_save_manager *,
  struct ssx3_native_first_state_process *,struct ssx3_native_save_device *,struct ssx3_save_context_base *);
 int ssx3_native_save_manager_install_context_callbacks(struct ssx3_native_save_manager *);

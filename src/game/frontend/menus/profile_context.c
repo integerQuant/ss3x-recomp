@@ -10,6 +10,7 @@
 #include "frontend/ui/context_registration.h"
 #include "frontend/ui/object.h"
 #include "frontend/ui/screen.h"
+#include "frontend/ui/text.h"
 #include "frontend/ui/input.h"
 #include "services/game/game_action_owner.h"
 #include "input/controller.h"
@@ -170,14 +171,16 @@ static int notice(struct ssx3_ui_context *u,struct ssx3_ui_object *o,uint32_t co
   if(!o||b->flag_46c)return 1;
   if(!m->device||m->selected_device>=9||m->applied_device>=9){*error=EINVAL;return 0;}
   unsigned device=m->device_status[m->selected_device];if(device==1||device==4||device==7)return 1;
-  if(o->command>=6){*error=EINVAL;return 0;}b->selected_index=o->command;m->selected=o->command;m->profile=p->player;
+  if(o->command>=6){*error=EINVAL;return 0;}b->selected_index=o->command;m->selected=ssx3_profile_slot(b,o->command);
+  if(m->selected>=SSX3_MANUAL_SLOTS)return 1;m->profile=p->player;
   if((mode==1||mode==3)&&b->dialog_phase==1&&b->flag_4ad&&m->device_status[m->applied_device]!=7)
    return open_name(p,error);
  }else if(code==7){
   if(b->flag_46c==1||b->dialog_phase==6||!b->flag_4ac)return 1;
   if(!m->device||m->selected_device>=9){*error=EINVAL;return 0;}
   unsigned device=m->device_status[m->selected_device];if(device==1||device==4||device==7)return 1;
-  if(!o||o->command>=6){*error=EINVAL;return 0;}b->selected_index=o->command;m->selected=o->command;
+  if(!o||o->command>=6){*error=EINVAL;return 0;}b->selected_index=o->command;m->selected=ssx3_profile_slot(b,o->command);
+  if(m->selected>=SSX3_MANUAL_SLOTS)return 1;
   if(b->dialog_phase==1&&m->entries[m->selected].name[0]){
    b->dialog_phase=4;b->flag_46c=1;int e=ssx3_native_save_manager_set_mode(m,0);
    if(!e)e=ssx3_native_save_manager_dispatch(m,0x18);if(e){*error=e;return 0;}
@@ -194,6 +197,7 @@ static int pre_screen_input(struct ssx3_native_ui_input *input,struct ssx3_ui_co
  if(!error||!consumed)return 0;*error=0;*consumed=0;
  if(!input||!ui){*error=EINVAL;return 0;}
  struct ssx3_save_context_base *b=(void *)ui;if(b->flag_46c==1)return 1;
+ if(b->manager&&ssx3_native_save_device_local(b->manager->device))return ssx3_profile_page_input(b,input,consumed,error);
  int pressed=0;const char *name;
  if(!ssx3_native_ui_input_action(input,0x74,&pressed)){*error=EIO;return 0;}
  if(pressed){b->flag_499=1;name="left arr";}
@@ -207,7 +211,23 @@ static int pre_screen_input(struct ssx3_native_ui_input *input,struct ssx3_ui_co
 static void draw(struct ssx3_ui_context *u,struct ssx3_renderer *r,struct ssx3_command_banks *banks)
 {
  struct ssx3_fe_profile_context *p=(void *)u;
+ struct ssx3_ui_object *digits[SSX3_SAVE_ROWS]={0};
+ float x[SSX3_SAVE_ROWS],width[SSX3_SAVE_ROWS];
+ if(p->base.screen&&p->base.manager&&ssx3_native_save_device_local(p->base.manager->device)){
+  for(unsigned i=0;i<SSX3_SAVE_ROWS;i++){
+   char name[2]={(char)('1'+i),0};
+   struct ssx3_ui_object *o=ssx3_ui_graph_find(&p->base.screen->graph,ssx3_ui_name_id(name));
+   if(!o||!ssx3_ui_text_is(o))continue;
+   struct ssx3_ui_text *text=(void *)o;
+   if(!text->text_buffer||!text->text_buffer[0]||!text->text_buffer[1])continue;
+   digits[i]=o;x[i]=o->position[0];width[i]=o->scale[0];
+   o->position[0]=64.0f;o->scale[0]*=0.78f;
+  }
+ }
  ssx3_fe_ui_context_draw_screens(u,r,banks);
+ for(unsigned i=0;i<SSX3_SAVE_ROWS;i++)if(digits[i]){
+  digits[i]->position[0]=x[i];digits[i]->scale[0]=width[i];
+ }
  struct ssx3_native_game_action_owner *actions=p->base.frontend->process->actions;
  if(p->port>=4){if(!r->native_error)r->native_error=EINVAL;return;}
  if(!actions||!actions->attached){if(!r->native_error)r->native_error=ENODEV;return;}
@@ -254,7 +274,7 @@ int ssx3_fe_profile_context_construct_mode(struct ssx3_fe_profile_context **slot
  p->owner_slot=slot;p->base.frontend=f;p->base.record_kind=0;p->base.dialog_result=-1;p->base.derived_ops=&derived;
  *slot=p;
  if(!ssx3_save_context_base_construct(&p->base,f,0,0,&derived,error))return 0;
- p->base.fe.base.identity=35;f->process->profile_menu_mode=mode;
+ p->base.profile_loading=mode==2;p->base.fe.base.identity=35;f->process->profile_menu_mode=mode;
  p->base.fe.base.controller_mask=mask;
  uint8_t bits=mask;while(!(bits&1)&&p->port<5){bits>>=1;p->port++;}
  struct ssx3_character_process *characters=NULL;

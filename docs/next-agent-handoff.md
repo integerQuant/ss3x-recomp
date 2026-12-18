@@ -178,8 +178,10 @@ repairs need owner observation.
 
 ## Next checkpoint
 
-Verify podium rewards and unlocks after reloading a disposable Career
-save. Check remaining event gates and investigate the [dotted line on
+Verify podium rewards and unlocks after reloading a disposable
+[career autosave](knowledge/behavior/Save%20and%20playback%20fixes.md#career-autosave-and-manual-slots).
+Linux covered both Crow’s Nest qualifier heats. Check Windows and SteamOS
+with existing profiles and manual slot 32. Check remaining event gates and investigate the [dotted line on
 Snow Jam](knowledge/presentation/Terrain%20rendering.md#evidence-and-remaining-work).
 Check motion with delayed input, pause and resume, repeated shadow views,
 character speech retries and World audio teardown. Check Replay overwrite

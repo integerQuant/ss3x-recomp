@@ -66,7 +66,7 @@ loads the original preview asynchronously before the worker writes it.
 checks component spelling and rejects reserved names, reparse points and
 multiply linked files before writes. It returns UTC file times and uses the
 [caller's available bytes](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getdiskfreespaceexw)
-for the shared block calculation. Free More Blocks builds a percent-encoded
+for the shared block calculation. **Open save folder** builds a percent-encoded
 URL for the selected root. Opening Explorer remains unqualified.
 
 The worker checks cancellation under its mutex before admitting publication.

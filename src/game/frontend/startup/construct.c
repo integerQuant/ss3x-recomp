@@ -20,7 +20,7 @@ int ssx3_native_first_state_construct(struct ssx3_native_first_state **out,struc
  if(status!=SSX3_SCENE_LOOKUP_OK){*error=status==SSX3_SCENE_LOOKUP_NOMEM?ENOMEM:EINVAL;return 0;}
  /*711D0 permits a NULL UI allocation and continues camera/effect setup. */
  state->ui_engine=malloc(sizeof *state->ui_engine);
- if(state->ui_engine){ssx3_ui_engine_construct(state->ui_engine);state->ui_constructed=1;}
+ if(state->ui_engine){ssx3_ui_engine_construct(state->ui_engine);state->ui_engine->autosave_notice=&process->autosave_notice;state->ui_constructed=1;}
  uint32_t fov_bits=0x3f490fdbu;float fov;memcpy(&fov,&fov_bits,sizeof fov);
  ssx3_native_game_camera_configure(&state->camera,fov,5.0f,5000.0f,world->unit_axes[0],world->game_camera_basis);
  if(!ssx3_native_first_state_effect_construct(state)){

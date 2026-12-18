@@ -1,3 +1,4 @@
+#include "services/saves/autosave.h"
 #include "frontend/animation/owner.h"
 #include "frontend/equipment/equipment.h"
 #include "frontend/equipment/catalog.h"
@@ -363,6 +364,7 @@ static int notice(struct ssx3_ui_context *base,struct ssx3_ui_object *node,uint3
  unsigned relative=node->command;if(relative>=6){*error=EINVAL;return 0;}
  uint32_t bits=(uint32_t)o->points+(uint32_t)o->deltas[relative];int32_t total;memcpy(&total,&bits,4);if(total>3392)return 1;
  int accepted=0;*error=ssx3_native_equipment_profile_toggle(o->equipment,id,&accepted);if(*error)return 0;if(!accepted)return 1;
+ if(!o->player)ssx3_autosave_request(o->frontend->process);
  *error=ssx3_native_equipment_profile_points(o->equipment,&o->points);if(*error)return 0;
  if(!refresh(o,0,error))return 0;bar(o,"overbar",0,0);bar(o,"overbar2",o->deltas[relative],1);
  *error=ssx3_native_first_state_refresh_equipment(o->frontend,o->player,o->equipment);return *error==0;
@@ -377,7 +379,7 @@ static int parent_operation(struct ssx3_ui_context *base,struct ssx3_ui_context 
  if(event==22)base->state_flags|=8u;
  if(event==22&&o->buy&&child==ssx3_fe_buy_ui(o->buy)&&ssx3_fe_buy_accepted(o->buy)){
   if(!o->buy_phase){if(!ssx3_equipment_service_purchase(o->frontend->process->services,o->player,(unsigned)o->character,
-       o->pending_id,1,&o->credit,error))return 0;o->buy_phase=1;}
+       o->pending_id,1,&o->credit,error))return 0;o->buy_phase=1;if(!o->player)ssx3_autosave_request(o->frontend->process);}
   if(o->buy_phase==1){if(!money(o,find(o,"1right"),o->credit,error))return 0;
    *error=ssx3_equipment_view_after_purchase(&o->view,o->menu);if(*error)return 0;o->buy_phase=2;}
   if(o->buy_phase==2){if(!refresh(o,0,error))return 0;o->buy_phase=3;}

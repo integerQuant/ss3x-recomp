@@ -142,7 +142,7 @@ int ssx3_native_game_process_context_bind(struct ssx3_native_game_process_contex
   p->rider_award_next_threshold=0;
   ssx3_game_view_process_construct(&p->camera);
   ssx3_transition_shape_pool_initialize(&p->transition_shapes);
- frontend->game_loop=&engine->loop;frontend->process_context=p;startup->process_context=p;
+ engine->loop.frontend=frontend;frontend->game_loop=&engine->loop;frontend->process_context=p;startup->process_context=p;
  p->bound=1;return 0;
 }
 
@@ -204,7 +204,7 @@ int ssx3_native_game_process_context_release(struct ssx3_native_game_process_con
  if(p->avalanche.constructed){int e=ssx3_avalanche_close_empty(&p->avalanche);if(e)return e;}
  {int e=ssx3_ai_paths_close(&p->ai_paths);if(e)return e;}
  lock_error=pthread_mutex_destroy(&p->script_lock);if(lock_error)return lock_error;
- p->frontend->process_context=NULL;p->frontend->game_loop=NULL;
+ p->engine->loop.frontend=NULL;p->frontend->process_context=NULL;p->frontend->game_loop=NULL;
  free(p->relationship_service);p->relationship_service=NULL;
  ssx3_game_mode_dispose_title(&p->game_mode);
  *p=(struct ssx3_native_game_process_context){0};return 0;
