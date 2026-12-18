@@ -3,7 +3,7 @@
 The Linux port can [submit rider shadows with the scene](../presentation/Frame%20pacing.md#independent-recording-and-shadow-submission)
 and service controller captures during draw preparation as well as
 [frame and GPU waits](../presentation/Frame%20pacing.md#overlap-and-controller-wake-up). The desktop traces below describe the original
-behavior. The storage and loading findings come from code and data review.
+behavior. The storage and loading notes combine source review, original archive data and Linux checks.
 
 ## Scope
 
@@ -111,13 +111,20 @@ the shadow first with its own priority. The
 [glyph producer](../../../src/game/rendering/fonts/glyph_producer.c)
 reserves a command and four vertices per glyph. The
 [draw builder](../../../src/game/rendering/commands/draw_builders.c)
-turns each into a separate strip. After sorting, adjacent glyphs with
-identical textures, transforms, clipping and raster state could share
-one indexed draw. Preserve each strip's winding, the original shadow
-priority, blending order, per-glyph capacity checks and capture behavior.
-Count compatible runs and compare text pixels before estimating savings.
-This targets draw overhead inside a submission.
+turns each into a separate strip. After sorting, the [graphics owner](../../../src/game/rendering/startup/graphics_owner.c)
+can combine up to 16 consecutive textured quads in one indexed draw.
+It requires matching targets, texture owners, transforms, clipping and
+raster state. [Frame packets](../../../src/game/rendering/frames/frame_packet.c)
+preserve strip winding, shadow priority and blending order. The original
+producer limits still apply. Queries, readbacks, capture candidates and
+submitted draws stay separate.
 
+The Linux [Vulkan test](../../../tests/native/fixtures/renderer-version-fixture.inc)
+compared overlapping translucent quads on a 4 × 4 target. All 64 bytes
+matched separate draws. One SSAA menu session capped at 90 FPS recorded
+1,566,862 packets and 2,914,249 joins. Each join avoided one packet.
+The count includes textured UI quads that share the glyph layout. Course
+frame time and input latency still need a matched comparison.
 
 ## Storage and loading
 
@@ -137,11 +144,21 @@ a complete 512 KiB load from 31 admissions to nine. The entire local file
 must pass integrity checks before restoring the prefix. Signed 512 KiB
 reads keep their original 16 KiB ranges and prefix timing.
 
+The [file channel](../../../src/game/services/io/file_channel.c) indexes
+each validated BIGF directory once. Member names refer to the owned
+directory bytes. Reverse insertion keeps the first matching record in
+front. Lookup still compares names with ASCII case folding and respects
+exact selectors, worker scope and provider order. Linux verified a miss
+after unmount and case handling after remount. A model querying each
+of the 8,844 records in its own startup archive once counted 13,271
+name comparisons against 2,867,189 in a linear walk. All nine duplicate
+entries resolved to their original first match. Wall time also depends
+on hashing, the actual request mix and I/O.
+
 | Priority and scope | Current work | Candidate and acceptance conditions |
 | --- | --- | --- |
 | Large saves | [Backup rotation](../../../src/game/services/saves/save_publication.c) copies the old file in 16 KiB chunks. [Capacity checks](../../../src/game/services/saves/save_device.c) still reserve three extra Xbox blocks. | Measure the cost for extended Replays. Evaluate filesystem cloning with a full copy fallback. Check allocation units, low space, cancellation and interrupted publication before reducing reservations. |
 | Full save list | A transaction opens candidate files to rule out ambiguous names. Conversion rechecks the source against the accepted load. | Compare directory operations with one and 32 occupied slots. Reuse identities only while the directory and generation are known to be unchanged. Retain duplicate and concurrent change checks. |
-| Medium for loading | [Startup](../../../src/game/services/startup/startup_archives.c) names 18 BIGF archives with 8,844 directory records on the scanned disc. The [file channel](../../../src/game/services/io/file_channel.c) compares members linearly while holding its lock. The model archive alone has 1,025 records. | Build an ASCII case-insensitive index per mounted provider after validating extents. Preserve exact selector and worker scope, provider order and the first matching record. The reward archive has 395 records but only 386 distinct folded names. Check collisions, misses, unmount with readers and remount. The [outer index](../../../src/game/media/image_fs.c) already uses binary search. |
 | Medium for texture memory | [Texture loading](../../../src/game/rendering/textures/texture_decode.c) expands BC1, BC2 and BC3 to RGBA8. Full 4 × 4 blocks grow from 8 or 16 bytes to 64. Swizzled inputs are linearized at load. | Count bytes by format and time streaming first. Consider native compressed sampling only for supported immutable textures after checking alpha, color rounding, edges, mip tails, updates, replacement art and readback. Retain the reference decoder. The ratios apply to pixel payloads only. |
 | Lower for menus | [Profile status](../../../src/game/frontend/menus/profile_screen.c) rebuilds six rows on a ready refresh and converts the same timestamp separately for date and time. The [text setter](../../../src/game/frontend/ui/text.c) clears and allocates buffers. | Format each timestamp once. Update changed fields only. Invalidate on page, selection, capacity, locale, layout, timestamp or profile changes and screen recreation. Check both frontend and [in-game pages](../../../src/game/gameplay/ui/profile_screen.c), empty slots, autosave and slot 32. |
 

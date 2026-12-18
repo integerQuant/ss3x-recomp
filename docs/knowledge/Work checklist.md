@@ -62,6 +62,7 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] SD35 — Overlap CPU sorting with the default clear and prepare compatible packets during the previous draw. Verify clear ownership and [Linux frame timing](presentation/Frame%20pacing.md#overlap-and-controller-wake-up).
 - [x] SD36 — Wake Linux draw waits for queued input. Check the controller queue and [SSAA request timing](presentation/Frame%20pacing.md#overlap-and-controller-wake-up). Deck measurements remain open in SD28.
 - [x] SD37 — [Record late draws independently and submit shadows with the scene](presentation/Frame%20pacing.md#independent-recording-and-shadow-submission). Check SSAA deadlines, controller capture during draw preparation, pixels and visibility on Linux.
+- [x] SD38 — [Index mounted archives and batch sorted text](host/Xbox%20dependencies%20and%20performance.md#4-batch-adjacent-text-draws). Linux verified remounts, overlapping glyph pixels and menu draw counts. Checked first-match order against original archive directories.
 
 ## Native installation
 

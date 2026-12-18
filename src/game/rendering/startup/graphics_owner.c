@@ -701,7 +701,7 @@ void ssx3_graphics_profile_snapshot(struct ssx3_graphics *g,const struct ssx3_re
  if(!g||!ssx3_frame_profile_enabled())return;
  ssx3_startup_native_graphics_profile_snapshot(g->producer,r,cycle);
  struct ssx3_frame_profile_stamp now=ssx3_frame_profile_now();
- ssx3_frame_profile_log("NATIVE_GRAPHICS_COUNTS graphics=%llu renderer=%llu cycle=%u monotonic_ns=%llu batches=%llu packets=%llu other=%llu capacity=%llu target=%llu eviction=%llu image=%llu cache_hits=%llu cache_misses=%llu cache_evictions=%llu cache_count=%u cache_max=%u mixed=%llu overlapped=%llu batch_clears=%llu mesh_draws=%u shadow_draws=%u grid_draws=%u patch_draws=%u mesh_vertices=%llu mesh_skipped=%llu projected_draws=%u billboard_draws=%u animated_draws=%u animated_points=%u shadow_batches=%llu shadow_passes=%llu repeated_targets=%llu geometry_bytes=%llu reused_bytes=%llu patch_bytes=%llu patch_reused=%llu tail_packets=%llu async_clears=%llu joined_shadows=%llu recorded_tails=%llu tail_fence_pending=%llu\n",
+ ssx3_frame_profile_log("NATIVE_GRAPHICS_COUNTS graphics=%llu renderer=%llu cycle=%u monotonic_ns=%llu batches=%llu packets=%llu other=%llu capacity=%llu target=%llu eviction=%llu image=%llu cache_hits=%llu cache_misses=%llu cache_evictions=%llu cache_count=%u cache_max=%u mixed=%llu overlapped=%llu batch_clears=%llu mesh_draws=%u shadow_draws=%u grid_draws=%u patch_draws=%u mesh_vertices=%llu mesh_skipped=%llu projected_draws=%u billboard_draws=%u animated_draws=%u animated_points=%u shadow_batches=%llu shadow_passes=%llu repeated_targets=%llu geometry_bytes=%llu reused_bytes=%llu patch_bytes=%llu patch_reused=%llu tail_packets=%llu async_clears=%llu joined_shadows=%llu recorded_tails=%llu tail_fence_pending=%llu glyph_joins=%llu\n",
   (unsigned long long)(uintptr_t)g,(unsigned long long)(uintptr_t)r,cycle,(unsigned long long)now.wall_ns,(unsigned long long)g->profile_flush_batches,(unsigned long long)g->profile_flush_packets,
   (unsigned long long)g->profile_flush_reason[0],(unsigned long long)g->profile_flush_reason[1],(unsigned long long)g->profile_flush_reason[2],(unsigned long long)g->profile_flush_reason[3],(unsigned long long)g->profile_flush_reason[4],
   (unsigned long long)g->profile_cache_hits,(unsigned long long)g->profile_cache_misses,(unsigned long long)g->profile_cache_evictions,g->tex_cache_count,g->profile_cache_max,(unsigned long long)g->profile_mixed_batches,(unsigned long long)g->profile_overlapped_batches,(unsigned long long)g->profile_batch_clears,
@@ -712,7 +712,7 @@ void ssx3_graphics_profile_snapshot(struct ssx3_graphics *g,const struct ssx3_re
   (unsigned long long)g->packet_arena.geometry_bytes,(unsigned long long)g->packet_arena.reused_bytes,
   (unsigned long long)g->packet_arena.patch_bytes,(unsigned long long)g->packet_arena.patch_reused,
   (unsigned long long)g->profile_tail_packets,(unsigned long long)g->profile_async_clears,
-  (unsigned long long)g->profile_joined_shadows,(unsigned long long)g->profile_recorded_tails,(unsigned long long)g->profile_tail_fence_pending);
+  (unsigned long long)g->profile_joined_shadows,(unsigned long long)g->profile_recorded_tails,(unsigned long long)g->profile_tail_fence_pending,(unsigned long long)g->profile_glyph_joins);
  memset(&g->frame_geometry,0,sizeof g->frame_geometry);
 }
 /* The producer needs the actual failing flush outcome, including an exact
@@ -778,6 +778,14 @@ static int queue_draw(struct ssx3_graphics *g,const struct ssx3_vk_runtime_draw_
  g->frame_bound=1;
  struct ssx3_vk_runtime_draw_request snapshot;snapshot_draw(g,request,inputs,sampled,&snapshot);
  snapshot.defer_submit=1; /* This caller admits an owned deferred batch draw. */
+ if(snapshot.vertex_layout==SSX3_VK_VERTEX_GLYPH&&!g->frame_candidate&&g->packet_count>g->packet_submitted){
+  unsigned last=g->packet_count-1;
+  if(!memcmp(g->packet_draw_textures[last],sampled,sizeof sampled)&&
+     ssx3_native_frame_packet_append_glyph(&g->packet_arena,g->packets[last],&snapshot)){
+   if(ssx3_frame_profile_enabled())++g->profile_glyph_joins;
+   return 1;
+  }
+ }
  struct ssx3_native_frame_packet *packet=NULL;int error=ssx3_native_frame_packet_create_arena(&g->packet_arena,&packet,&snapshot);
  if(error)return reject_draw(g,error);
  if(!g->packet_count){g->packet_color=g->color_target;g->packet_depth=g->depth_target;}

@@ -17,7 +17,7 @@ struct ssx3_native_frame_packet_slab {
 struct ssx3_native_frame_packet {
  struct ssx3_vk_runtime_draw_request request;
  void *vertices;uint16_t *indices;
- unsigned from_arena;
+ unsigned from_arena,glyph_run;
  struct ssx3_vk_shader_viewport viewport;
  _Alignas(16) unsigned char uniforms[];
 };
@@ -125,6 +125,39 @@ static void *arena_alloc(struct ssx3_native_frame_packet_arena *a,size_t size){
  return fresh->data;
 }
 
+int ssx3_native_frame_packet_append_glyph(struct ssx3_native_frame_packet_arena *arena,
+ struct ssx3_native_frame_packet *p,const struct ssx3_vk_runtime_draw_request *q)
+{
+ enum { LIMIT=16 };
+ if(!arena||!p||!p->from_arena||!q||q->vertex_layout!=SSX3_VK_VERTEX_GLYPH||
+    q->fragment_kind!=SSX3_VK_FRAGMENT_TEXTURE_MODULATE||q->topology!=VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP||
+    q->index_count||q->indices||q->vertex_count!=4||!q->vertices||!q->glyph_uniforms||
+    q->measure_visibility||q->source_readback||!q->defer_submit||q->shader_viewport||q->patch_disabled_textures)return 0;
+ struct ssx3_vk_runtime_draw_request *a=&p->request;
+ if(a->vertex_layout!=q->vertex_layout||p->glyph_run==LIMIT||a->shader_viewport||a->patch_disabled_textures||
+    (!p->glyph_run&&(a->vertex_count!=4||a->index_count||a->topology!=q->topology))||
+    memcmp(a->glyph_uniforms,q->glyph_uniforms,sizeof *q->glyph_uniforms)||
+    memcmp(&a->cull_mode,&q->cull_mode,sizeof *a-offsetof(struct ssx3_vk_runtime_draw_request,cull_mode)))return 0;
+ size_t bytes=4*sizeof(struct ssx3_vk_glyph_vertex);
+ if(!p->glyph_run){
+  unsigned char *data=arena_alloc(arena,LIMIT*(bytes+6*sizeof(uint16_t)));
+  if(!data)return 0;
+  memcpy(data,a->vertices,bytes);
+  p->vertices=data;p->indices=(uint16_t *)(data+LIMIT*bytes);
+  a->vertices=data;a->indices=p->indices;
+  a->topology=VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+  memcpy(p->indices,(uint16_t[]){0,1,2,1,3,2},6*sizeof(uint16_t));
+  a->index_count=6;p->glyph_run=1;
+  arena->geometry_bytes+=6*sizeof(uint16_t);
+ }
+ uint16_t n=(uint16_t)a->vertex_count;
+ memcpy((unsigned char *)p->vertices+p->glyph_run*bytes,q->vertices,bytes);
+ memcpy(p->indices+a->index_count,(uint16_t[]){n,n+1,n+2,n+1,n+3,n+2},6*sizeof(uint16_t));
+ a->index_count+=6;a->vertex_count+=4;++p->glyph_run;
+ arena->geometry_bytes+=bytes+6*sizeof(uint16_t);
+ return 1;
+}
+
 int ssx3_native_frame_packet_create(struct ssx3_native_frame_packet **out,const struct ssx3_vk_runtime_draw_request *q){
  return ssx3_native_frame_packet_create_arena(NULL,out,q);
 }
@@ -154,7 +187,7 @@ int ssx3_native_frame_packet_create_arena(struct ssx3_native_frame_packet_arena 
  unsigned char *mem=arena?arena_alloc(arena,total):malloc(total);
  if(!mem)return ENOMEM;
  struct ssx3_native_frame_packet *p=(struct ssx3_native_frame_packet *)mem;
- p->from_arena=arena!=NULL;
+ p->from_arena=arena!=NULL;p->glyph_run=0;
  p->vertices=retained?NULL:mem+header_aligned;
  p->indices=index_bytes?(uint16_t *)(mem+header_aligned+bytes_aligned):NULL;
  populate_packet(p,q,retained?0:bytes,index_bytes);

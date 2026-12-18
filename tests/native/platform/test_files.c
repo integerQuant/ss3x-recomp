@@ -63,6 +63,17 @@ static void exercise_files(ssx3_image_fs *fs) {
   REQUIRE(provider && ssx3_native_file_path_info(files, NULL, "data/worlds/bam.xdb", &bytes, &result) && bytes);
   q = (struct ssx3_native_file_request){.job=SSX3_NATIVE_FILE_UNMOUNT, .input.unmount={provider}};
   run(files, &q);
+  uint32_t member_bytes = bytes;
+  REQUIRE(!ssx3_native_file_path_info(files, NULL, "|data/worlds/bam.xdb", &bytes, &result));
+  q = (struct ssx3_native_file_request){.job=SSX3_NATIVE_FILE_MOUNT_BIGF,
+      .input.mount={"data/worlds/bam.big", "mount"}};
+  run(files, &q);
+  provider = q.result.provider;
+  REQUIRE(ssx3_native_file_path_info(files, NULL, "mount|DATA/WORLDS/BAM.XDB", &bytes, &result) && bytes == member_bytes);
+  REQUIRE(!ssx3_native_file_path_info(files, NULL, "Mount|data/worlds/bam.xdb", &bytes, &result));
+  REQUIRE(!ssx3_native_file_path_info(files, NULL, "mount|data/worlds/absent.xdb", &bytes, &result));
+  q = (struct ssx3_native_file_request){.job=SSX3_NATIVE_FILE_UNMOUNT, .input.unmount={provider}};
+  run(files, &q);
   REQUIRE(!check_priority_join(files));
   REQUIRE(ssx3_native_process_services_files_close(process, &result));
   REQUIRE(ssx3_native_process_services_clock_close(process, &e, &retired) && retired);

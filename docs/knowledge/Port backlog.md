@@ -40,10 +40,12 @@ receipt filenames and machine paths in ignored local context.
 - [ ] PF1c — Repeat SD33 through SD37 on Deck in SD28. Compare draw waits, input, memory use and compositor timing at matching scene loads.
 - [x] PF1d — Trace slow captures through the previous batch and measure [Linux input wake-up during draw waits](presentation/Frame%20pacing.md#overlap-and-controller-wake-up).
 - [x] PF1e — [Combine shadow and scene submission and record late draws during earlier GPU work](presentation/Frame%20pacing.md#independent-recording-and-shadow-submission). Compare CPU and GPU timing, frame deadlines and controller requests on Linux.
-- [ ] PF1f — Measure the cost of preparing the first draw batch in the Snow Jam intro and start. Count [adjacent glyphs with matching state](host/Xbox%20dependencies%20and%20performance.md#4-batch-adjacent-text-draws) and compare pixels before combining them. Preserve the original draw order, visibility and controller service.
+- [x] PF1f — [Batch adjacent draws after sorting](host/Xbox%20dependencies%20and%20performance.md#4-batch-adjacent-text-draws) and check pixels and packet counts on Linux.
+- [ ] PF1g — Measure preparation of the first draw batch in the Snow Jam intro and start. Separate terrain preparation from HUD recording. Compare CPU, GPU and controller latency at matching SSAA settings.
 - [x] PF2 — [Remove local preview work and artificial save delays](host/Xbox%20dependencies%20and%20performance.md#storage-and-loading). Check duplicate detection, cancellation, recovery and slot navigation.
 - [ ] PF2a — Measure backup copying and directory scans for full profiles and large Replays. Compare host allocation units with the old storage reservation. Check low space and recovery before changing it.
-- [ ] PF3 — Measure archive lookup, texture expansion and Replay read admission during loading. Preserve first-match lookup, texel parity and restore order.
+- [x] PF3 — Index BIGF records in first-match order and batch local Replay reads with validation before restore.
+- [ ] PF3a — Measure archive lookup time, texture expansion and Replay read waits during course loading. Check compressed texture rounding and readback against the decoder.
 - [ ] PF4 — Review [remaining console prompts](host/Xbox%20dependencies%20and%20performance.md#visible-remnants-and-compatibility) and profile text updates with both controller presets and supported languages.
 
 ## Native installation

@@ -576,6 +576,60 @@ static void check_point_batch(struct ssx3_vk_context *context,struct ssx3_vk_run
  u.point_size_denominator[3]=-1;assert(!effect_samples(context,cache,target,&q));
  u.point_size_denominator[3]=1;u.final_transform[3][3]=0;assert(!effect_samples(context,cache,target,&q));
 }
+static void check_text_run(struct ssx3_vk_context *context,struct ssx3_vk_runtime_pipeline_cache **cache,
+ const struct ssx3_vk_runtime_draw_target *target,struct ssx3_vk_runtime_draw_request q)
+{
+ struct ssx3_vk_glyph_uniforms transform={.viewport_scale={1,1,16777215}};
+ struct ssx3_vk_glyph_vertex vertices[8]={0};
+ struct ssx3_native_frame_packet_arena arena={0};
+ struct ssx3_native_frame_packet *packet=NULL;
+ for(unsigned i=0;i<4;i++){
+  transform.final_transform[i][i]=1;
+  for(unsigned k=0;k<2;k++){
+   struct ssx3_vk_glyph_vertex *v=&vertices[4*k+i];
+   v->position[0]=(i&1?3:0)+k;v->position[1]=i&2?4:0;v->position[2]=0.25f;
+   v->color_argb=k?0x8000ff00u:0x80ff0000u;
+  }
+ }
+ q.vertex_layout=SSX3_VK_VERTEX_GLYPH;q.fragment_kind=SSX3_VK_FRAGMENT_TEXTURE_MODULATE;
+ q.topology=VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;q.measure_visibility=0;
+ q.blend_enable=1;q.blend_src=VK_BLEND_FACTOR_SRC_ALPHA;q.blend_dst=VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+ q.glyph_uniforms=&transform;q.vertex_count=4;q.vertices=vertices;
+ assert(!ssx3_native_frame_packet_create_arena(&arena,&packet,&q));
+ q.vertices=vertices+4;q.scissor_width=2;
+ assert(!ssx3_native_frame_packet_append_glyph(&arena,packet,&q));
+ q.scissor_width=4;transform.viewport_bias[1]=1;
+ assert(!ssx3_native_frame_packet_append_glyph(&arena,packet,&q));
+ transform.viewport_bias[1]=0;q.measure_visibility=1;
+ assert(!ssx3_native_frame_packet_append_glyph(&arena,packet,&q));
+ q.measure_visibility=0;
+ assert(ssx3_native_frame_packet_append_glyph(&arena,packet,&q));
+ const struct ssx3_vk_runtime_draw_request *group=ssx3_native_frame_packet_request(packet);
+ assert(group->vertex_count==8&&group->index_count==12);
+ struct ssx3_vk_transfer transfer={0};
+ const unsigned char blue[]={0,0,255,255};
+ unsigned char pixels[2][64];
+ for(unsigned i=0;i<2;i++){
+  struct ssx3_vk_runtime_draw_batch *batch=NULL;
+  assert(!ssx3_vk_runtime_draw_batch_open(context,cache,&batch,target));
+  if(i)assert(!ssx3_vk_runtime_draw_batch_append(context,batch,group));
+  else for(unsigned k=0;k<2;k++){
+   q.vertices=vertices+4*k;
+   assert(!ssx3_vk_runtime_draw_batch_append(context,batch,&q));
+  }
+  assert(!ssx3_vk_runtime_draw_batch_submit(context,batch));
+  assert(!ssx3_vk_runtime_draw_batch_wait(context,batch));
+  assert(!ssx3_vk_runtime_draw_batch_close(context,&batch));
+  assert(!ssx3_vk_images_readback(context,&transfer,target->color,NULL,pixels[i],64,NULL,0));
+  assert(!ssx3_vk_transfer_close(context,&transfer));
+  assert(!ssx3_vk_images_clear(context,&transfer,target->color,NULL,blue,0,0));
+  assert(!ssx3_vk_transfer_close(context,&transfer));
+ }
+ assert(memcmp(pixels[0],pixels[0]+4,4)&&memcmp(pixels[0]+4,pixels[0]+12,4));
+ assert(!memcmp(pixels[0],pixels[1],64));
+ ssx3_native_frame_packet_destroy(&packet);
+ ssx3_native_frame_packet_arena_close(&arena);
+}
 static void check_world_effects(struct ssx3_vk_context *context)
 {
  struct ssx3_vk_image color={0},texture={0},depth={0};
@@ -600,6 +654,7 @@ static void check_world_effects(struct ssx3_vk_context *context)
   .defer_submit=1,.measure_visibility=1};
  assert(!ssx3_vk_runtime_programs_prepare(context,&cache));
  assert(!ssx3_vk_runtime_programs_prepare(context,&cache));
+ check_text_run(context,&cache,&target,q);
  struct ssx3_vk_animated_point_vertex seed={.color_seed={1,1,1,1},.velocity_seed={1.5f,2,1},
   .position_seed={1,2},.sequence=1};
  struct ssx3_vk_animated_point_uniforms point={

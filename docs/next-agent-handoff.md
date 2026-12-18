@@ -19,8 +19,10 @@ downloaded files against v0.3.4. Use a release tag when packaging.
 Linux [SSAA measurements](knowledge/presentation/Frame%20pacing.md#independent-recording-and-shadow-submission)
 cover independent recording, combined shadow and scene submission and
 input during draw preparation. The intro and first seven seconds of Snow
-Jam still miss 240 FPS. For PF1f, profile the work before the first draw
-submission and check how many sorted glyphs can share a draw.
+Jam still miss 240 FPS. Linux menu checks covered [batched text and indexed
+archives](knowledge/host/Xbox%20dependencies%20and%20performance.md#4-batch-adjacent-text-draws).
+Profile work before the first draw submission in the intro and start.
+Measure the effect on course rendering and controller service separately.
 For SD28 repeat Snow Jam in Deck Gaming Mode at matched settings. Compare
 draw and clear waits, capture wake-ups, input queue times and compositor
 delivery. Native Windows uses the timed waits and needs separate qualification.
