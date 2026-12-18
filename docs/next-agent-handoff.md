@@ -16,10 +16,11 @@ downloaded files against v0.3.4. Use a release tag when packaging.
 
 ## Rendering performance
 
-Linux [SSAA measurements](knowledge/presentation/Frame%20pacing.md#compressed-textures-and-draw-preparation)
-cover native block sampling, batch preparation and controller capture.
-The Snow Jam intro and start still miss the 240 FPS budget. Separate
-terrain, shadow and HUD work before the first submission. Check BC filtering
+Linux [SSAA measurements](knowledge/presentation/Frame%20pacing.md#overlap-before-rider-shadows)
+cover shadow surface reuse and overlapping draw preparation. Racing
+averages 239.8 FPS at the 240 FPS cap. Profile terrain, shadows and HUD
+work in the first half of the Snow Jam intro. Trace the empty camera
+history preceding occasional long frames separately. Check BC filtering
 and fallback on more drivers. Windows needs native checks of [backup staging
 and allocation units](knowledge/behavior/Save%20and%20playback%20fixes.md#save-space-and-free-more-blocks).
 For SD28 repeat Snow Jam in Deck Gaming Mode at matched settings. Compare

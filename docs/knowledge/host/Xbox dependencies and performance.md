@@ -63,9 +63,10 @@ averaged two target flushes. The 369 ending with at least 48 averaged
 seven. These groups differ in scene complexity. They do not establish
 how many flushes were redundant or how much GPU time shadows took.
 
-The new counters distinguish repeated default targets, shadow passes and
-submitted shadow groups. Compatible passes share one submission. Each
-retains its own clear, viewport, draws and image. Check the remaining
+Compatible passes share one submission. Each retains its own clear,
+viewport, draws and image. [Reusing shadow surfaces](../presentation/Frame%20pacing.md#overlap-before-rider-shadows)
+also lets Source prepare the next packets while earlier draws run.
+Check the remaining
 target and fence costs on Deck alongside [visibility reads](../../../src/game/rendering/scene/occlusion.c)
 and presentation.
 

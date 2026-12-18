@@ -8,6 +8,11 @@
 #include "rendering/frames/frame_packet.h"
 
 #define SSX3_GRAPHICS_TEX_CACHE_SIZE 512u
+struct ssx3_shadow_target {
+    struct ssx3_native_texture *texture;
+    struct ssx3_native_surface *surface;
+    uint32_t width,height,samples;
+};
 struct ssx3_graphics_tex_cache_entry {
     struct ssx3_native_texture *texture;
     uint32_t bind_refs;
@@ -62,6 +67,14 @@ struct ssx3_graphics {
     struct ssx3_native_frame_packet_arena packet_arena;
     unsigned packet_count,packet_submitted,packet_active,packet_flushing,frame_bound;
     unsigned target_batch_clear,shadow_target;
+    struct ssx3_native_texture *target_texture;
+    struct ssx3_native_surface *saved_color,*saved_depth;
+    uint32_t saved_width,saved_height,saved_samples;
+    struct ssx3_shadow_target shadow_targets[SSX3_VK_SHADOW_PASS_LIMIT],queued_targets[SSX3_VK_SHADOW_PASS_LIMIT];
+    unsigned shadow_target_count,prefix_count;
+    struct ssx3_game_query_slot *prefix_queries[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT];
+    uint64_t profile_target_hits,profile_prefixes,profile_prefix_packets,profile_prefix_following;
+    uint64_t prefix_start_ns,profile_prefix_work_ns,profile_prefix_close_ns;
     struct ssx3_native_shadow_pass shadows[SSX3_VK_SHADOW_PASS_LIMIT];
     const struct ssx3_vk_runtime_draw_request *shadow_requests[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT];
     unsigned shadow_count,shadow_draws;

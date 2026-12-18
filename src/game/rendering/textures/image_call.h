@@ -54,7 +54,7 @@ struct ssx3_native_image_call {
     struct ssx3_native_batch_visibility *batch_visibility;
     struct ssx3_native_shadow_pass *shadows;
     const struct ssx3_vk_runtime_draw_request *const *shadow_requests;
-    unsigned shadow_count,shadow_released,shadow_draws;
+    unsigned shadow_count,shadow_released,shadow_draws,keep_shadow_targets;
     const struct ssx3_native_image_call *previous;
     unsigned recorded_tail,tail_fence_pending;
     unsigned draw_active;

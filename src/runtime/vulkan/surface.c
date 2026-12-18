@@ -1360,9 +1360,14 @@ static enum ssx3_vk_status submit_shadows(ssx3_gpu_gl_surface *s,struct ssx3_nat
   }
  }
  if(join){
-  while(q->shadow_released<q->shadow_count){
-   struct ssx3_native_shadow_pass *pass=&q->shadows[q->shadow_released++];
-   s->packet_shadows[s->packet_shadow_count++]=pass->surface;pass->surface=NULL;
+  for(unsigned i=0;i<q->shadow_count;i++){
+   struct ssx3_native_shadow_pass *pass=&q->shadows[i];
+   if(q->keep_shadow_targets){
+    status=ssx3_native_surface_retain(pass->surface);
+    if(status)return status;
+   }
+   s->packet_shadows[s->packet_shadow_count++]=pass->surface;
+   if(!q->keep_shadow_targets){pass->surface=NULL;++q->shadow_released;}
   }
   return SSX3_VK_OK;
  }
@@ -1622,6 +1627,7 @@ enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx
     }
     case SSX3_IMAGE_BATCH_DRAW: {
         if(q->previous&&(q->shadow_count||q->clear.aspects||s->capture_slot||q->batch_overlap)){status=SSX3_VK_ARGUMENT;break;}
+        if(q->keep_shadow_targets&&!q->shadow_draws){status=SSX3_VK_ARGUMENT;break;}
         if(q->shadow_count&&!q->shadow_draws){status=submit_shadows(s,q,0);break;}
         if(q->shadow_draws&&(!q->shadow_count||!q->depth_surface||q->clear.aspects||s->capture_slot||
            q->shadow_draws>SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT||q->batch_count>SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT-q->shadow_draws)){
@@ -1707,7 +1713,8 @@ enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx
         if(status)break;
         if(q->shadow_draws){
             struct ssx3_native_image_call shadows={.operation=SSX3_IMAGE_BATCH_DRAW,.shadows=q->shadows,
-                .shadow_count=q->shadow_count,.batch_requests=q->shadow_requests,.batch_count=q->shadow_draws};
+                .shadow_count=q->shadow_count,.batch_requests=q->shadow_requests,.batch_count=q->shadow_draws,
+                .keep_shadow_targets=q->keep_shadow_targets};
             status=submit_shadows(s,&shadows,1);q->shadow_released=shadows.shadow_released;
         }else if(!q->recorded_tail)status=ssx3_vk_runtime_draw_batch_open(s->vk,&s->runtime_pipeline_cache,&s->native_packet_batch,&target);
         if(status)break;

@@ -66,6 +66,7 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] SD39 — Sample BC1, BC2 and BC3 directly where supported, preserve CPU access and fallback. Check mip tails, alpha, updates and visual fidelity.
 - [x] SD40 — [Reduce preparation before GPU submission](presentation/Frame%20pacing.md#compressed-textures-and-draw-preparation). Check SSAA frame budgets and controller latency on Linux.
 - [x] SD41 — Reduce backup copies and repeated text allocations. Check storage failures, menu layout and ownership.
+- [x] SD42 — [Overlap CPU preparation with the draws before rider shadows](presentation/Frame%20pacing.md#overlap-before-rider-shadows). Reuse shadow surfaces across frames. Check visibility, resource retirement, SSAA performance and input on Linux.
 
 ## Native installation
 

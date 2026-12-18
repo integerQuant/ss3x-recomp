@@ -418,6 +418,73 @@ Title screenshots matched byte for byte. Race and briefing captures showed
 no obvious texture or text regressions, but the changing scenes preclude
 a pixel comparison.
 
+## Overlap before rider shadows
+
+[Source](../../../src/game/rendering/startup/graphics_owner.c) keeps up to
+eight level surfaces from successful rider shadow passes. Binding a known
+surface temporarily saves the default color and depth leases. Returning to
+the defaults queues the real shadow clear and meshes in order. Neither
+switch needs to send a target request to the graphics thread. The
+[graphics thread](../../../src/runtime/vulkan/surface.c) keeps its own
+surface references through completion of the joined shadow and scene batch.
+Eviction and teardown release the cached leases. Fresh targets and
+unrecognized draw sequences keep the ordinary target path.
+
+When draws precede a cached shadow pass, Source can now submit those
+draws and continue preparing the shadow and scene packets. It keeps the
+packet storage and query owners until the fence retires. A query read or
+reuse, another image operation requiring retirement, or the next draw
+submission finishes that batch first. Capture and resize restrictions
+still apply. The change preserves submission order and adds no queued frames.
+
+### Linux Snow Jam comparison
+
+Two updated runs on the same machine used the [preceding comparison's](#compressed-textures-and-draw-preparation)
+two clean updated runs as the baseline. Both binaries were optimized Debug.
+All four used the same portable settings, replacement art, 90 Hz race
+physics, 240 FPS limit and 2× SSAA in headless Gamescope. The following
+measurements include all accepted presentations within the timed windows.
+
+| Phase | FPS before → after | Frame interval p95 | Missed deadlines across both runs | Controller request p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Intro | 217.40 → 229.60 | 5.58 → 5.18 ms | 452 → 210 | 0.179 → 0.161 ms |
+| Countdown | 238.33 → 238.67 | 4.34 → 4.20 ms | 10 → 8 | 0.119 → 0.141 ms |
+| Racing | 235.43 → 239.80 | 4.74 → 4.20 ms | 274 → 12 | 0.118 → 0.141 ms |
+
+The first seven seconds rose from 221.14 to 239.43 FPS, with 263 missed
+deadlines before and eight after. At the start, Source used to make
+10.87 target requests per frame, taking 0.160 ms. It made none during
+the updated start samples. On average, it handed off 18 draws, prepared
+664 more packets in 0.370 ms and took 0.104 ms to close the earlier batch.
+The graphics thread's draw fence wait fell from 1.83 to 1.29 ms per frame.
+The frame limiter now waited 0.53 ms, up from 0.003 ms. The game used
+about 0.60 logical CPUs and 69% of the graphics engine during that start.
+
+The AI roster and route varied. Grouping start frames by shadow count
+and ranges of 25 batch packets gave 2,772 comparable frames per build,
+weighted by the smaller count per group. Source time inside draw, close
+and target calls fell from 2.70 to 2.04 ms per frame. The graphics
+thread's CPU time in those calls was similar at 0.687 and 0.683 ms.
+The first five seconds of the intro still averaged roughly 540 terrain
+patch draws per frame, versus 398 in the second half. Both frames with
+shadow passes and frames without them exceeded the 4.17 ms budget in
+the first half.
+
+Race controller request p99 fell from 0.211 to 0.177 ms. The slowest of
+5,160 updated software requests was 0.574 ms. These timings exclude the
+physical controller and display. At 21.7 seconds in one race, the game
+[deferred an extra frame](../../../src/game/player/manager/draw.c) with
+empty camera history. Physics waits preceded presentation gaps of 10.7
+and 16.6 ms. The second race also logged an empty camera history and
+its largest gap was 7.0 ms. The trigger for losing history needs investigation.
+
+Both updated runs closed normally with the same peak Vulkan reservation
+as the baseline. The [offscreen check](../../../tests/native/fixtures/renderer-version-fixture.inc)
+verified retained shadow targets through a separate late draw, including
+visibility, sampled colors and release counts. Title screenshots matched
+byte for byte. Live briefing and race captures were inspected visually.
+Moving scenes were different across runs.
+
 ## Snow Jam at 1080p with SSAA
 
 Classic Single Event ran under headless Gamescope on Linux with the

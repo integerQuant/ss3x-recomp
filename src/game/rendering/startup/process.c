@@ -36,7 +36,7 @@ int ssx3_renderer_process_open(struct ssx3_renderer_process *p,struct ssx3_rende
 static unsigned retained_graphics_owners(const struct ssx3_graphics *g)
 {
  unsigned count=!!g->present_active+!!g->display_reset_active+!!g->draw_active+!!g->clear_active+g->shadow_count+!!g->packet_clear.aspects+!!g->packet_count+!!g->packet_active;
- count+=!!g->aa_active+!!g->aa_cached;
+ count+=!!g->aa_active+!!g->aa_cached+!!g->saved_color+!!g->saved_depth+g->shadow_target_count;
  count+=!!g->pending_color+!!g->pending_depth+!!g->retired_color+!!g->retired_depth;
  count+=!!g->draw_color_hold+!!g->draw_depth_hold;
  count+=!!g->color_target+!!g->depth_target+!!g->pending_texture+!!g->retired_texture;

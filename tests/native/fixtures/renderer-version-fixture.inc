@@ -245,10 +245,17 @@ static void check_shadow_passes(struct ssx3_vk_context *context,ssx3_gpu_gl_surf
   uint64_t before=context->submitted;
   struct ssx3_native_image_call draw={.operation=SSX3_IMAGE_BATCH_DRAW,.color_surface=front,.depth_surface=zs,
    .batch_count=2,.batch_requests=scene,.batch_visibility=results,.batch_textures=inputs,
-   .shadows=passes,.shadow_count=3,.shadow_draws=4,.shadow_requests=requests,.batch_overlap=1};
+   .shadows=passes,.shadow_count=3,.shadow_draws=4,.shadow_requests=requests,.batch_overlap=1,.keep_shadow_targets=run==2};
   assert(!ssx3_gpu_gl_surface_native_image(surface,NULL,&draw));
-  assert(draw.shadow_released==3&&draw.batch_pending&&draw.batch_active&&!results[0].available);
+  assert(draw.shadow_released==(run==2?0:3)&&draw.batch_pending&&draw.batch_active&&!results[0].available);
   assert(context->submitted==before+1&&context->completed==before);
+  if(run==2){
+   assert(ssx3_native_texture_references(textures[0])==5);
+   for(unsigned i=0;i<3;i++){
+    assert(passes[i].surface==targets[i]);
+    assert(!ssx3_native_surface_release(&passes[i].surface));
+   }
+  }
   assert(!passes[0].surface&&ssx3_native_texture_references(textures[0])==4);
   struct ssx3_native_image_call previous={.operation=SSX3_IMAGE_BATCH_CLOSE,.batch_requests=scene,
    .batch_count=2,.batch_visibility=results};
