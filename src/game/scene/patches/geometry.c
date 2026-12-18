@@ -22,9 +22,15 @@ static int patch_geometry_fill(struct ssx3_native_patch_geometry *out,struct ssx
                command->vertex_material==SSX3_PATCH_LIT_DETAIL;
  const int reflected=command->vertex_material==SSX3_PATCH_LIT_DETAIL ||
                      command->vertex_material==SSX3_PATCH_COLOR_REFLECTED;
- uint32_t max_index=0;
- for(uint32_t i=0;i<strip->index_count;i++)
-  if(strip->indices[i]>max_index)max_index=strip->indices[i];
+ uint32_t min_index=0,max_index=0;
+ int compact=arena&&strip->render_indices&&strip->index_count==strip->admitted_index_count;
+ if(compact){
+  min_index=strip->min_index;max_index=strip->max_index;
+  if(min_index>max_index)return 0;
+ }else{
+  for(uint32_t i=0;i<strip->index_count;i++)
+   if(strip->indices[i]>max_index)max_index=strip->indices[i];
+ }
  size_t first=command->first_vertex;
  size_t normal_first=command->variant>=0?(uint32_t)command->variant:first;
  if(!primary->positions || !primary->texcoords ||
@@ -34,10 +40,11 @@ static int patch_geometry_fill(struct ssx3_native_patch_geometry *out,struct ssx
     max_index>=normal->normal_color_count-normal_first)return 0;
  if(reflected && (!primary->normal_colors || first>primary->normal_color_count ||
     max_index>=primary->normal_color_count-first))return 0;
- uint32_t count=max_index+1u;
+ first+=min_index;normal_first+=min_index;
+ uint32_t count=max_index-min_index+1u;
  struct ssx3_vk_patch_vertex *v=NULL;
  unsigned borrowed=0;
- if(arena&&primary->generation&&normal->generation){
+ if(arena&&primary->generation&&normal->generation&&first<=UINT32_MAX&&normal_first<=UINT32_MAX){
   if(!arena->geometry_initialized){
    arena->geometry=calloc(1,sizeof *arena->geometry);arena->geometry_initialized=1;
   }
@@ -51,10 +58,7 @@ static int patch_geometry_fill(struct ssx3_native_patch_geometry *out,struct ssx
    prepared.offset+=sizeof identity;prepared.bytes=(uint32_t)bytes;
    arena->geometry->prepared=prepared;
    v=(struct ssx3_vk_patch_vertex *)(arena->geometry->data+prepared.offset);borrowed=1;
-   if(hit){
-    arena->patch_reused+=bytes;
-    out->vertices=v;out->vertex_count=count;out->borrowed=1;return 1;
-   }
+   if(hit){arena->patch_reused+=bytes;goto ready;}
   }
  }
  if(!v&&scratch && scratch_cap){
@@ -83,6 +87,9 @@ static int patch_geometry_fill(struct ssx3_native_patch_geometry *out,struct ssx
   else memset(v[i].reflection_normal,0,sizeof v[i].reflection_normal);
   memcpy(v[i].uv,primary->texcoords[first+i].uv,sizeof v[i].uv);
  }
+ready:
+ out->indices=compact?strip->render_indices:strip->indices;
+ out->skipped_vertices=min_index;
  out->vertices=v;out->vertex_count=count;out->borrowed=borrowed;return 1;
 }
 int ssx3_native_patch_geometry_copy(struct ssx3_native_patch_geometry *out,
@@ -102,5 +109,5 @@ void ssx3_native_patch_geometry_close(struct ssx3_native_patch_geometry *geometr
 {
  if(!geometry)return;
  if(!geometry->borrowed)free(geometry->vertices);
- geometry->vertices=NULL;geometry->vertex_count=0;geometry->borrowed=0;
+ *geometry=(struct ssx3_native_patch_geometry){0};
 }

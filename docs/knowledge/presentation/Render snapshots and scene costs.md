@@ -92,7 +92,8 @@ extra view reused all five opponent shadows. The first intro still had
 a median 1,034 draws and 0.94 ms in Vulkan batch submission per extra
 view. Countdown used 651 draws and 0.53 ms. In the second pair the
 counts were 975 and 577. The debug summary now separates mesh, shadow,
-terrain and patch draws and reports mesh vertices submitted and skipped.
+[grid terrain and model strip draws](Frame%20pacing.md#terrain-and-model-strip-counts)
+and reports mesh vertices submitted and skipped.
 
 ## Rider shadow distance
 

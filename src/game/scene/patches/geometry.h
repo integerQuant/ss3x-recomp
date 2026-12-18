@@ -8,7 +8,9 @@ struct ssx3_patch_stream_selection;
 struct ssx3_vk_patch_vertex;
 struct ssx3_native_patch_geometry {
  struct ssx3_vk_patch_vertex *vertices;
+ const uint16_t *indices;
  uint32_t vertex_count;
+ uint32_t skipped_vertices;
  unsigned borrowed;
 };
 /* Copies native source values at the actual draw admission. The caller owns

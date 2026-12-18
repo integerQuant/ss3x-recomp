@@ -142,8 +142,8 @@ timing on desktop Linux. Deck Gaming Mode and Windows remain unverified.
 ## Geometry reuse and GPU waits
 
 The [patch builder](../../../src/game/scene/patches/geometry.c) packs
-immutable terrain directly into storage owned by the packet arena. It
-checks strip indices and source bounds before each lookup. Each decoded
+immutable model vertices directly into storage owned by the packet arena. It
+checks both source spans against the strip bounds before lookup. Each decoded
 tile gets a unique generation. Reuse requires both stream generations,
 both vertex offsets, the count and the normal, color and reflection choices
 to match. No tile pointer survives in the cache. Mutable geometry, indices,
@@ -207,10 +207,10 @@ with zero whole-cache resets. Bytes written into the retained upload region
 fell from 1.89 GB to 0.57 GB combined. These figures exclude transient
 uploads. Total memory reserved by Vulkan peaked near 354 MiB in all four runs.
 
-Across both racing samples, the updated builder placed 11.13 GB of terrain
+Across both racing samples, the updated builder placed 11.13 GB of model strip
 vertices directly into packet storage, avoiding 48.3% of the 23.03 GB of
 vertex and index copies. It reused previously packed data for 54.3% of
-terrain vertex bytes. These are CPU copy counts. GPU uploads and transient
+model strip vertex bytes. These are CPU copy counts. GPU uploads and transient
 writes are separate. No run fell back from its Vulkan geometry arena.
 
 The new fence path serviced 264 captures during the two intro samples,
@@ -465,10 +465,10 @@ and ranges of 25 batch packets gave 2,772 comparable frames per build,
 weighted by the smaller count per group. Source time inside draw, close
 and target calls fell from 2.70 to 2.04 ms per frame. The graphics
 thread's CPU time in those calls was similar at 0.687 and 0.683 ms.
-The first five seconds of the intro still averaged roughly 540 terrain
-patch draws per frame, versus 398 in the second half. Both frames with
-shadow passes and frames without them exceeded the 4.17 ms budget in
-the first half.
+The first five seconds of this window averaged 537 model strip draws
+and 156 base terrain draws per frame. The next five, which included the
+briefing screen, averaged 398 and 117. Frames with and without shadow
+passes exceeded the 4.17 ms budget in the first half.
 
 Race controller request p99 fell from 0.211 to 0.177 ms. The slowest of
 5,160 updated software requests was 0.574 ms. These timings exclude the
@@ -484,6 +484,71 @@ verified retained shadow targets through a separate late draw, including
 visibility, sampled colors and release counts. Title screenshots matched
 byte for byte. Live briefing and race captures were inspected visually.
 Moving scenes were different across runs.
+
+## Terrain and model strip counts
+
+The [grid path](Terrain%20rendering.md#production-path) generates the
+snow surface. Subtract `projected_draws` from `grid_draws` to count its
+base draws. The separate `patch_draws` counter measures [model strips](../../../src/game/scene/spatial/patch.c)
+used by scenery, crowds, sky and other objects. It includes shadow strips
+and any depth prepasses. Counting them as terrain overstated the ground
+workload. Draw counts alone cannot assign GPU time to a category.
+
+With frame profiling enabled, the renderer counts terrain rejected after
+spatial group admission, rechecks the boxes of patches accepted through
+fully visible groups and detects repeated cache entries within each grid
+submission. Across two Snow Jam runs and one Metro City run, 4,854,992
+selected patches matched the base draws frame by frame. No grid entry
+repeated within a submission and no accepted box failed the frustum check.
+A bounding box can still include invisible triangles. Detail, distance,
+occlusion and projection rules are unchanged.
+
+[Model decoding](../../../src/game/scene/patches/group_asset.c) keeps the
+authored indices and prepares a second strip only when its lowest index
+is positive. The [vertex builder](../../../src/game/scene/patches/geometry.c)
+checks the original upper bound, advances both stream offsets by that
+minimum and packs just the referenced interval. The cache keys include
+both adjusted offsets. The [renderer check](../../../tests/native/fixtures/renderer-version-fixture.inc)
+compares the bytes of every indexed vertex against the full source range
+with different lighting, reflection and secondary stream choices.
+
+### Linux SSAA course comparison
+
+The same optimized Debug settings and hardware as the [shadow comparison](#linux-snow-jam-comparison)
+were used at 3840 × 2400 and a 240 FPS cap. Snow Jam used two runs per build
+and Metro City one per build. The moving shot covers seconds one through
+six after the first intro marker. Each race sample starts at the first
+active riding marker and lasts 30 seconds.
+
+| Course and phase | FPS before → after | Frame interval p95 | Controller request p95 | Model vertex bytes trimmed |
+| --- | ---: | ---: | ---: | ---: |
+| Snow Jam moving shot | 218.0 → 221.6 | 5.33 → 5.22 ms | 0.179 → 0.254 ms | 22.7% |
+| Snow Jam race | 239.80 → 239.87 | 4.20 → 4.20 ms | 0.141 → 0.128 ms | 39.2% |
+| Metro City moving shot | 231.4 → 235.8 | 4.77 → 4.67 ms | 0.252 → 0.228 ms | 24.0% |
+| Metro City race | 239.80 → 239.77 | 4.18 → 4.17 ms | 0.064 → 0.132 ms | 40.1% |
+
+The updated moving shots averaged 159 base draws, 14 projections and
+548 model draws on Snow Jam, versus 198, 15 and 447 on Metro City.
+Both included 18 model shadow draws and zero depth prepasses per frame.
+Reuse of packed model vertices by byte rose from 70.5% to 96.8% on
+Snow Jam and from 58.3% to over 99.9% on Metro City. The trimmed column
+measures unused leading vertices against the same strips before trimming.
+Those bytes include cache hits. Actual transfer savings differ.
+
+The race samples used neutral steering. Metro City reached a tree at 5%
+in both runs. AI, music, clock alignment and route varied. Requests measure
+software controller service only. The slowest updated request in the table
+took 0.653 ms. Peak Vulkan reservation stayed at 347 MiB. One Snow Jam
+run had a 10.45 ms gap alongside an empty camera history.
+
+A separate 62-second Metro City ride used crouching, steering and four
+Reset Path presses. It reached 16.4% progress and averaged 239.47 FPS.
+Frame interval p95 was 4.17 ms and controller request p95 was 0.146 ms.
+All 1,699,855 terrain selections during active riding matched, again
+without repeated entries or rejected boxes. The longest gap was 16.82 ms
+around 42.2 seconds, after a Reset Path press at 41.82 seconds and a
+camera deferral with no history. The cause of the history loss remains
+open. This sample does not cover the rest of the course.
 
 ## Snow Jam at 1080p with SSAA
 

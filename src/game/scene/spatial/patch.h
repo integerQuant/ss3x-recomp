@@ -28,6 +28,8 @@ struct ssx3_patch_strip {
  uint16_t index_count;
  const uint16_t *indices;
  size_t admitted_index_count;
+ const uint16_t *render_indices;
+ uint16_t min_index,max_index;
 };
 struct ssx3_patch_group {
  struct ssx3_patch_strip **strips;

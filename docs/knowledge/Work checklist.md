@@ -67,6 +67,7 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] SD40 — [Reduce preparation before GPU submission](presentation/Frame%20pacing.md#compressed-textures-and-draw-preparation). Check SSAA frame budgets and controller latency on Linux.
 - [x] SD41 — Reduce backup copies and repeated text allocations. Check storage failures, menu layout and ownership.
 - [x] SD42 — [Overlap CPU preparation with the draws before rider shadows](presentation/Frame%20pacing.md#overlap-before-rider-shadows). Reuse shadow surfaces across frames. Check visibility, resource retirement, SSAA performance and input on Linux.
+- [x] SD43 — [Separate grid terrain, projections and model strips](presentation/Frame%20pacing.md#terrain-and-model-strip-counts). Check visibility and repetition, trim unused strip vertices and measure Snow Jam and Metro City under SSAA.
 
 ## Native installation
 

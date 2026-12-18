@@ -2,6 +2,7 @@
 #include "scene/spatial/patch.h"
 #include "scene/patches/shader.h"
 #include "rendering/startup/graphics_owner.h"
+#include "platform/common/frame_profile.h"
 #include <string.h>
 
 /* Source 1CC140 issues a real indexed strip for each selected scene part.
@@ -15,7 +16,6 @@ int ssx3_renderer_submit_patch(struct ssx3_renderer *r,
  if(!r || !r->graphics || !command || !blend)return 0;
  /* The common material uses the actual stage bindings, including the
   * disabled base and any active detail stage during the prepass. */
- (void)prepass;
  struct ssx3_vk_runtime_draw_request q={0};
  struct ssx3_vk_patch_uniforms u={0};
  struct ssx3_vk_shader_viewport viewport;
@@ -68,10 +68,16 @@ int ssx3_renderer_submit_patch(struct ssx3_renderer *r,
  if(!ssx3_native_patch_geometry_prepare(&geometry,&r->graphics->packet_arena,&r->patch_scratch,&r->patch_scratch_cap,command,strip,selected))return 0;
  if(!ssx3_renderer_draw_request(r,&q))goto failed;
  q.vertices=geometry.vertices;q.vertex_count=geometry.vertex_count;
- q.indices=strip->indices;q.index_count=strip->index_count;
+ q.indices=geometry.indices;q.index_count=strip->index_count;
  q.vertex_layout=SSX3_VK_VERTEX_PATCH;q.patch_uniforms=&u;q.shader_viewport=&viewport;
  q.topology=VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
  if(!ssx3_graphics_queue_draw(r->graphics,&q,&inputs))goto failed;
+ if(ssx3_frame_profile_enabled()){
+  if(prepass)++r->graphics->frame_geometry.patch_prepasses;
+  else if(command->vertex_material==SSX3_PATCH_SHADOW)++r->graphics->frame_geometry.patch_shadows;
+  r->graphics->frame_geometry.patch_vertices+=geometry.vertex_count;
+  r->graphics->frame_geometry.patch_skipped+=geometry.skipped_vertices;
+ }
  ssx3_native_patch_geometry_close(&geometry);
  return 1;
 failed:

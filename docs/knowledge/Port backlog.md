@@ -43,7 +43,7 @@ receipt filenames and machine paths in ignored local context.
 - [x] PF1f — [Batch adjacent draws after sorting](host/Xbox%20dependencies%20and%20performance.md#4-batch-adjacent-text-draws) and check pixels and packet counts on Linux.
 - [x] PF1g — Reduce graphics service work per packet and [compare SSAA CPU time, frame pacing and input on Linux](presentation/Frame%20pacing.md#compressed-textures-and-draw-preparation).
 - [x] PF1h — [Reuse shadow targets and prepare packets while earlier draws run](presentation/Frame%20pacing.md#overlap-before-rider-shadows). Compare Linux SSAA timings at similar draw loads.
-- [ ] PF1i — Separate terrain, shadow and HUD costs in the first half of the Snow Jam intro. Check Deck with comparable scene inputs.
+- [ ] PF1i — Measure GPU time for [model strips, terrain](presentation/Frame%20pacing.md#terrain-and-model-strip-counts), shadows and HUD during moving intros. Compare runs on Deck. Check controller request timing against the phase of the graphics fence wait.
 - [ ] PF1j — Trace empty camera history and the following physics waits at high refresh. Keep camera cuts and Replay discontinuities intact.
 - [x] PF2 — [Remove local preview work and artificial save delays](host/Xbox%20dependencies%20and%20performance.md#storage-and-loading). Check duplicate detection, cancellation, recovery and slot navigation.
 - [x] PF2a — Use host allocation units for [local space estimates](behavior/Save%20and%20playback%20fixes.md#save-space-and-free-more-blocks) and stage backups with fast copies and a buffered fallback.

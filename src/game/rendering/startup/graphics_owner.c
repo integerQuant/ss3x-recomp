@@ -802,7 +802,7 @@ void ssx3_graphics_profile_snapshot(struct ssx3_graphics *g,const struct ssx3_re
  if(!g||!ssx3_frame_profile_enabled())return;
  ssx3_startup_native_graphics_profile_snapshot(g->producer,r,cycle);
  struct ssx3_frame_profile_stamp now=ssx3_frame_profile_now();
- ssx3_frame_profile_log("NATIVE_GRAPHICS_COUNTS graphics=%llu renderer=%llu cycle=%u monotonic_ns=%llu batches=%llu packets=%llu other=%llu capacity=%llu target=%llu eviction=%llu image=%llu cache_hits=%llu cache_misses=%llu cache_evictions=%llu cache_count=%u cache_max=%u mixed=%llu overlapped=%llu batch_clears=%llu mesh_draws=%u shadow_draws=%u grid_draws=%u patch_draws=%u mesh_vertices=%llu mesh_skipped=%llu projected_draws=%u billboard_draws=%u animated_draws=%u animated_points=%u shadow_batches=%llu shadow_passes=%llu repeated_targets=%llu geometry_bytes=%llu reused_bytes=%llu patch_bytes=%llu patch_reused=%llu tail_packets=%llu async_clears=%llu joined_shadows=%llu recorded_tails=%llu tail_fence_pending=%llu glyph_joins=%llu shadow_target_hits=%llu prefixes=%llu prefix_packets=%llu prefix_following=%llu prefix_work_ns=%llu prefix_close_ns=%llu\n",
+ ssx3_frame_profile_log("NATIVE_GRAPHICS_COUNTS graphics=%llu renderer=%llu cycle=%u monotonic_ns=%llu batches=%llu packets=%llu other=%llu capacity=%llu target=%llu eviction=%llu image=%llu cache_hits=%llu cache_misses=%llu cache_evictions=%llu cache_count=%u cache_max=%u mixed=%llu overlapped=%llu batch_clears=%llu mesh_draws=%u shadow_draws=%u grid_draws=%u patch_draws=%u mesh_vertices=%llu mesh_skipped=%llu projected_draws=%u billboard_draws=%u animated_draws=%u animated_points=%u shadow_batches=%llu shadow_passes=%llu repeated_targets=%llu geometry_bytes=%llu reused_bytes=%llu patch_bytes=%llu patch_reused=%llu tail_packets=%llu async_clears=%llu joined_shadows=%llu recorded_tails=%llu tail_fence_pending=%llu glyph_joins=%llu shadow_target_hits=%llu prefixes=%llu prefix_packets=%llu prefix_following=%llu prefix_work_ns=%llu prefix_close_ns=%llu grid_rejected=%u grid_occluded=%u grid_selected=%u grid_outside=%u grid_repeated=%u grid_misses=%u patch_prepasses=%u patch_shadows=%u patch_vertices=%llu patch_skipped=%llu\n",
   (unsigned long long)(uintptr_t)g,(unsigned long long)(uintptr_t)r,cycle,(unsigned long long)now.wall_ns,(unsigned long long)g->profile_flush_batches,(unsigned long long)g->profile_flush_packets,
   (unsigned long long)g->profile_flush_reason[0],(unsigned long long)g->profile_flush_reason[1],(unsigned long long)g->profile_flush_reason[2],(unsigned long long)g->profile_flush_reason[3],(unsigned long long)g->profile_flush_reason[4],
   (unsigned long long)g->profile_cache_hits,(unsigned long long)g->profile_cache_misses,(unsigned long long)g->profile_cache_evictions,g->tex_cache_count,g->profile_cache_max,(unsigned long long)g->profile_mixed_batches,(unsigned long long)g->profile_overlapped_batches,(unsigned long long)g->profile_batch_clears,
@@ -816,7 +816,11 @@ void ssx3_graphics_profile_snapshot(struct ssx3_graphics *g,const struct ssx3_re
   (unsigned long long)g->profile_joined_shadows,(unsigned long long)g->profile_recorded_tails,(unsigned long long)g->profile_tail_fence_pending,(unsigned long long)g->profile_glyph_joins,
   (unsigned long long)g->profile_target_hits,(unsigned long long)g->profile_prefixes,
   (unsigned long long)g->profile_prefix_packets,(unsigned long long)g->profile_prefix_following,
-  (unsigned long long)g->profile_prefix_work_ns,(unsigned long long)g->profile_prefix_close_ns);
+  (unsigned long long)g->profile_prefix_work_ns,(unsigned long long)g->profile_prefix_close_ns,
+  g->frame_geometry.grid_rejected,g->frame_geometry.grid_occluded,g->frame_geometry.grid_selected,
+  g->frame_geometry.grid_outside,g->frame_geometry.grid_repeated,g->frame_geometry.grid_misses,
+  g->frame_geometry.patch_prepasses,g->frame_geometry.patch_shadows,
+  (unsigned long long)g->frame_geometry.patch_vertices,(unsigned long long)g->frame_geometry.patch_skipped);
  memset(&g->frame_geometry,0,sizeof g->frame_geometry);
 }
 /* The producer needs the actual failing flush outcome, including an exact

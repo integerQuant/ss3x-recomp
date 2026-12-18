@@ -1,4 +1,5 @@
 #include "scene/patches/geometry.h"
+#include "scene/patches/group_asset.h"
 #include "scene/patches/tile_asset.h"
 #include "runtime/render/geometry_cache.h"
 #include "runtime/render/frame_version.h"
@@ -96,6 +97,46 @@ static void check_geometry_pages(void)
  source[0]=2;
  assert(!ssx3_geometry_lookup(cache,source,SSX3_GEOMETRY_PAGE_BYTES,16,&hit)&&!hit);
  free(source);free(cache);
+}
+static void check_model_strip_range(void)
+{
+ const unsigned char model[64]={[28]=1,[32]=36,[36]=40,[44]=8,[50]=6,
+  [52]=2,[54]=4,[56]=3,[58]=3,[60]=5,[62]=2};
+ struct ssx3_patch_group_asset group={0};
+ assert(ssx3_patch_group_decode(&group,model,sizeof model,0,1)==SSX3_PATCH_GROUP_OK);
+ const struct ssx3_patch_strip *strip=group.source.draw.strips[0];
+ struct ssx3_patch_position positions[7]={0};
+ struct ssx3_patch_texcoord uv[7]={0};
+ struct ssx3_patch_normal_color colors[8]={0};
+ for(unsigned i=0;i<7;i++){positions[i].xyz[0]=(float)i;uv[i].uv[1]=(float)(10+i);}
+ for(unsigned i=0;i<8;i++){colors[i].normal[2]=(float)(20+i);colors[i].rgba[3]=(float)(30+i);}
+ struct ssx3_patch_tile primary={.positions=positions,.position_count=7,.texcoords=uv,.texcoord_count=7,
+  .normal_colors=colors,.normal_color_count=7,.generation=1};
+ struct ssx3_patch_tile secondary={.normal_colors=colors,.normal_color_count=8,.generation=2};
+ struct ssx3_patch_stream_selection streams={&primary,&secondary};
+ struct ssx3_native_frame_packet_arena arena={0};
+ struct ssx3_patch_command command={.first_vertex=1,.variant=2};
+ struct ssx3_native_patch_geometry original={0},packed={0};
+ for(unsigned i=0;i<6;i++){
+  command.vertex_material=i<2?SSX3_PATCH_COLOR_REFLECTED:i<4?SSX3_PATCH_LIT_DETAIL:SSX3_PATCH_SHADOW;
+  if(i==4){command.variant=-1;streams.normal_color=&primary;}
+  if(i==5)primary.generation=0;
+  assert(ssx3_native_patch_geometry_copy(&original,&command,strip,&streams));
+  assert(ssx3_native_patch_geometry_prepare(&packed,&arena,NULL,NULL,&command,strip,&streams));
+  assert(original.vertex_count==6&&packed.vertex_count==4&&packed.skipped_vertices==2);
+  for(unsigned j=0;j<strip->index_count;j++){
+   assert(original.indices[j]==model[52+j*2]&&packed.indices[j]+2==original.indices[j]);
+   assert(!memcmp(&packed.vertices[packed.indices[j]],&original.vertices[original.indices[j]],sizeof *packed.vertices));
+  }
+  ssx3_native_patch_geometry_close(&original);ssx3_native_patch_geometry_close(&packed);
+ }
+ assert(arena.patch_reused==8*sizeof *packed.vertices);
+ primary.position_count=6;
+ assert(!ssx3_native_patch_geometry_prepare(&packed,&arena,NULL,NULL,&command,strip,&streams));
+ primary.position_count=7;primary.normal_color_count=6;
+ assert(!ssx3_native_patch_geometry_prepare(&packed,&arena,NULL,NULL,&command,strip,&streams));
+ ssx3_native_frame_packet_arena_close(&arena);
+ ssx3_patch_group_close(&group);
 }
 static void check_packet_reuse(void)
 {
@@ -289,7 +330,7 @@ static void check_early_overlap(struct ssx3_vk_context *context,
  ssx3_gpu_gl_surface *surface=NULL;
  struct ssx3_gpu_gl_options opts={.profile=SSX3_GPU_VULKAN_NATIVE_V1,.adapter=SSX3_GPU_GL_AMD,.width=4,.height=4,.maximum_readback_bytes=64};
  assert(!ssx3_gpu_gl_surface_create(&surface,context,&opts,NULL));
- check_geometry_pages();check_packet_reuse();
+ check_geometry_pages();check_model_strip_range();check_packet_reuse();
  check_shadow_passes(context,surface,plain,query);
  struct ssx3_native_texture *color=NULL;struct ssx3_native_surface *front=NULL;
  assert(!ssx3_native_texture_create(context,&color,4,4,1,VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,NULL));

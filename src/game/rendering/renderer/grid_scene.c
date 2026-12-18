@@ -2,6 +2,8 @@
 #include "rendering/renderer/owner.h"
 #include "rendering/commands/geometry_chain_producer.h"
 #include "rendering/commands/indexed_grid_producer.h"
+#include "rendering/startup/graphics_owner.h"
+#include "platform/common/frame_profile.h"
 #include <string.h>
 #include <stdlib.h>
 
@@ -69,6 +71,8 @@ int ssx3_renderer_grid_scene_submit(struct ssx3_renderer_grid_cache *cache,
  struct ssx3_native_geometry_entry *first=cache->queue_entries;
  struct ssx3_native_geometry_entry *entry=first+cache->group.entry_count;
  struct ssx3_renderer_grid_patch *held=NULL;
+ struct ssx3_graphics *profile=ssx3_frame_profile_enabled()?r->graphics:NULL;
+ if(profile)++cache->profile_submission;
  while(entry!=first) {
   --entry;
   r->command_layer=entry->layer;
@@ -78,10 +82,15 @@ int ssx3_renderer_grid_scene_submit(struct ssx3_renderer_grid_cache *cache,
   struct ssx3_renderer_grid_cache_entry *slot=ssx3_renderer_grid_cache_find(cache,object->resource_key);
   struct ssx3_world_resource_collection *collection=NULL;
   if(!slot) {
+   if(profile)++profile->frame_geometry.grid_misses;
    collection=live_collection(scene,object->resource_key);
    slot=ssx3_renderer_grid_scene_resolve(cache,collection,object->resource_key,object->texture_selector);
   }
   if(!slot)goto failed;
+  if(profile){
+   if(slot->profile_submission==cache->profile_submission)++profile->frame_geometry.grid_repeated;
+   slot->profile_submission=cache->profile_submission;
+  }
   if(!ssx3_native_weather_bind_patch(&r->owner->world->weather,cache,slot,object))goto failed;
   if(!r->globals->geometry_chain_disabled) {
    /* 1CFA50 reloads this live kind-1 object after the disable check. */

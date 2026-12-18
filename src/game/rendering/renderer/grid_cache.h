@@ -22,6 +22,7 @@ struct ssx3_renderer_grid_cache_entry {
  uint32_t asset_key;
  int16_t texture_selector[3];
  size_t queued_readers;
+ uint64_t profile_submission;
  float edge_min_x[4];
 };
 struct ssx3_renderer_grid_cache {
@@ -44,6 +45,7 @@ struct ssx3_renderer_grid_cache {
  float fade_input,distance_limit;
  struct ssx3_render_world *world;
  size_t queued_readers;
+ uint64_t profile_submission;
 };
 /* Source/renderer actor serializes admission and root retirement. */
 int ssx3_renderer_grid_cache_retain_reader(struct ssx3_renderer_grid_cache *,struct ssx3_renderer_grid_cache_entry *);

@@ -42,6 +42,9 @@ struct ssx3_graphics {
     unsigned profile_cache_max;
     struct {
         unsigned mesh,shadow,grid,patch,projected,billboards,animated,points;
+        unsigned grid_rejected,grid_occluded,grid_selected,grid_outside,grid_repeated,grid_misses;
+        unsigned patch_prepasses,patch_shadows;
+        uint64_t patch_vertices,patch_skipped;
         uint64_t vertices,skipped;
     } frame_geometry;
     struct ssx3_native_surface *color_target, *depth_target;

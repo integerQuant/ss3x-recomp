@@ -16,11 +16,12 @@ downloaded files against v0.3.4. Use a release tag when packaging.
 
 ## Rendering performance
 
-Linux [SSAA measurements](knowledge/presentation/Frame%20pacing.md#overlap-before-rider-shadows)
-cover shadow surface reuse and overlapping draw preparation. Racing
-averages 239.8 FPS at the 240 FPS cap. Profile terrain, shadows and HUD
-work in the first half of the Snow Jam intro. Trace the empty camera
-history preceding occasional long frames separately. Check BC filtering
+Linux [SSAA measurements](knowledge/presentation/Frame%20pacing.md#terrain-and-model-strip-counts)
+cover Snow Jam and Metro City. Base terrain counts match selected patches.
+Trace camera history invalidation near the occasional Snow Jam frame gap
+and distinguish intentional resets from missed publications. Preserve cuts
+and Replay timing. Profile GPU time by draw type during moving intros and
+check whether input service changes with the timing of fence waits. Check BC filtering
 and fallback on more drivers. Windows needs native checks of [backup staging
 and allocation units](knowledge/behavior/Save%20and%20playback%20fixes.md#save-space-and-free-more-blocks).
 For SD28 repeat Snow Jam in Deck Gaming Mode at matched settings. Compare
