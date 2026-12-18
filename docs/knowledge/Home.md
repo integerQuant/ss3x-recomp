@@ -12,6 +12,7 @@ The port is incomplete. The current handoff defines work authorization.
 - [Gameplay speech](gameplay/Gameplay%20speech.md): course announcements, reset ownership and interrupted updates.
 - [Architecture](Architecture.md): runtime responsibilities and ownership.
 - [Runtime and startup](host/Runtime%20and%20startup.md): native services and initialization.
+- [Xbox dependencies and performance](host/Xbox%20dependencies%20and%20performance.md) separates compatibility requirements from avoidable work.
 - [Windows deployment](host/Windows%20deployment.md) covers the x64 preview, host services and remaining qualification.
 - [Controller input](input/Controller%20input.md): device capability, feedback and disconnect/reuse.
 - [Rider loading](gameplay/Rider%20loading.md): loading/reset ownership and Mission dependencies.

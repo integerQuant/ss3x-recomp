@@ -32,6 +32,13 @@ full event loop. Follow the complete native contract when that happens.
 Concrete defects stay in the relevant system note. Keep raw source analysis,
 receipt filenames and machine paths in ignored local context.
 
+## Native performance
+
+- [ ] PF1 — Separate repeated target binds from genuine shadow passes and measure input queue time during [presentation](host/Xbox%20dependencies%20and%20performance.md#frame-pacing). Check packet copies and cache resets after SD28.
+- [ ] PF2 — Reduce [local save work](host/Xbox%20dependencies%20and%20performance.md#storage-and-loading) on existing slots, manual dialog delays and repeated space queries. Check duplicate metadata, cancellation, recovery and 32-slot navigation.
+- [ ] PF3 — Measure archive lookup, texture expansion and Replay read admission during loading. Preserve first-match lookup, texel parity and restore order.
+- [ ] PF4 — Review [remaining console prompts](host/Xbox%20dependencies%20and%20performance.md#visible-remnants-and-compatibility) and profile text updates with both controller presets and supported languages.
+
 ## Native installation
 
 - **Open** — Check [career saves](behavior/Save%20and%20playback%20fixes.md#career-autosave-and-manual-slots) on Windows and SteamOS, including slow removable storage, shutdown during a write, a full volume and backup recovery. Check the new storage labels in each menu language.

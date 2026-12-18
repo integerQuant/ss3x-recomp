@@ -16,9 +16,10 @@ downloaded files against v0.3.4. Use a release tag when packaging.
 
 ## Rendering performance
 
-The [Snow Jam profile](knowledge/presentation/Frame%20pacing.md#snow-jam-at-1080p-with-ssaa)
-covers one minute per setting on desktop Linux. The next step is to
-separate scene rendering from draw fence waits on Deck. Keep visibility
+The [performance audit](knowledge/host/Xbox%20dependencies%20and%20performance.md#frame-pacing)
+links shadow passes to target flushes and shows controller requests
+waiting across presentation on desktop. For SD28 on Deck, separate
+unchanged binds, real target switches, draw fences and input waits. Keep visibility
 results, ownership and submission order intact. Check SSAA resize and
 brightness repaint separately. For authorized automated runs on a Steam
 host use an in-process SDL controller. System-wide virtual input can
