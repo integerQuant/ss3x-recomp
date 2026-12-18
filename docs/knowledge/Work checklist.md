@@ -51,6 +51,8 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] SD24 — Correct [Replay skip targets](replay/Seek%20and%20recovery.md#skipping-between-checkpoints) at exact checkpoints, including adjacent and final frames. Check LT and RT with a saved timed run.
 - [x] SD25 — Check a fresh 60 Hz Launch Time recording through manual Replay, save, reload, finish, rewind and [exit](replay/Replay%20UI.md#exiting-at-the-finish) on desktop Linux.
 - [x] SD26 — Correct shutdown at the final Replay checkpoint and fit the [Replay Menu shade](replay/Replay%20UI.md#replay-menu-backdrop) to widescreen. Check Exit Replay and window close.
+- [x] SD27 — Measure [Snow Jam on Deck](presentation/Frame%20pacing.md#steam-deck-snow-jam) with Gamescope and hardware counters. The opening dropped to 55.8 FPS before a sustained 90 FPS interval.
+- [ ] SD28 — Trace the same opening in Gaming Mode with internal timing. Separate render target changes, game thread waits and presentation at matched settings.
 
 ## Native installation
 

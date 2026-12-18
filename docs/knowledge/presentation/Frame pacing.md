@@ -2,6 +2,50 @@
 
 [Graphics presentation](Graphics%20presentation.md)
 
+## Steam Deck Snow Jam
+
+On a Steam Deck OLED running v0.3.5 in Gaming Mode, the owner rode Snow Jam
+through the usual Steam shortcut. Gamescope reported 1280 × 800, a 90 Hz
+display and a 90 FPS limit. The saved game settings requested 90 Hz physics,
+Maximum terrain, 16× anisotropy, AA off and FIFO presentation. We used the
+[Gamescope per-app frame intervals](https://github.com/ValveSoftware/gamescope/blob/master/protocol/gamescope-control.xml),
+the game's DRM graphics engine counter, thread scheduler counters and APU
+telemetry. The Steam launch had no internal tracing.
+
+| Gaming Mode sample | FPS | Intervals over one refresh | Game GPU busy | Busiest thread, % of one logical CPU | APU power | Temperature |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Opening, 6 s | 55.8 | 205 of 335 | 36% | 41% | 5.1 W | 54 °C |
+| Later, 50 s | 90.0 | 0 of 4,500 | 39% | 37% | 5.1 W | 56 °C |
+| Later dip, 6 s | 69.7 | 123 of 418 | 45% | 36% | 5.4 W | 57 °C |
+
+At the opening, 204 intervals lasted 22.2 ms and one lasted 33.3 ms.
+Linux attributed no disk reads to the game in that sample. The busiest thread
+spent about 1% of the interval ready and waiting for CPU time. During the
+later dip, the two busiest threads were both runnable in about 6% of
+paired samples. In 27%, the main thread waited on DRM synchronization
+while the other waited on a futex. The 15 W power ceiling stayed well
+above measured demand. This points to work running in sequence and
+missing refresh deadlines. These counters cannot identify the individual
+Vulkan calls or distinguish presentation waits from draw waits.
+
+The separate Desktop Mode run used internal timing. The saved Gamescope
+display name differed from KDE's display. [Display selection](../../../src/platform/common/video_capabilities.c)
+requires a matching name. The desktop trace showed a 1280 × 960 render
+surface, 60 Hz physics and a 90 FPS cap. Over an early ten seconds the
+renderer averaged 80.0 accepted presentations per second, 38 shadow draws
+and 5.14 target-related batch flushes per frame. A later ten seconds
+averaged 89.1, 15 and 2.61 respectively. Only one batch per frame overlapped
+in both samples. Draw fence waits averaged 2.27 and 2.41 ms respectively,
+so they alone cannot explain the difference.
+
+Next, measure both sections with the internal timers in Gaming Mode.
+Separate [batch flushes](../../../src/game/rendering/startup/graphics_owner.c),
+game thread waits and presentation. Count repeated target requests because
+`change_targets` flushes before checking whether the attachments already
+match. Hold the camera, physics and display
+settings fixed. Check the Steam limiter independently before attributing
+the difference to Gamescope or changing synchronization.
+
 ## Snow Jam at 1080p with SSAA
 
 Classic Single Event ran under headless Gamescope on Linux with the
