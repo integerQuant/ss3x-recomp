@@ -16,11 +16,11 @@ downloaded files against v0.3.4. Use a release tag when packaging.
 
 ## Rendering performance
 
-Two of the twelve [Snow Jam gate lights](knowledge/presentation/Frame%20pacing.md#snow-jam-gate-lighting-and-scenery-clipping)
-account for most projected light coverage. Measure fragment invocations and
-check depth rounding before changing early rejection. Keep the current
-batch boundary. A separate earlier submission caused a GPU memory fault and
-was withdrawn. For [uncapped gameplay](knowledge/presentation/Frame%20pacing.md#uncapped-gameplay)
+The [lighting proposal](knowledge/presentation/Lighting%20modernization.md)
+is a design only. The first proposed checkpoint measures fragment work by
+material and depth state, with separate sky, scenery and beam counts.
+Preserve the reference path and current batch boundary. A separate earlier
+submission caused a GPU memory fault and was withdrawn. For [uncapped gameplay](knowledge/presentation/Frame%20pacing.md#uncapped-gameplay)
 check the local and chase view targets during opponent recovery before
 changing camera history. Preserve cuts and Replay timing.
 Check whether input service changes with the timing of fence waits. Check BC filtering

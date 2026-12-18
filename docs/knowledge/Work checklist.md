@@ -72,6 +72,7 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [ ] SD45 — Qualify earlier scene submission. Keep the existing batch boundary until the GPU fault is understood.
 - [x] SD46 — Break down the [moving Snow Jam intro](presentation/Frame%20pacing.md#snow-jam-opening-sequence) by shot, GPU work and CPU preparation.
 - [x] SD47 — Identify [Snow Jam lighting and overdraw](presentation/Frame%20pacing.md#snow-jam-gate-lighting-and-scenery-clipping), clip offscreen scenery and measure uncapped SSAA.
+- [x] SD48 — Scope the [lighting rewrite](presentation/Lighting%20modernization.md) and define performance and image checks.
 
 ## Native installation
 

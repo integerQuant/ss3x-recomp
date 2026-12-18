@@ -47,7 +47,9 @@ receipt filenames and machine paths in ignored local context.
 - [ ] PF1j — Check whether [opponent recovery](presentation/Frame%20pacing.md#what-the-limiter-cost) can preserve local camera history. Trace active and chase targets and keep intentional cuts and Replay discontinuities intact.
 - [ ] PF1k — Audit lifetime of descriptors, uniform and geometry ranges for large secondary command buffers. Keep the early scene split out after the [GPU memory fault](presentation/Frame%20pacing.md#snow-jam-opening-sequence).
 - [x] PF1l — Trace [gate lighting](presentation/Frame%20pacing.md#snow-jam-gate-lighting-and-scenery-clipping) and verify scenery clipping against passing samples.
-- [ ] PF1m — Measure fragment shader invocations on the two largest light beams. Check whether depth rejection can move earlier while preserving the 24-bit depth comparison, alpha test and additive blending.
+- [ ] PF1m — [Measure fragment work](presentation/Lighting%20modernization.md#1-measure-work-by-material-and-state) on sky, scenery, projections and beams. Isolate alpha and depth costs before changing shading.
+- [ ] PF1n — Compare [specialized forward shading](presentation/Lighting%20modernization.md#2-specialize-the-existing-forward-renderer) and optional SSAA beam shading rates against the reference. Keep approximate paths experimental pending image and timing review.
+- [ ] PF1o — Profile [lighting uploads and projected surfaces](presentation/Lighting%20modernization.md#4-reduce-repeated-scenery-work-where-measurements-justify-it) before changing uniform storage or receiver bounds.
 - [x] PF2 — [Remove local preview work and artificial save delays](host/Xbox%20dependencies%20and%20performance.md#storage-and-loading). Check duplicate detection, cancellation, recovery and slot navigation.
 - [x] PF2a — Use host allocation units for [local space estimates](behavior/Save%20and%20playback%20fixes.md#save-space-and-free-more-blocks) and stage backups with fast copies and a buffered fallback.
 - [ ] PF2b — Time full profiles, large Replay copies and directory scans on different filesystems. Check actual low-space recovery and Windows cluster reporting.
