@@ -16,12 +16,12 @@ downloaded files against v0.3.4. Use a release tag when packaging.
 
 ## Rendering performance
 
-The [Linux measurements](knowledge/presentation/Frame%20pacing.md#shadow-submission-and-input-scheduling)
-cover grouped rider shadow submissions and controller service during frame
-waits. For SD28, trace Snow Jam in Deck Gaming Mode at matched settings.
-Compare shadow passes per submission, target switches, fence waits, input
-queue times and compositor delivery. Check packet copies and cache resets
-against the [audit](knowledge/host/Xbox%20dependencies%20and%20performance.md#frame-pacing).
+Linux measurements cover [shadow submission and input](knowledge/presentation/Frame%20pacing.md#shadow-submission-and-input-scheduling)
+and [geometry reuse and GPU waits](knowledge/presentation/Frame%20pacing.md#geometry-reuse-and-gpu-waits).
+For SD28 trace Snow Jam in Deck Gaming Mode at matched settings. Compare
+shadow submissions, packet reuse, cache evictions, fence service, input
+queue times and compositor delivery. Keep the existing settings for
+comparison. Native Windows wait behavior needs its own qualification.
 
 Check SSAA resize and brightness repaint separately. For authorized
 automated runs on a Steam host use an in-process SDL controller. System-wide virtual input can

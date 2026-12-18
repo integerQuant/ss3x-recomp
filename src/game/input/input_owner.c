@@ -36,7 +36,7 @@ int ssx3_native_input_owner_wait_capture(struct ssx3_native_input_owner *o,uint6
  struct timespec deadline={(time_t)(until/1000000000u),(long)(until%1000000000u)};
  *ready=0;
  int e=pthread_mutex_lock(&o->queue_lock);if(e)return e;
- while(!o->head&&!o->stopping){
+ while(until&&!o->head&&!o->stopping){
   e=ssx3_host_condition_wait_until(&o->changed,&o->queue_lock,&deadline);
   if(e)break;
  }

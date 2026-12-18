@@ -1,3 +1,6 @@
+#include "scene/patches/geometry.h"
+#include "scene/patches/tile_asset.h"
+#include "runtime/render/geometry_cache.h"
 #include "runtime/render/frame_version.h"
 #include "scene/mesh/shader.h"
 #include "scene/mesh/secondary_shader.h"
@@ -63,6 +66,86 @@ static void check_target_changes(struct ssx3_vk_context *context)
  assert(!ssx3_native_surface_release(&front)&&ssx3_native_texture_references(color)==1);
  assert(!ssx3_native_texture_release(&color)&&!color);
  assert(!ssx3_native_texture_release(&shadow)&&!shadow);
+}
+static void check_geometry_pages(void)
+{
+ struct ssx3_geometry_cache *cache=calloc(1,sizeof *cache);
+ unsigned char *source=calloc(1,SSX3_GEOMETRY_PAGE_BYTES);
+ assert(cache&&source);
+ int hit=0;
+ for(unsigned i=0;i<SSX3_GEOMETRY_PAGES;i++){
+  source[0]=(unsigned char)(i+1);
+  assert(!ssx3_geometry_lookup(cache,source,SSX3_GEOMETRY_PAGE_BYTES,16,&hit)&&!hit);
+  struct ssx3_geometry_entry *e=ssx3_geometry_lookup(cache,source,SSX3_GEOMETRY_PAGE_BYTES,16,&hit);
+  assert(e&&!hit&&e->offset==i*SSX3_GEOMETRY_PAGE_BYTES);
+ }
+ source[42]=1;
+ assert(!ssx3_geometry_lookup(cache,source,SSX3_GEOMETRY_PAGE_BYTES,16,&hit)&&!hit);
+ source[42]=0;source[0]=99;
+ for(unsigned i=0;i<2;i++)assert(!ssx3_geometry_lookup(cache,source,SSX3_GEOMETRY_PAGE_BYTES,16,&hit));
+ assert(!cache->evictions);
+ ssx3_geometry_retire(cache);
+ source[0]=1;
+ assert(ssx3_geometry_lookup(cache,source,SSX3_GEOMETRY_PAGE_BYTES,16,&hit)&&hit);
+ source[0]=99;
+ assert(!ssx3_geometry_lookup(cache,source,SSX3_GEOMETRY_PAGE_BYTES,16,&hit));
+ struct ssx3_geometry_entry *e=ssx3_geometry_lookup(cache,source,SSX3_GEOMETRY_PAGE_BYTES,16,&hit);
+ assert(e&&!hit&&e->offset==SSX3_GEOMETRY_PAGE_BYTES&&cache->evictions==1);
+ assert(cache->data[0]==1&&cache->data[e->offset]==99);
+ source[0]=2;
+ assert(!ssx3_geometry_lookup(cache,source,SSX3_GEOMETRY_PAGE_BYTES,16,&hit)&&!hit);
+ free(source);free(cache);
+}
+static void check_packet_reuse(void)
+{
+ struct ssx3_native_frame_packet_arena arena={0};
+ struct ssx3_patch_tile_asset tile={0};
+ unsigned char positions[24]={0},normal[16]={0},uv[16]={0};
+ uint16_t indices[3]={0,1,2};
+ struct ssx3_patch_strip strip={.indices=indices,.index_count=3,.admitted_index_count=3};
+ struct ssx3_patch_command command={.variant=-1,.vertex_material=SSX3_PATCH_COLOR};
+ struct ssx3_patch_stream_selection streams={&tile.tile,&tile.tile};
+ struct ssx3_vk_patch_vertex *scratch=NULL;
+ uint32_t capacity=0;
+ struct ssx3_vk_patch_uniforms uniforms={0};
+ struct ssx3_vk_shader_viewport viewport={0};
+ struct ssx3_vk_runtime_draw_request q={.indices=indices,.index_count=3,.vertex_layout=SSX3_VK_VERTEX_PATCH,
+  .patch_uniforms=&uniforms,.shader_viewport=&viewport};
+ struct ssx3_native_frame_packet *packets[6]={0};
+ const struct ssx3_vk_runtime_draw_request *copy[6];
+ for(unsigned i=0;i<6;i++){
+  if(i==0||i==2){
+   if(i){assert(ssx3_patch_tile_close(&tile));positions[0]=127;}
+   assert(ssx3_patch_tile_decode(&tile,positions,sizeof positions,normal,sizeof normal,uv,sizeof uv)==SSX3_PATCH_TILE_OK);
+  }
+  if(i==3)command.variant=1;
+  if(i==4)command.vertex_material=SSX3_PATCH_LIT_DETAIL;
+  if(i==5)command.first_vertex=1;
+  struct ssx3_native_patch_geometry owned={0},cached={0};
+  assert(ssx3_native_patch_geometry_copy(&owned,&command,&strip,&streams));
+  assert(ssx3_native_patch_geometry_prepare(&cached,&arena,&scratch,&capacity,&command,&strip,&streams));
+  q.vertices=cached.vertices;q.vertex_count=cached.vertex_count;
+  assert(!ssx3_native_frame_packet_create_arena(&arena,&packets[i],&q));
+  copy[i]=ssx3_native_frame_packet_request(packets[i]);
+  assert(copy[i]->vertices==cached.vertices&&owned.vertex_count==cached.vertex_count);
+  assert(!memcmp(copy[i]->vertices,owned.vertices,owned.vertex_count*sizeof *owned.vertices));
+  ssx3_native_patch_geometry_close(&owned);ssx3_native_patch_geometry_close(&cached);
+ }
+ assert(ssx3_patch_tile_close(&tile));
+ assert(copy[0]->vertices==copy[1]->vertices);
+ for(unsigned i=2;i<6;i++)assert(copy[i]->vertices!=copy[i-1]->vertices);
+ assert(((const struct ssx3_vk_patch_vertex *)copy[0]->vertices)[0].position[0]==0);
+ assert(((const struct ssx3_vk_patch_vertex *)copy[2]->vertices)[0].position[0]>0);
+ assert(arena.patch_reused==3*sizeof *scratch&&arena.reused_bytes==arena.patch_bytes);
+ indices[0]=1;
+ for(unsigned i=0;i<6;i++){
+  assert(!copy[i]->indices[0]);
+  ssx3_native_frame_packet_destroy(&packets[i]);
+ }
+ ssx3_native_frame_packet_arena_reset(&arena);
+ ssx3_native_frame_packet_arena_close(&arena);
+ assert(!arena.geometry&&!arena.head&&!arena.geometry_initialized);
+ free(scratch);
 }
 static void check_shadow_passes(struct ssx3_vk_context *context,ssx3_gpu_gl_surface *surface,
  const struct ssx3_vk_runtime_draw_request *plain)
@@ -135,6 +218,7 @@ static void check_early_overlap(struct ssx3_vk_context *context,
  ssx3_gpu_gl_surface *surface=NULL;
  struct ssx3_gpu_gl_options opts={.profile=SSX3_GPU_VULKAN_NATIVE_V1,.adapter=SSX3_GPU_GL_AMD,.width=4,.height=4,.maximum_readback_bytes=64};
  assert(!ssx3_gpu_gl_surface_create(&surface,context,&opts,NULL));
+ check_geometry_pages();check_packet_reuse();
  check_shadow_passes(context,surface,plain);
  struct ssx3_native_texture *color=NULL;struct ssx3_native_surface *front=NULL;
  assert(!ssx3_native_texture_create(context,&color,4,4,1,VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,NULL));

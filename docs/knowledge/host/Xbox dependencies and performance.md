@@ -1,8 +1,9 @@
 # Xbox dependencies and performance
 
 The Linux port now groups rider shadow passes and services controller
-captures while waiting for the frame deadline. See the
-[Snow Jam measurements](../presentation/Frame%20pacing.md#shadow-submission-and-input-scheduling)
+captures during frame and GPU waits. See the
+[shadow measurements](../presentation/Frame%20pacing.md#shadow-submission-and-input-scheduling)
+and [geometry and fence measurements](../presentation/Frame%20pacing.md#geometry-reuse-and-gpu-waits)
 for the results and limits. The desktop traces below describe the original
 behavior. The storage and loading findings come from code and data review.
 
@@ -89,17 +90,18 @@ exclude physical input and display latency.
 
 ### 3. Avoid recopying immutable geometry
 
-The four windows averaged 590–603 packets and 244–253 terrain patch draws
-per frame. [Frame packets](../../../src/game/rendering/frames/frame_packet.c)
-copy vertices and indices before the [Vulkan cache](../../../src/runtime/vulkan/runtime_draw.c)
-can recognize a hit. It checks matching bytes and resets the whole 4 MiB
-cache when full. Across the full sessions including menus, the cache saved
-7.4–7.8 GB of writes per session and reset 110–115 times.
+The original four windows averaged 590–603 packets and 244–253 terrain
+patch draws per frame. [Frame packets](../../../src/game/rendering/frames/frame_packet.c)
+copied all vertices and indices before the [Vulkan cache](../../../src/runtime/vulkan/runtime_draw.c)
+could recognize a hit. Across the full sessions including menus, the cache
+saved 7.4–7.8 GB of writes per session and reset 110–115 times.
 
-Measure packet copy bytes, comparison time and reuploads after reset by
-layout. Start with immutable [terrain ranges](../presentation/Terrain%20rendering.md)
-and generation checks through fence retirement. Keep snapshots for mutable
-animation and effects. A pointer alone cannot establish unchanged content.
+Both stages now [reuse matching ranges](../presentation/Frame%20pacing.md#geometry-reuse-and-gpu-waits).
+Changing [terrain](../presentation/Terrain%20rendering.md), animations
+and effects retain separate snapshots. The sampled key only selects
+candidates for full byte comparison. A page generation check rejects
+stale offsets after eviction.
+
 The race windows had no capacity or eviction flushes and no logged pipeline
 creation. Raising batch or texture limits and adding a disk pipeline cache
 have little support for this particular slowdown.

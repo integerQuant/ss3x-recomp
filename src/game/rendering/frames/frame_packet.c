@@ -1,3 +1,4 @@
+#include "runtime/render/geometry_cache.h"
 #include "rendering/frames/frame_packet.h"
 #include <stdlib.h>
 #include <string.h>
@@ -69,8 +70,9 @@ static int validate_packet_request(const struct ssx3_vk_runtime_draw_request *q,
 
 static void populate_packet(struct ssx3_native_frame_packet *p,const struct ssx3_vk_runtime_draw_request *q,
  size_t bytes,size_t index_bytes){
- memcpy(p->vertices,q->vertices,bytes);if(index_bytes)memcpy(p->indices,q->indices,index_bytes);
- p->request=*q;p->request.vertices=p->vertices;p->request.indices=p->indices;p->request.defer_submit=q->defer_submit;
+ if(bytes)memcpy(p->vertices,q->vertices,bytes);
+ if(index_bytes)memcpy(p->indices,q->indices,index_bytes);
+ p->request=*q;if(p->vertices)p->request.vertices=p->vertices;p->request.indices=p->indices;p->request.defer_submit=q->defer_submit;
  p->request.glyph_uniforms=NULL;p->request.sphere_uniforms=NULL;p->request.grid_uniforms=NULL;
  p->request.mesh_uniforms=NULL;p->request.mesh_secondary_uniforms=NULL;p->request.patch_uniforms=NULL;
  p->request.particle_track_uniforms=NULL;p->request.weather_uniforms=NULL;p->request.particle_color_uniforms=NULL;
@@ -135,8 +137,17 @@ int ssx3_native_frame_packet_create_arena(struct ssx3_native_frame_packet_arena 
  if(err)return err;
  size_t header_raw=offsetof(struct ssx3_native_frame_packet,uniforms)+packet_uniform_size(q->vertex_layout);
  if(header_raw>SIZE_MAX-15u||bytes>SIZE_MAX-15u||index_bytes>SIZE_MAX-15u)return EOVERFLOW;
+ int retained=0;
+ if(arena){
+  arena->geometry_bytes+=bytes+index_bytes;
+  if(q->vertex_layout==SSX3_VK_VERTEX_PATCH){
+   retained=ssx3_geometry_admit_patch(arena->geometry,q->vertices,bytes);
+   arena->patch_bytes+=bytes;
+   if(retained)arena->reused_bytes+=bytes;
+  }
+ }
  size_t header_aligned=(header_raw+15u)&~(size_t)15u;
- size_t bytes_aligned=(bytes+15u)&~(size_t)15u;
+ size_t bytes_aligned=retained?0:(bytes+15u)&~(size_t)15u;
  size_t index_aligned=(index_bytes+15u)&~(size_t)15u;
  if(header_aligned>SIZE_MAX-bytes_aligned||header_aligned+bytes_aligned>SIZE_MAX-index_aligned)return EOVERFLOW;
  size_t total=header_aligned+bytes_aligned+index_aligned;
@@ -144,23 +155,23 @@ int ssx3_native_frame_packet_create_arena(struct ssx3_native_frame_packet_arena 
  if(!mem)return ENOMEM;
  struct ssx3_native_frame_packet *p=(struct ssx3_native_frame_packet *)mem;
  p->from_arena=arena!=NULL;
- p->vertices=mem+header_aligned;
+ p->vertices=retained?NULL:mem+header_aligned;
  p->indices=index_bytes?(uint16_t *)(mem+header_aligned+bytes_aligned):NULL;
- populate_packet(p,q,bytes,index_bytes);
+ populate_packet(p,q,retained?0:bytes,index_bytes);
  *out=p;return 0;
 }
 
 void ssx3_native_frame_packet_arena_reset(struct ssx3_native_frame_packet_arena *arena){
  if(!arena)return;
  for(struct ssx3_native_frame_packet_slab *s=arena->head;s;s=s->next)s->used=0;
- arena->current=arena->head;
+ arena->current=arena->head;ssx3_geometry_retire(arena->geometry);
 }
 
 void ssx3_native_frame_packet_arena_close(struct ssx3_native_frame_packet_arena *arena){
  if(!arena)return;
  struct ssx3_native_frame_packet_slab *s=arena->head;
  while(s){struct ssx3_native_frame_packet_slab *next=s->next;free(s);s=next;}
- arena->head=NULL;arena->current=NULL;
+ free(arena->geometry);*arena=(struct ssx3_native_frame_packet_arena){0};
 }
 
 const struct ssx3_vk_runtime_draw_request *ssx3_native_frame_packet_request(const struct ssx3_native_frame_packet *p){return p?&p->request:NULL;}

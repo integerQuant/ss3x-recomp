@@ -139,6 +139,92 @@ in the new run crossed a presentation before claim. Profile the remaining
 waits during GPU work separately. These single runs measure application
 timing on desktop Linux. Deck Gaming Mode and Windows remain unverified.
 
+## Geometry reuse and GPU waits
+
+The [patch builder](../../../src/game/scene/patches/geometry.c) packs
+immutable terrain directly into storage owned by the packet arena. It
+checks strip indices and source bounds before each lookup. Each decoded
+tile gets a unique generation. Reuse requires both stream generations,
+both vertex offsets, the count and the normal, color and reflection choices
+to match. No tile pointer survives in the cache. Mutable geometry, indices,
+uniforms and uncached patches still get ordinary
+[packet snapshots](../../../src/game/rendering/frames/frame_packet.c).
+
+The packet arena and [Vulkan upload buffer](../../../src/runtime/vulkan/runtime_draw.c)
+use separate [caches](../../../src/runtime/render/geometry_cache.h) of
+sixteen 256 KiB pages each. The packet arena adds up to 4 MiB of payload
+on the host. GPU retention uses space in the existing buffer and a host
+copy for comparisons. A repeated upload key admits a copy. Every upload
+hit requires the same length, alignment and bytes. A byte mismatch on
+the same key goes through transient storage.
+
+A page stays pinned through the packet arena reset or exclusive GPU batch
+retirement. On a miss, the cache can replace the least recently used unpinned
+page and invalidate its old entries by generation. If all pages are pinned,
+the renderer uses transient storage. The [offscreen checks](../../../tests/native/fixtures/renderer-version-fixture.inc)
+exercise full pages, stale generations, changes outside the sampled key,
+stream selection and tile replacement with live packets.
+
+For early immediate output, the [presenter](../../../src/runtime/vulkan/present.c)
+can queue the image with its GPU semaphore before waiting for the scaling
+pass on the CPU. Normal [fence waits](../../../src/runtime/vulkan/device.c)
+with input attached request 250 µs intervals, backing off to 2 ms after
+sixteen timeouts. Drivers can return later. A timeout between intervals
+lets the SDL thread handle queued captures through its regular dispatch.
+The original timeout budget, real fence results, visibility publication and
+cleanup rules still apply. Profiling separates draw, output, acquire and
+presentation retirement waits and reports slow swapchain acquisitions.
+
+### Linux SSAA measurements
+
+The previous shadow and input changes form the baseline. The same Linux
+host ran two pairs in opposite order with a fresh portable data directory
+for each run. Both pairs used the 240 FPS configuration above, including
+90 Hz physics, Maximum terrain and 2× SSAA. The intro sample runs from 31
+to 21 seconds before racing. The countdown covers the last three seconds
+before the live race marker. The race sample starts at that marker and
+lasts 30 seconds. FPS counts accepted Vulkan presentations. Capture p95
+pools the queue-to-return times from both runs of each build.
+
+| Phase | FPS before → after | Frame interval p95 | Draw fence wait per frame | Output fence wait per frame | Capture p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Intro | 185.7 → 190.9 | 6.07 → 6.00 ms | 2.526 → 2.481 ms | 0.279 → 0.252 ms | 1.906 → 1.501 ms |
+| Countdown | 214.3 → 221.7 | 5.09 → 4.90 ms | 2.240 → 2.145 ms | 0.248 → 0.215 ms | 1.161 → 1.113 ms |
+| Racing | 228.35 → 229.85 | 5.25 → 5.16 ms | 1.782 → 1.790 ms | 0.119 → 0.096 ms | 0.613 → 0.756 ms |
+
+Racing improved by 0.7% in this sample. Missed frame deadlines fell from
+700 to 609 across 60 seconds. The draw fence still took about 1.8 ms per
+frame. Mean capture time increased from 0.199 to 0.325 ms. The longer
+requests clustered while the renderer finished the previous command bank
+before presentation. In the new runs 86 of 88 requests waiting over
+0.9 ms for the SDL thread started and were claimed in that phase. The
+phase includes the previous draw fence and command processing. The
+timestamps alone cannot assign all of this delay to that fence.
+
+Across complete sessions including menus, the baseline reset the whole
+upload cache 239 and 211 times. The new runs replaced 1,049 and 1,109 pages
+with zero whole-cache resets. Bytes written into the retained upload region
+fell from 1.89 GB to 0.57 GB combined. These figures exclude transient
+uploads. Total memory reserved by Vulkan peaked near 354 MiB in all four runs.
+
+Across both racing samples, the updated builder placed 11.13 GB of terrain
+vertices directly into packet storage, avoiding 48.3% of the 23.03 GB of
+vertex and index copies. It reused previously packed data for 54.3% of
+terrain vertex bytes. These are CPU copy counts. GPU uploads and transient
+writes are separate. No run fell back from its Vulkan geometry arena.
+
+The new fence path serviced 264 captures during the two intro samples,
+25 during countdown and 74 during racing. None of the updated race samples
+logged a swapchain acquisition over 250 µs. The original capture timestamp
+is the start of a request on the input timer. It excludes physical input
+and display latency. Time spent servicing a capture inside a fence wait
+is included in the CPU wait measurement.
+
+Both pairs used neutral controls. AI positions, visible shadows and music
+varied. Two runs per build can show the size of the work removed and how
+the frame budget changed here. They cannot predict Deck Gaming Mode or
+native Windows timings.
+
 ## Snow Jam at 1080p with SSAA
 
 Classic Single Event ran under headless Gamescope on Linux with the
@@ -235,7 +321,7 @@ how many frames reached display scanout.
 For direct output above 60 FPS the [presenter](../../../src/platform/common/frame_present.c)
 now submits the GPU scaling and gamma pass before the frame clock wait.
 [Vulkan](../../../src/runtime/vulkan/present.c) resumes the same frozen
-image, viewport and output settings. On Windows, immediate presentation
+image, viewport and output settings. On Linux and Windows, immediate presentation
 of this early submission waits on the GPU semaphore for that image.
 The CPU can queue the present as soon as the frame clock admits it.
 Publication still requires the command fence and the presentation retirement
@@ -394,13 +480,10 @@ It collects each distinct image once per submission for layout transitions
 and publication. Overlapping batches keep separate lists. Replay rebuilds
 the list and repeats all identity checks.
 
-On Linux and Windows the exclusive batch owner can retain 4 MiB of vertices and
-indices in its existing upload buffer. A second matching key admits a
-copy. Reuse requires the same length, alignment and every byte in a CPU
-copy. New data appends without overwriting prior draws. A full cache
-resets when the next owner takes the retired buffer. Growth discards the
-copy and the largest buffer leaves all space for transient draws.
-`SSX3_VK_GEOMETRY_CACHE=0` disables retention.
+The [paged geometry cache](#geometry-reuse-and-gpu-waits) retains
+geometry until the exclusive batch releases it. Growth discards the copy
+and the largest buffer leaves all space for transient draws.
+`SSX3_VK_GEOMETRY_CACHE=0` disables GPU retention.
 
 The [device](../../../src/runtime/vulkan/device.c) polls the command fence
 on Windows for up to 350 microseconds before blocking for the remaining

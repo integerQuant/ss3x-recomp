@@ -13,7 +13,8 @@ struct ssx3_native_main_input_session {
  struct ssx3_native_sdl_input_bridge *bridge;struct ssx3_native_controller *controller[4];int focus_known,focused;
  struct ssx3_host_menu_input *menu;uint32_t source_width,source_height;unsigned blocked,pressed,filter_blocked,neutral;
  uint64_t input_generation,joystick,controller_events,motion,last_report_ns;
- unsigned peak_retained;
+ unsigned peak_retained,service_failed;
+ struct ssx3_native_controller_result service_error;
  int32_t press_x,press_y,mouse_x,mouse_y;struct ssx3_host_menu_input_geometry geometry;
 };
 static int on_main(struct ssx3_native_main_input_session *s)
@@ -91,6 +92,7 @@ int ssx3_native_main_input_dispatch(struct ssx3_native_main_input_session *s,str
 {
  if(!result)return 0;memset(result,0,sizeof *result);
  if(!on_main(s)){result->native_error=EPERM;return 0;}
+ if(s->service_failed){*result=s->service_error;s->service_failed=0;return 0;}
  SDL_PumpEvents();int mx=0,my=0;SDL_GetMouseState(&mx,&my);s->mouse_x=mx;s->mouse_y=my;int window_valid=SDL_GetWindowFromID(s->window_id)==s->window;
  Uint32 flags=window_valid?SDL_GetWindowFlags(s->window):0;
  unsigned focused=window_valid&&(SDL_GetKeyboardFocus()==s->window)&&(flags&SDL_WINDOW_SHOWN)&&!(flags&(SDL_WINDOW_HIDDEN|SDL_WINDOW_MINIMIZED));
@@ -124,6 +126,16 @@ int ssx3_native_main_input_dispatch(struct ssx3_native_main_input_session *s,str
  if(!window_valid&&!result->native_error)result->native_error=EINVAL;
  return window_valid&&focus_error==SSX3_HOST_INPUT_OK&&input_ok;
 }
+int ssx3_native_main_input_service_pending(struct ssx3_native_main_input_session *s)
+{
+ if(!on_main(s)||!s->bridge||s->service_failed)return 0;
+ int ready=0;
+ int e=ssx3_native_input_owner_wait_capture(ssx3_native_sdl_input_bridge_owner(s->bridge),0,&ready);
+ if(e){s->service_error=(struct ssx3_native_controller_result){.native_error=e};s->service_failed=1;return 0;}
+ if(!ready)return 0;
+ if(!ssx3_native_main_input_dispatch(s,&s->service_error)){s->service_failed=1;return 0;}
+ return 1;
+}
 int ssx3_native_main_input_service_until(struct ssx3_native_main_input_session *s,uint64_t until)
 {
  if(!on_main(s)||!s->bridge)return EINVAL;
@@ -140,6 +152,7 @@ int ssx3_native_main_input_service_until(struct ssx3_native_main_input_session *
 int ssx3_native_main_input_close(struct ssx3_native_main_input_session **owner,struct ssx3_native_controller_result *result)
 {
  if(!owner||!*owner||!result)return 0;struct ssx3_native_main_input_session *s=*owner;memset(result,0,sizeof *result);if(!on_main(s)){result->native_error=EPERM;return 0;}
+ if(s->service_failed){*result=s->service_error;s->service_failed=0;return 0;}
  if(s->bridge&&!ssx3_native_input_owner_idle(ssx3_native_sdl_input_bridge_owner(s->bridge))){result->native_error=EBUSY;return 0;}
  if(s->menu){int error=ssx3_host_menu_input_reset(s->menu);if(error){result->native_error=error;return 0;}s->pressed=0;}
 

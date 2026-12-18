@@ -1,3 +1,5 @@
+#include "runtime/render/geometry_cache.h"
+#include "rendering/frames/frame_packet.h"
 #include "scene/patches/geometry.h"
 #include "scene/spatial/patch.h"
 #include "scene/patches/shader.h"
@@ -7,7 +9,7 @@
 /* 1CC140: position, UV and reflection-normal streams use first_vertex;
  * stream 1 uses variant when nonnegative, otherwise first_vertex. The
  * executor's selected backing already preserves its source key cache. */
-static int patch_geometry_fill(struct ssx3_native_patch_geometry *out,
+static int patch_geometry_fill(struct ssx3_native_patch_geometry *out,struct ssx3_native_frame_packet_arena *arena,
  struct ssx3_vk_patch_vertex **scratch,uint32_t *scratch_cap,
  const struct ssx3_patch_command *command,const struct ssx3_patch_strip *strip,
  const struct ssx3_patch_stream_selection *selected)
@@ -35,7 +37,27 @@ static int patch_geometry_fill(struct ssx3_native_patch_geometry *out,
  uint32_t count=max_index+1u;
  struct ssx3_vk_patch_vertex *v=NULL;
  unsigned borrowed=0;
- if(scratch && scratch_cap){
+ if(arena&&primary->generation&&normal->generation){
+  if(!arena->geometry_initialized){
+   arena->geometry=calloc(1,sizeof *arena->geometry);arena->geometry_initialized=1;
+  }
+  uint64_t identity[4]={primary->generation,normal->generation,
+   ((uint64_t)first<<32)|normal_first,((uint64_t)count<<32)|(unsigned)lit|((unsigned)reflected<<1)};
+  int hit;
+  size_t bytes=(size_t)count*sizeof *v;
+  struct ssx3_geometry_entry *entry=ssx3_geometry_store(arena->geometry,identity,sizeof identity,sizeof identity+bytes,16,&hit);
+  if(entry){
+   struct ssx3_geometry_entry prepared=*entry;
+   prepared.offset+=sizeof identity;prepared.bytes=(uint32_t)bytes;
+   arena->geometry->prepared=prepared;
+   v=(struct ssx3_vk_patch_vertex *)(arena->geometry->data+prepared.offset);borrowed=1;
+   if(hit){
+    arena->patch_reused+=bytes;
+    out->vertices=v;out->vertex_count=count;out->borrowed=1;return 1;
+   }
+  }
+ }
+ if(!v&&scratch && scratch_cap){
   if(count>*scratch_cap){
    uint32_t next=*scratch_cap?*scratch_cap*2u:512u;
    if(next<count)next=count;
@@ -44,7 +66,7 @@ static int patch_geometry_fill(struct ssx3_native_patch_geometry *out,
    *scratch=grown;*scratch_cap=next;
   }
   v=*scratch;borrowed=1;
- }else{
+ }else if(!v){
   v=malloc((size_t)count*sizeof *v);
   if(!v)return 0;
  }
@@ -67,14 +89,14 @@ int ssx3_native_patch_geometry_copy(struct ssx3_native_patch_geometry *out,
  const struct ssx3_patch_command *command,const struct ssx3_patch_strip *strip,
  const struct ssx3_patch_stream_selection *selected)
 {
- return patch_geometry_fill(out,NULL,NULL,command,strip,selected);
+ return patch_geometry_fill(out,NULL,NULL,NULL,command,strip,selected);
 }
-int ssx3_native_patch_geometry_copy_scratch(struct ssx3_native_patch_geometry *out,
+int ssx3_native_patch_geometry_prepare(struct ssx3_native_patch_geometry *out,struct ssx3_native_frame_packet_arena *arena,
  struct ssx3_vk_patch_vertex **scratch,uint32_t *scratch_cap,
  const struct ssx3_patch_command *command,const struct ssx3_patch_strip *strip,
  const struct ssx3_patch_stream_selection *selected)
 {
- return patch_geometry_fill(out,scratch,scratch_cap,command,strip,selected);
+ return patch_geometry_fill(out,arena,scratch,scratch_cap,command,strip,selected);
 }
 void ssx3_native_patch_geometry_close(struct ssx3_native_patch_geometry *geometry)
 {

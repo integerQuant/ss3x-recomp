@@ -1,6 +1,7 @@
 #include "runtime/vulkan/runtime_draw.h"
 #include "platform/common/time.h"
 #include "runtime/render/image_version.h"
+#include "runtime/render/geometry_cache.h"
 #include "runtime/render/depth_logical_pack.h"
 #include "platform/common/video_aspect.h"
 #include "rendering/display/widescreen.h"
@@ -239,18 +240,6 @@ struct batch_samples {
 };
 #define BATCH_ARENA_INITIAL_BYTES (8u*1024u*1024u)
 #define BATCH_ARENA_MAX_BYTES (32u*1024u*1024u)
-#define GEOMETRY_CACHE_BYTES (BATCH_ARENA_INITIAL_BYTES/2u)
-#define GEOMETRY_CACHE_SLOTS 8192u
-struct geometry_slot {
- uint64_t key;
- uint32_t offset,bytes,alignment;
-};
-struct geometry_cache {
- struct geometry_slot slots[GEOMETRY_CACHE_SLOTS];
- VkDeviceSize used;
- unsigned full;
- unsigned char data[GEOMETRY_CACHE_BYTES];
-};
 _Static_assert(BATCH_ARENA_MAX_BYTES<=INT32_MAX,"batch vertex base must fit vkCmdDrawIndexed");
 struct draw_sampler_slot {VkSampler sampler;uint64_t hash;uint32_t min_filter,mag_filter,mip_filter,address_u,address_v;float min_lod,max_lod,lod_bias,max_anisotropy;uint64_t last_used;unsigned refs;};
 struct draw_descriptor_slot {VkDescriptorPool pool;unsigned leased;};
@@ -306,8 +295,8 @@ struct ssx3_vk_runtime_pipeline_cache {
  VkDeviceSize batch_geom_target_size,batch_uniform_target_size;
  unsigned batch_geom_grow,batch_uniform_grow;
  unsigned reuse_geometry,geometry_local;
- struct geometry_cache *geometry;
- uint64_t geometry_hits,geometry_saved,geometry_stored,geometry_resets;
+ struct ssx3_geometry_cache *geometry;
+ uint64_t geometry_hits,geometry_saved,geometry_stored,geometry_resets,geometry_evictions,geometry_transient;
  struct batch_samples *batch_samples;
  unsigned format_checks_ready,r16_sscaled_ok,rgba8_linear_ok;
 };
@@ -416,10 +405,12 @@ enum ssx3_vk_status ssx3_vk_runtime_pipeline_cache_close(struct ssx3_vk_context*
  for(unsigned i=0;i<FRAMEBUFFER_CACHE_LIMIT;i++)if(p->framebuffers[i].refs)return SSX3_VK_BUSY;
  enum ssx3_vk_status st=ssx3_vk_retire_for_cleanup(c);if(st)return st;
  st=ssx3_vk_buffer_close(c,&p->batch_geom_arena);if(st)return st;
+ if(p->geometry)p->geometry_evictions+=p->geometry->evictions;
  free(p->geometry);p->geometry=NULL;
- if(c->profiling_enabled&&p->geometry_stored)fprintf(stderr,"NATIVE_GEOMETRY_CACHE local=%u hits=%llu saved_bytes=%llu stored_bytes=%llu resets=%llu\n",
+ if(c->profiling_enabled&&p->geometry_stored)fprintf(stderr,"NATIVE_GEOMETRY_CACHE local=%u hits=%llu saved_bytes=%llu stored_bytes=%llu resets=%llu page_evictions=%llu transient_bytes=%llu\n",
   p->geometry_local,(unsigned long long)p->geometry_hits,(unsigned long long)p->geometry_saved,
-  (unsigned long long)p->geometry_stored,(unsigned long long)p->geometry_resets);
+  (unsigned long long)p->geometry_stored,(unsigned long long)p->geometry_resets,
+  (unsigned long long)p->geometry_evictions,(unsigned long long)p->geometry_transient);
  st=ssx3_vk_buffer_close(c,&p->batch_uniform_arena);if(st)return st;
  for(unsigned i=0;i<VERTEX_POOL_LIMIT;i++){st=ssx3_vk_buffer_close(c,&p->vertex_slots[i].buffer);if(st)return st;p->vertex_slots[i].ready=0;st=ssx3_vk_buffer_close(c,&p->uniform_slots[i].buffer);if(st)return st;p->uniform_slots[i].ready=0;st=ssx3_vk_buffer_close(c,&p->semantic_slots[i].buffer);if(st)return st;p->semantic_slots[i].ready=0;st=ssx3_vk_buffer_close(c,&p->index_slots[i].buffer);if(st)return st;p->index_slots[i].ready=0;}
  if(p->batch_queries){vkDestroyQueryPool(c->device,p->batch_queries,NULL);p->batch_queries=VK_NULL_HANDLE;}
@@ -1380,46 +1371,25 @@ static enum ssx3_vk_status request_refuse(struct ssx3_vk_context *c,const struct
   (unsigned)q->min_filter,(unsigned)q->mag_filter,(unsigned)q->mip_filter,q->depth_enable,q->depth_write,q->measure_visibility,q->defer_submit);
  return profile_refuse(c,detail);
 }
-static uint64_t geometry_key(const unsigned char *data,size_t bytes,size_t alignment){
- uint64_t a,b,c;
- memcpy(&a,data,8);memcpy(&b,data+bytes/2,8);memcpy(&c,data+bytes-8,8);
- uint64_t key=(a^bytes)*UINT64_C(0x9e3779b185ebca87);
- key=(key^b^alignment)*UINT64_C(0xc2b2ae3d27d4eb4f);
- key=(key^c)*UINT64_C(0x165667b19e3779f9);
- return (key^(key>>32))|1u;
-}
 static enum ssx3_vk_status upload_geometry(struct ssx3_vk_context *c,struct ssx3_vk_runtime_pipeline_cache *p,
  const void *data,size_t bytes,size_t alignment,VkDeviceSize *offset,unsigned *in_arena){
- struct geometry_cache *g=p->geometry;
- if(g&&bytes>=64&&bytes<=GEOMETRY_CACHE_BYTES/16u){
-  uint64_t key=geometry_key(data,bytes,alignment);
-  struct geometry_slot *slot=&g->slots[(key>>1)%GEOMETRY_CACHE_SLOTS];
-  if(slot->key!=key)*slot=(struct geometry_slot){.key=key};
-  else if(slot->bytes){
-   if(slot->bytes==bytes&&slot->alignment==alignment&&!memcmp(g->data+slot->offset,data,bytes)){
-    *offset=slot->offset;*in_arena=1;
-    p->geometry_hits++;p->geometry_saved+=bytes;
-    return SSX3_VK_OK;
-   }
-  }else if(!g->full){
-   VkDeviceSize pos=align_up_vk(g->used,alignment);
-   if(pos<=GEOMETRY_CACHE_BYTES-bytes){
-    enum ssx3_vk_status st=ssx3_vk_buffer_write(c,&p->batch_geom_arena,pos,data,bytes);if(st)return st;
-    memcpy(g->data+pos,data,bytes);
-    slot->offset=(uint32_t)pos;slot->bytes=(uint32_t)bytes;slot->alignment=(uint32_t)alignment;
-    g->used=pos+bytes;p->geometry_stored+=bytes;
-    *offset=pos;*in_arena=1;
-    return SSX3_VK_OK;
-   }
-   g->full=1;
+ int hit;
+ struct ssx3_geometry_entry *entry=ssx3_geometry_lookup(p->geometry,data,bytes,alignment,&hit);
+ if(entry){
+  if(hit){p->geometry_hits++;p->geometry_saved+=bytes;}
+  else{
+   enum ssx3_vk_status st=ssx3_vk_buffer_write(c,&p->batch_geom_arena,entry->offset,data,bytes);
+   if(st){entry->key=0;return st;}
+   p->geometry_stored+=bytes;
   }
+  *offset=entry->offset;*in_arena=1;return SSX3_VK_OK;
  }
  VkDeviceSize pos=align_up_vk(p->batch_geom_used,alignment);
  if(bytes>p->batch_geom_arena.size||pos>p->batch_geom_arena.size-bytes){
   p->batch_geom_grow=1;return SSX3_VK_OK;
  }
  enum ssx3_vk_status st=ssx3_vk_buffer_write(c,&p->batch_geom_arena,pos,data,bytes);if(st)return st;
- p->batch_geom_used=pos+bytes;*offset=pos;*in_arena=1;
+ p->geometry_transient+=bytes;p->batch_geom_used=pos+bytes;*offset=pos;*in_arena=1;
  return SSX3_VK_OK;
 }
 static enum ssx3_vk_status runtime_draw_prepare(struct ssx3_vk_context*c,
@@ -1975,11 +1945,8 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_batch_open(struct ssx3_vk_context*c,
   for(unsigned i=0;i<4;i++)p->batch_semantics[i].size=0;
   p->batch_pool_owner=b;
   for(unsigned i=0;i<BATCH_DESCRIPTOR_KINDS;i++)p->batch_layouts[i].available=p->batch_layouts[i].head;
-  if(p->geometry&&p->geometry->full){
-   memset(p->geometry->slots,0,sizeof p->geometry->slots);
-   p->geometry->used=0;p->geometry->full=0;p->geometry_resets++;
-  }
-  p->batch_geom_used=p->geometry?GEOMETRY_CACHE_BYTES:0;
+  ssx3_geometry_retire(p->geometry);
+  p->batch_geom_used=p->geometry?SSX3_GEOMETRY_BYTES:0;
   p->batch_uniform_used=0;
   b->owns_batch_pool=1;
  }
@@ -2221,6 +2188,7 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_batch_close(struct ssx3_vk_context*c,
   p->batch_uniform_used=0;
   if(p->batch_geom_grow&&!c->device_lost){
    st=ssx3_vk_buffer_close(c,&p->batch_geom_arena);if(st)return st;
+   if(p->geometry){p->geometry_evictions+=p->geometry->evictions;p->geometry_resets++;}
    free(p->geometry);p->geometry=NULL;
    if(p->batch_geom_target_size<BATCH_ARENA_MAX_BYTES)p->batch_geom_target_size*=2u;
    p->batch_geom_grow=0;

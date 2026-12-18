@@ -18,6 +18,7 @@ int ssx3_native_main_input_unbind(struct ssx3_native_main_input_session *,unsign
 /* MAIN dispatches queued requests and real rumble refresh before servicing
  * window events. Never wait for a source actor from this dispatch. */
 int ssx3_native_main_input_port_snapshot(struct ssx3_native_main_input_session *,unsigned,ssx3_host_input_selection *,uint64_t *);
+int ssx3_native_main_input_service_pending(struct ssx3_native_main_input_session *);
 int ssx3_native_main_input_service_until(struct ssx3_native_main_input_session *,uint64_t);
 int ssx3_native_main_input_dispatch(struct ssx3_native_main_input_session *,struct ssx3_native_controller_result *);
 /* MAIN transfers the actual replacement SDL window after the window owner

@@ -18,6 +18,7 @@ struct ssx3_patch_tile {
  const struct ssx3_patch_normal_color *normal_colors;
  const struct ssx3_patch_texcoord *texcoords;
  size_t position_count,normal_color_count,texcoord_count;
+ uint64_t generation;
 };
 struct ssx3_patch_stream_selection {
  const struct ssx3_patch_tile *primary,*normal_color;

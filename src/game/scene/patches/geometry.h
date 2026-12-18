@@ -1,6 +1,7 @@
 #ifndef SSX3_NATIVE_PATCH_GEOMETRY_H
 #define SSX3_NATIVE_PATCH_GEOMETRY_H
 #include <stdint.h>
+struct ssx3_native_frame_packet_arena;
 struct ssx3_patch_command;
 struct ssx3_patch_strip;
 struct ssx3_patch_stream_selection;
@@ -15,7 +16,7 @@ struct ssx3_native_patch_geometry {
 int ssx3_native_patch_geometry_copy(struct ssx3_native_patch_geometry *,
  const struct ssx3_patch_command *,const struct ssx3_patch_strip *,
  const struct ssx3_patch_stream_selection *);
-int ssx3_native_patch_geometry_copy_scratch(struct ssx3_native_patch_geometry *,
+int ssx3_native_patch_geometry_prepare(struct ssx3_native_patch_geometry *,struct ssx3_native_frame_packet_arena *,
  struct ssx3_vk_patch_vertex **scratch,uint32_t *scratch_cap,
  const struct ssx3_patch_command *,const struct ssx3_patch_strip *,
  const struct ssx3_patch_stream_selection *);

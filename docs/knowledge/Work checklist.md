@@ -57,6 +57,8 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] SD30 — Audit [Xbox dependencies and performance](host/Xbox%20dependencies%20and%20performance.md) against source, disc directories, locale data and saved desktop traces. SD28 remains open for Gaming Mode.
 - [x] SD31 — Group [rider shadow passes](presentation/Frame%20pacing.md#shadow-submission-and-input-scheduling) per Vulkan submission. Compare pixels against separate passes and measure Snow Jam on Linux.
 - [x] SD32 — Service queued controller captures during frame clock waits. Check input delivery, full queues, retirement and [Linux capture times](presentation/Frame%20pacing.md#shadow-submission-and-input-scheduling). SD28 remains open.
+- [x] SD33 — Reuse [verified packet and upload data](presentation/Frame%20pacing.md#geometry-reuse-and-gpu-waits) with pinned pages. Check saturation, eviction, mutation and Linux SSAA copy volume.
+- [x] SD34 — Service captures during long Vulkan waits and queue direct immediate output with the GPU semaphore. Measure [Linux SSAA frame and capture times](presentation/Frame%20pacing.md#geometry-reuse-and-gpu-waits). SD28 remains open.
 
 ## Native installation
 

@@ -507,11 +507,42 @@ enum ssx3_vk_status ssx3_vk_command_submit(struct ssx3_vk_context *c,uint32_t wa
  }
  c->submitted++;c->command_state=SSX3_VK_PENDING;return SSX3_VK_OK;
 }
+VkResult ssx3_vk_wait_fence(struct ssx3_vk_context *c,VkFence fence,uint64_t timeout,unsigned stream)
+{
+ const uint64_t slice=250000;
+ if(!c->service_pending||c->closing||c->device_lost||timeout<=slice)
+  return vkWaitForFences(c->device,1,&fence,VK_TRUE,timeout);
+ struct timespec start;
+ if(ssx3_host_monotonic(&start))return vkWaitForFences(c->device,1,&fence,VK_TRUE,timeout);
+ uint64_t begin=(uint64_t)start.tv_sec*1000000000u+start.tv_nsec,remaining=timeout;
+ unsigned serviced=0,waits=0;
+ VkResult result;
+ for(;;){
+  uint64_t span=waits<16?slice:2000000;
+  if(span>remaining)span=remaining;
+  result=vkWaitForFences(c->device,1,&fence,VK_TRUE,span);
+  if(result!=VK_TIMEOUT||span==remaining)break;
+  ++waits;
+  serviced+=c->service_pending(c->wait_context)!=0;
+  struct timespec now;
+  if(ssx3_host_monotonic(&now))return vkWaitForFences(c->device,1,&fence,VK_TRUE,remaining-span);
+  uint64_t end=(uint64_t)now.tv_sec*1000000000u+now.tv_nsec;
+  if(end<begin||end-begin>=timeout)break;
+  remaining=timeout-(end-begin);
+ }
+ if(waits&&c->profiling_enabled){
+  uint64_t end=ssx3_frame_profile_clock(CLOCK_MONOTONIC);
+  ssx3_frame_profile_log("NATIVE_FENCE_SERVICE stream=%u start_ns=%llu monotonic_ns=%llu intervals=%u captures=%u result=%d\n",
+   stream,(unsigned long long)begin,(unsigned long long)end,waits,serviced,(int)result);
+ }
+ return result;
+}
 /* A real fence return qualifies only this attempt. Global cached loss alone
  * never means pending buffers/allocations may be freed. Cleanup callers obtain
  * disposal permission, not output/known-layout/publication authority. */
 static VkResult wait_command_fence(struct ssx3_vk_context *c,uint64_t timeout_ns,unsigned cleanup){
- if(c->fence_spin_us&&timeout_ns==SSX3_VK_WAIT_NS&&!cleanup&&!c->closing&&!c->device_lost){
+ unsigned service=timeout_ns==SSX3_VK_WAIT_NS&&!cleanup&&!c->closing&&!c->device_lost;
+ if(c->fence_spin_us&&service){
   struct timespec start,now;
   if(!ssx3_host_monotonic(&start)){
    const unsigned limit=16384;
@@ -535,6 +566,7 @@ static VkResult wait_command_fence(struct ssx3_vk_context *c,uint64_t timeout_ns
    c->fence_spin_fallback++;
   }
  }
+ if(service)return ssx3_vk_wait_fence(c,c->fence,timeout_ns,0);
  return vkWaitForFences(c->device,1,&c->fence,VK_TRUE,timeout_ns);
 }
 static enum ssx3_vk_status wait_attempt(struct ssx3_vk_context *c,uint64_t timeout_ns,unsigned cleanup){
