@@ -344,6 +344,7 @@ enum ssx3_vk_status ssx3_vk_device_open(struct ssx3_vk_context *c,VkSurfaceKHR s
  VkPhysicalDeviceFeatures available_features;vkGetPhysicalDeviceFeatures(c->physical,&available_features);
  c->enabled_features.occlusionQueryPrecise=available_features.occlusionQueryPrecise;
  c->enabled_features.largePoints=available_features.largePoints;
+ c->enabled_features.textureCompressionBC=available_features.textureCompressionBC;
  c->enabled_features.samplerAnisotropy=available_features.samplerAnisotropy;
  float priority=1.0f;VkDeviceQueueCreateInfo queue={.sType=VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,.queueFamilyIndex=c->queue_family,.queueCount=1,.pQueuePriorities=&priority};
  VkDeviceCreateInfo info={.sType=VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,.pNext=use_dynamic?(void *)&dynamic:surface?(void *)&maintenance:NULL,.queueCreateInfoCount=1,.pQueueCreateInfos=&queue,.enabledExtensionCount=enabled_count,.ppEnabledExtensionNames=enabled,.pEnabledFeatures=&c->enabled_features};
@@ -734,6 +735,9 @@ enum ssx3_vk_status ssx3_vk_device_close(struct ssx3_vk_context *c){
   s=ssx3_vk_timing_close(c,&c->timing);if(s)return s;
   if(c->profiling_enabled)fprintf(stderr,"NATIVE_FENCE_POLL us=%u ready=%llu fallback=%llu\n",
    c->fence_spin_us,(unsigned long long)c->fence_spin_ready,(unsigned long long)c->fence_spin_fallback);
+  if(c->profiling_enabled)fprintf(stderr,"NATIVE_BC_TEXTURES bc1=%llu bc2=%llu bc3=%llu uploaded=%llu expanded=%llu fallback=%llu\n",
+   (unsigned long long)c->bc_images[0],(unsigned long long)c->bc_images[1],(unsigned long long)c->bc_images[2],
+   (unsigned long long)c->bc_upload_bytes,(unsigned long long)c->bc_expanded_bytes,(unsigned long long)c->bc_fallbacks);
   fprintf(stderr,"NATIVE_VULKAN_RESOURCES peak_reserved_bytes=%llu budget_bytes=%llu reserve_refusals=%llu geometry_arena_fallbacks=%llu uniform_arena_fallbacks=%llu\n",(unsigned long long)c->memory_peak_reserved_bytes,(unsigned long long)c->memory_budget_bytes,(unsigned long long)c->memory_reservation_refusals,(unsigned long long)c->geometry_arena_fallbacks,(unsigned long long)c->uniform_arena_fallbacks);
   vkDestroyDevice(c->device,NULL);c->device=VK_NULL_HANDLE;c->queue=VK_NULL_HANDLE;
  }

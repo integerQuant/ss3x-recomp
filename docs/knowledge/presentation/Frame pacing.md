@@ -369,6 +369,55 @@ per frame. Across racing the game used 0.51 logical CPUs. The busiest
 threads spent under 0.03% of elapsed time runnable and waiting for CPU.
 These measurements cover headless Linux Gamescope only.
 
+## Compressed textures and draw preparation
+
+The [graphics changes](../host/Xbox%20dependencies%20and%20performance.md#5-prepare-draws-and-sample-compressed-images)
+keep supported texture blocks intact and reduce repeated work within a
+draw batch. Two runs per build used the same [Snow Jam windows](#linux-ssaa-measurements)
+in headless Linux Gamescope. Both builds included text batching. They used
+the same replacement art, Maximum terrain, 16× anisotropy, 90 Hz race physics,
+240 FPS limit and 2× SSAA at 1920 × 1200, rendering 3840 × 2400 for 1280 × 800
+output. The baseline ran first and last. The X server disconnected 32.24 s
+into the last baseline race, after the 30 s sample. Both updated runs and
+the first baseline closed normally.
+
+| Phase | FPS before → after | Frame interval p95 | Missed deadlines across both runs | Controller request p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Intro | 213.65 → 217.40 | 5.71 → 5.58 ms | 527 → 452 | 0.182 → 0.179 ms |
+| Countdown | 238.50 → 238.33 | 4.38 → 4.34 ms | 11 → 10 | 0.141 → 0.119 ms |
+| Racing | 234.25 → 235.43 | 4.83 → 4.74 ms | 345 → 274 | 0.138 → 0.118 ms |
+
+The first seven seconds of racing improved from 217.36 to 221.14 FPS
+and accounted for 263 of the 274 remaining missed deadlines. The next
+23 seconds averaged 239.78 FPS. AI rosters and routes varied. Grouping by
+shadow passes and ranges of 25 batch packets, weighted by the smaller
+frame count in each group, gave 2,775 comparable start frames per build.
+Main's CPU time in batch draws fell from 0.679 to 0.658 ms per frame.
+The same comparison for 4,164 intro frames gave 0.714 to 0.695 ms.
+This includes work across all draw batches in a frame. The measurements
+cannot isolate terrain preparation or attribute gains to individual changes.
+
+During the start, GPU draw time averaged 2.61 ms, down from 2.68 ms,
+and GPU output took 0.25 ms. The game's graphics engine utilization was
+68% and the game used about 0.58 logical CPUs. The 1.83 ms CPU draw wait
+overlaps GPU work. The limiter waited just 0.003 ms per frame. Dependencies
+between preparation, submission and presentation still matter for the
+4.17 ms budget. All 5,160 updated controller captures returned within
+0.47 ms. The measurement ends at software return and excludes device
+polling and display latency.
+
+Each updated run used native sampling for 237 compressed textures without
+fallback. Those uploads averaged 4.81 MiB versus 28.91 MiB expanded.
+Peak Vulkan reservations in the clean exits fell from 354.02 to 346.91 MiB.
+The [offscreen comparison](../../../tests/native/fixtures/renderer-version-fixture.inc)
+sampled BC1, BC2 and BC3 against software expansion through 1 × 1 mips
+and a level update. Maximum RGB differences were 1, 2 and 2 on an 8-bit
+scale. BC1 and BC2 alpha matched exactly. Both BC3 palettes preserved
+endpoints and binary alpha, with up to two units of interpolation difference.
+Title screenshots matched byte for byte. Race and briefing captures showed
+no obvious texture or text regressions, but the changing scenes preclude
+a pixel comparison.
+
 ## Snow Jam at 1080p with SSAA
 
 Classic Single Event ran under headless Gamescope on Linux with the

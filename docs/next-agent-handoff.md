@@ -16,13 +16,12 @@ downloaded files against v0.3.4. Use a release tag when packaging.
 
 ## Rendering performance
 
-Linux [SSAA measurements](knowledge/presentation/Frame%20pacing.md#independent-recording-and-shadow-submission)
-cover independent recording, combined shadow and scene submission and
-input during draw preparation. The intro and first seven seconds of Snow
-Jam still miss 240 FPS. Linux menu checks covered [batched text and indexed
-archives](knowledge/host/Xbox%20dependencies%20and%20performance.md#4-batch-adjacent-text-draws).
-Profile work before the first draw submission in the intro and start.
-Measure the effect on course rendering and controller service separately.
+Linux [SSAA measurements](knowledge/presentation/Frame%20pacing.md#compressed-textures-and-draw-preparation)
+cover native block sampling, batch preparation and controller capture.
+The Snow Jam intro and start still miss the 240 FPS budget. Separate
+terrain, shadow and HUD work before the first submission. Check BC filtering
+and fallback on more drivers. Windows needs native checks of [backup staging
+and allocation units](knowledge/behavior/Save%20and%20playback%20fixes.md#save-space-and-free-more-blocks).
 For SD28 repeat Snow Jam in Deck Gaming Mode at matched settings. Compare
 draw and clear waits, capture wake-ups, input queue times and compositor
 delivery. Native Windows uses the timed waits and needs separate qualification.

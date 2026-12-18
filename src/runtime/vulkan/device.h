@@ -69,6 +69,7 @@ struct ssx3_vk_context {
  VkPhysicalDeviceProperties properties;
  VkPhysicalDeviceMemoryProperties memory;
  VkPhysicalDeviceDriverProperties driver;
+ uint64_t bc_images[3],bc_upload_bytes,bc_expanded_bytes,bc_fallbacks;
  VkPhysicalDeviceFeatures enabled_features; /* Only actually supported, explicitly consumed native features. */
  pthread_t creator;uintptr_t owner_cookie;uint32_t instance_api;
  enum ssx3_vk_command_state command_state;

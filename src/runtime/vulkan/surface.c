@@ -90,6 +90,7 @@ struct ssx3_gpu_gl_surface {
     struct ssx3_native_texture *packet_tex_seen_key[PACKET_TEX_SEEN_SLOTS];
     uint32_t packet_tex_seen_gen[PACKET_TEX_SEEN_SLOTS];
     uint32_t packet_tex_gen;
+    struct ssx3_vk_image *packet_images[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT][3];
     struct ssx3_native_image_clear *native_clear;
     struct ssx3_native_texture *native_upload;
     struct ssx3_native_render_frame_version **capture_slot;
@@ -1374,13 +1375,13 @@ static enum ssx3_vk_status submit_shadows(ssx3_gpu_gl_surface *s,struct ssx3_nat
  }
  return status;
 }
-static struct ssx3_vk_runtime_draw_target packet_target(const struct ssx3_native_image_call *q,
+static struct ssx3_vk_runtime_draw_target packet_target(const ssx3_gpu_gl_surface *s,const struct ssx3_native_image_call *q,
  struct ssx3_vk_runtime_draw_target target,unsigned i)
 {
  if(q->batch_textures){
-  target.texture=q->batch_textures[i][0]?ssx3_native_texture_image(q->batch_textures[i][0]):NULL;
-  target.lightmap=q->batch_textures[i][1]?ssx3_native_texture_image(q->batch_textures[i][1]):NULL;
-  target.reflection=q->batch_textures[i][2]?ssx3_native_texture_image(q->batch_textures[i][2]):NULL;
+  target.texture=s->packet_images[i][0];
+  target.lightmap=s->packet_images[i][1];
+  target.reflection=s->packet_images[i][2];
  }
  return target;
 }
@@ -1393,7 +1394,7 @@ static enum ssx3_vk_status continue_packets(ssx3_gpu_gl_surface *s,struct ssx3_n
     s->capture_slot||q->batch_overlap||q->clear.aspects||q->shadow_count)return SSX3_VK_ARGUMENT;
  if(q->batch_count>SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT-previous->batch_count)return native_packet_close(s,previous);
  for(unsigned i=0;i<q->batch_count;i++){
-  struct ssx3_vk_runtime_draw_target draw=packet_target(q,*target,i);
+  struct ssx3_vk_runtime_draw_target draw=packet_target(s,q,*target,i);
   enum ssx3_vk_status status=ssx3_vk_runtime_draw_batch_stage_tail(s->vk,s->native_packet_batch,
       &draw,q->batch_requests[i],i+1==q->batch_count);
   if(status){
@@ -1640,7 +1641,10 @@ enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx
         }
         for(unsigned i=0;i<3;i++)if(textures[i]&&textures[i]->owner!=s->vk){status=SSX3_VK_ARGUMENT;break;}
         if(!status&&q->batch_textures)for(unsigned d=0;d<q->batch_count&&!status;d++)for(unsigned i=0;i<3;i++){
-            struct ssx3_vk_image *ti=q->batch_textures[d][i]?ssx3_native_texture_image(q->batch_textures[d][i]):NULL;
+            struct ssx3_native_texture *owner=q->batch_textures[d][i];
+            struct ssx3_vk_image *ti=!owner?NULL:d&&owner==q->batch_textures[d-1][i]?
+                s->packet_images[d-1][i]:ssx3_native_texture_image(owner);
+            s->packet_images[d][i]=ti;
             if(ti&&ti->owner!=s->vk){status=SSX3_VK_ARGUMENT;break;}
         }
         if(status)break;
@@ -1654,28 +1658,27 @@ enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx
             status=ssx3_native_render_frame_capture_draw(*s->capture_slot,&target,q->batch_requests,q->batch_count);
             if(status){s->capture_failed=1;break;}s->capture_pending=1;s->capture_count=q->batch_count;
         }
-        ssx3_gpu_gl_resource *seen_res[4]={NULL};
-        uint64_t seen_draws[4]={0},seen_writes[4]={0};
-        unsigned seen_res_count=0;
+        struct native_default_effect attachments;
+        status=native_default_effect_prepare(s,&attachments,color,depth,1,1,1,0);
+        if(status)break;
+        uint64_t writes[2]={0};
         for(unsigned i=0;i<q->batch_count;i++){
             const struct ssx3_vk_runtime_draw_request *draw=q->batch_requests[i];
-            unsigned stencil_write=draw->stencil_enable&&draw->stencil.writeMask&&(draw->stencil.failOp!=VK_STENCIL_OP_KEEP||draw->stencil.passOp!=VK_STENCIL_OP_KEEP||draw->stencil.depthFailOp!=VK_STENCIL_OP_KEEP);
-            status=native_default_effect_prepare(s,&s->native_packet_effect[i],color,depth,draw->color_mask!=0,draw->depth_enable&&draw->depth_write,stencil_write,0);
-            if(status)break;
-            for(unsigned j=0;j<s->native_packet_effect[i].count;j++){
-                ssx3_gpu_gl_resource *resource=s->native_packet_effect[i].resources[j];
-                unsigned idx=seen_res_count;
-                for(unsigned m=0;m<seen_res_count;m++)if(seen_res[m]==resource){idx=m;break;}
-                if(idx==seen_res_count){
-                    if(seen_res_count>=4){status=SSX3_VK_LIMIT;break;}
-                    seen_res[seen_res_count]=resource;seen_draws[seen_res_count]=0;seen_writes[seen_res_count]=0;
-                    seen_res_count++;
-                }
-                seen_draws[idx]++;
-                seen_writes[idx]+=s->native_packet_effect[i].planes[j]!=0;
-                if(UINT64_MAX-resource->info.content_epoch<seen_writes[idx]||UINT64_MAX-resource->info.draw_generation<seen_draws[idx]){status=SSX3_VK_LIMIT;break;}
+            unsigned planes=draw->color_mask?NATIVE_COLOR0|NATIVE_COLOR1:0;
+            if(draw->depth_enable&&draw->depth_write)planes|=NATIVE_DEPTH;
+            if(draw->stencil_enable&&draw->stencil.writeMask&&(draw->stencil.failOp!=VK_STENCIL_OP_KEEP||
+               draw->stencil.passOp!=VK_STENCIL_OP_KEEP||draw->stencil.depthFailOp!=VK_STENCIL_OP_KEEP))planes|=NATIVE_STENCIL;
+            struct native_default_effect *effect=&s->native_packet_effect[i];
+            *effect=attachments;
+            for(unsigned j=0;j<attachments.count;j++){
+                effect->planes[j]&=planes;
+                writes[j]+=effect->planes[j]!=0;
             }
-            if(status)break;
+        }
+        for(unsigned j=0;j<attachments.count;j++){
+            ssx3_gpu_gl_resource *resource=attachments.resources[j];
+            if(UINT64_MAX-resource->info.content_epoch<writes[j]||
+               UINT64_MAX-resource->info.draw_generation<q->batch_count){status=SSX3_VK_LIMIT;break;}
         }
         if(status)break;
         if(!s->packet_color){
@@ -1686,7 +1689,7 @@ enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx
             uint32_t gen=++s->packet_tex_gen;
             if(!gen){memset(s->packet_tex_seen_gen,0,sizeof s->packet_tex_seen_gen);gen=++s->packet_tex_gen;}
             for(unsigned d=0;d<q->batch_count&&!status;d++)for(unsigned i=0;i<3;i++){
-                struct ssx3_native_texture *t=q->batch_textures[d][i];if(!t)continue;
+                struct ssx3_native_texture *t=q->batch_textures[d][i];if(!t||(d&&t==q->batch_textures[d-1][i]))continue;
                 uint64_t h=(uint64_t)(uintptr_t)t;h^=h>>16;h*=UINT64_C(0x9e3779b97f4a7c15);h^=h>>32;
                 unsigned slot=(unsigned)h&(PACKET_TEX_SEEN_SLOTS-1u);
                 int held=0;
@@ -1714,7 +1717,7 @@ enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx
         }
         unsigned prepared=q->recorded_tail?q->batch_count:0;
         for(;prepared<q->batch_count;prepared++){
-            struct ssx3_vk_runtime_draw_target dt=packet_target(q,target,prepared);
+            struct ssx3_vk_runtime_draw_target dt=packet_target(s,q,target,prepared);
             if(!prepared&&q->shadow_draws)
                 status=ssx3_vk_runtime_draw_batch_append_scene(s->vk,s->native_packet_batch,&dt,q->batch_requests[prepared]);
             else status=ssx3_vk_runtime_draw_batch_append_target(s->vk,s->native_packet_batch,&dt,q->batch_requests[prepared]);

@@ -398,7 +398,7 @@ int ssx3_save_context_device_message(struct ssx3_save_context_base *base,unsigne
   return storage_text(out,capacity,label,error);
  }
  if(status==4){if(!format_dialog(base,"kT_MEMOVNotFormattedXBOX",name,0,0,nested,error))return 0;name=nested;}
- else if(status==0&&base->manager->free_blocks[slot]<(uint64_t)ssx3_native_save_required_blocks((int32_t)base->manager->payload_size)){
+ else if(status==0&&base->manager->free_blocks[slot]<(uint64_t)ssx3_native_save_new_blocks(base->manager->device,base->manager->payload_size)){
   if(!format_dialog(base,"kT_MEMFullMemoryUnit",name,0,0,text,error))return 0;
   if(!format_dialog(base,"kT_MEMOVNotFormattedXBOX",text,0,0,nested,error))return 0;name=nested;
  }
@@ -557,7 +557,7 @@ int ssx3_autoload_context_invalid_device(struct ssx3_save_context_base *c,int *e
  if(c->dialog_callback_phase==1){const uint16_t *name=NULL;uint16_t text[800],wrapped[800],outer[800];
   if(!ssx3_ui_locale_lookup(c->process->locale,ssx3_ui_name_id("kT_MEMHardDisk"),&name,error))return 0;
   unsigned status=c->manager->device_status[0];
-  uint64_t required=ssx3_native_save_required_blocks((int32_t)c->manager->payload_size);
+  uint64_t required=ssx3_native_save_new_blocks(c->manager->device,c->manager->payload_size);
   if(status==0&&c->manager->free_blocks[0]<required){
    if(!format_dialog(c,"kT_MEMFullMemoryUnit",name,0,0,wrapped,error))return 0;name=wrapped;
    if(!format_dialog(c,"kT_MEMOVNotFormattedXBOX",name,0,0,outer,error))return 0;name=outer;
@@ -600,7 +600,7 @@ int ssx3_autoload_context_too_big(struct ssx3_save_context_base *c,int *error)
  if(!error)return 0;*error=0;if(!c||!c->manager){*error=EINVAL;return 0;}
  if(c->manager->selected_device!=0){*error=ENOTSUP;return 0;}
  c->popup_code=19;uint64_t available=c->manager->free_blocks[0];
- uint64_t required=ssx3_native_save_required_blocks((int32_t)c->manager->payload_size);
+ uint64_t required=ssx3_native_save_new_blocks(c->manager->device,c->manager->payload_size);
  uint64_t delta=c->manager->write_shortfall;
  if(!delta&&required>available)delta=required-available;
  uint16_t text[800];
@@ -932,7 +932,7 @@ int ssx3_save_context_base_resume_update(struct ssx3_save_context_base *base,int
    base->ui_update_stage=8;
   }
   int unavailable=!(present&&mounted&&!base->flag_498&&!base->flag_499);
-  int no_space=!m->entry_count&&m->free_blocks[m->applied_device]<(uint64_t)ssx3_native_save_required_blocks((int32_t)m->payload_size)&&
+  int no_space=!m->entry_count&&m->free_blocks[m->applied_device]<(uint64_t)ssx3_native_save_new_blocks(m->device,m->payload_size)&&
    status!=1&&status!=4&&status!=7;
   int disable=no_space||!mounted||base->flag_498||base->flag_499;
   if(base->derived_ops->visual_98&&!base->derived_ops->visual_98(base,(uint8_t)unavailable,(uint8_t)disable,error))return 0;
@@ -1030,9 +1030,9 @@ int ssx3_autoload_context_check_capacity(struct ssx3_autoload_context *context,i
    uint64_t free_blocks=0;int e=ssx3_native_save_manager_free_blocks(m,m->selected_device,&free_blocks);
    if(e){*error=e;return 0;}
    uint32_t required=0;
-   if(context->missing_mask&2u)required+=(uint32_t)ssx3_native_save_required_blocks(SSX3_GAME_SAVE_SETTINGS_BYTES);
-   if(context->missing_mask&1u)required+=(uint32_t)ssx3_native_save_required_blocks(SSX3_GAME_SAVE_PROFILE_BYTES);
-   if(context->missing_mask&4u)required+=(uint32_t)ssx3_native_save_required_blocks(SSX3_REPLAY_LEGACY_BYTES);
+   if(context->missing_mask&2u)required+=(uint32_t)ssx3_native_save_new_blocks(m->device,SSX3_GAME_SAVE_SETTINGS_BYTES);
+   if(context->missing_mask&1u)required+=(uint32_t)ssx3_native_save_new_blocks(m->device,SSX3_GAME_SAVE_PROFILE_BYTES);
+   if(context->missing_mask&4u)required+=(uint32_t)ssx3_native_save_new_blocks(m->device,SSX3_REPLAY_LEGACY_BYTES);
    context->required_blocks=required;
    if(required>free_blocks){
     context->capacity_checked=1;

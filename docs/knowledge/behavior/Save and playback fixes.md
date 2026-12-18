@@ -115,11 +115,20 @@ and the startup action is **Open save folder**.
 An extended Replay overwrite used to credit the old slot before writing.
 The [local device](../../../src/game/services/saves/save_device.c) retains
 the live file during staging. [Backup rotation](../../../src/game/services/saves/save_publication.c)
-copies it once, even with several backups. The manager now checks space
-before changing a Replay, profile or settings slot. Replacing a 4 MiB
-Replay of equal size needs 260 free blocks with backups off or 517 with
-backups on, including the integrity trailer and save overhead. Free space
-can still change during a write.
+stages one copy, even with several backups. [Linux](../../../src/platform/linux/save_storage.c)
+tries a filesystem clone followed by a kernel copy if needed. The buffered
+path on Windows and other filesystems uses up to 128 KiB, handles partial
+transfers and resumes from the copied offset. The copy must have the
+expected size and flush successfully before rotation.
+
+For local files, the manager rounds the new payload and 312-byte container
+together to a filesystem allocation unit. It rounds the old file separately
+when making a backup, includes one more unit for directory overhead, then
+rounds the sum up to whole 16 KiB blocks. On a 4 KiB filesystem, replacing
+a 4 MiB Replay of equal size needs 257 blocks with backups off or 513 with
+backups on, down from 260 or 517. This reserves a full backup even when
+the filesystem can share data. Signed storage keeps its original calculation.
+Free space can still change during a write.
 
 [Autoload](../../../src/game/services/saves/autoload_context.c) used to stop
 with `ENOTSUP` on **Free More Blocks**. On Linux it now asks the desktop

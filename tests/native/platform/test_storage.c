@@ -126,7 +126,7 @@ static void exercise(struct ssx3_host_install *host) {
   for (unsigned i = 1; i <= 5; ++i) write_payload(device, i);
   REQUIRE(!ssx3_native_save_device_enumerate_inspected(device, inspect, slot) && *slot);
   REQUIRE(!ssx3_native_save_device_write_blocks(device, profile, sizeof payload, &blocks));
-  REQUIRE(blocks == ssx3_native_save_staging_blocks(sizeof payload + SSX3_SAVE_TRAILER_BYTES - 20, sizeof payload + SSX3_SAVE_TRAILER_BYTES, 5));
+  REQUIRE(blocks == ssx3_native_save_local_blocks(unit, sizeof payload, sizeof payload + SSX3_SAVE_TRAILER_BYTES));
   struct ssx3_native_save_directory *root = NULL, *dir = NULL, *blocked = NULL;
   int created = 0;
   REQUIRE(!ssx3_native_save_directory_open(&root, host->saves));

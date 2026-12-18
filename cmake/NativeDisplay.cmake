@@ -2,7 +2,6 @@ add_library(ssx3_native_display OBJECT
   "${SSX3_NATIVE_GAME_DIR}/rendering/display/display_config.c"
   "${SSX3_RUNTIME_DIR}/vulkan/surface.c"
   "${SSX3_RUNTIME_DIR}/render/texture.c"
-  "${SSX3_RUNTIME_DIR}/render/texture_decode.c"
   "${SSX3_PLATFORM_DIR}/common/frame_present.c"
   "${SSX3_PLATFORM_DIR}/common/graphics_factory.c"
   "${SSX3_PLATFORM_DIR}/common/graphics_service.c"

@@ -220,9 +220,6 @@ int ssx3_fe_profile_status(struct ssx3_save_context_base *b,int32_t mode,int *er
    if(n<0||(size_t)n>=sizeof buffer){*error=EOVERFLOW;return 0;}
    for(int j=0;j<=n;j++)wide[j]=(uint8_t)buffer[j];
    if(!profile_text(b,date,wide,0,error)||!profile_visible(b,date,1,error))return 0;
-   e=ssx3_native_system_file_calendar(&process->system_preferences->timezone,
-    m->entries[slot].files.last_write_time,&fields);
-   if(e){*error=e;return 0;}
    n=snprintf(buffer,sizeof buffer,"%02u:%02u",fields.hour,fields.minute);
    if(n<0||(size_t)n>=sizeof buffer){*error=EOVERFLOW;return 0;}
    for(int j=0;j<=n;j++)wide[j]=(uint8_t)buffer[j];

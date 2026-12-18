@@ -4,6 +4,8 @@
 #include "runtime/vulkan/runtime_draw.h"
 #include "runtime/vulkan/msaa_broadcast.h"
 #include "runtime/render/image_version.h"
+#include "runtime/render/texture_decode.h"
+#include <stdlib.h>
 #include "runtime/render/frame_version.h"
 #include "runtime/render/depth_logical_pack.h"
 #include <fenv.h>
@@ -86,11 +88,15 @@ static enum ssx3_vk_status image_open_one(struct ssx3_vk_context*c,struct ssx3_v
   * satisfy VkImageViewCreateInfo-image-04441 and are rejected before effects. */
  VkImageUsageFlags view_usage=VK_IMAGE_USAGE_SAMPLED_BIT|VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT|VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
  if(!(usage&view_usage))return refusef(c,SSX3_VK_PROFILE,"image_open","usage actual=%#x required at least one view-compatible bit from=%#x",usage,view_usage);
- if(!((f==VK_FORMAT_R8G8B8A8_UNORM&&aspect==VK_IMAGE_ASPECT_COLOR_BIT&&encoding==SSX3_VK_DEPTH_NONE&&!(usage&VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT))||
+ unsigned bc=ssx3_vk_block_bytes(f);
+ if(!((bc&&c->enabled_features.textureCompressionBC&&aspect==VK_IMAGE_ASPECT_COLOR_BIT&&
+       encoding==SSX3_VK_DEPTH_NONE&&samples==VK_SAMPLE_COUNT_1_BIT&&(usage&VK_IMAGE_USAGE_SAMPLED_BIT)&&
+       !(usage&(VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT|VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT)))||
+ (f==VK_FORMAT_R8G8B8A8_UNORM&&aspect==VK_IMAGE_ASPECT_COLOR_BIT&&encoding==SSX3_VK_DEPTH_NONE&&!(usage&VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT))||
  (f==VK_FORMAT_D32_SFLOAT&&aspect==VK_IMAGE_ASPECT_DEPTH_BIT&&encoding==SSX3_VK_DEPTH_FLOAT32&&levels==1&&!(usage&(VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT|VK_IMAGE_USAGE_SAMPLED_BIT)))||
  (f==VK_FORMAT_D32_SFLOAT_S8_UINT&&aspect==(VK_IMAGE_ASPECT_DEPTH_BIT|VK_IMAGE_ASPECT_STENCIL_BIT)&&encoding==SSX3_VK_DEPTH_LOGICAL_D24S8_FROM_F32&&levels==1&&!(usage&(VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT|VK_IMAGE_USAGE_SAMPLED_BIT)))))
- return refusef(c,SSX3_VK_PROFILE,"image_open","format/aspect/encoding actual=%d/%#x/%u; required 37/COLOR/0 or126/DEPTH/1 or130/DEPTH_STENCIL/2; native129 denied",f,aspect,encoding);
- VkFormatFeatureFlags required=0;
+ return refusef(c,SSX3_VK_PROFILE,"image_open","format/aspect/encoding actual=%d/%#x/%u; unsupported color, BC or depth profile",f,aspect,encoding);
+ VkFormatFeatureFlags required=bc?VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT:0;
  if(usage&VK_IMAGE_USAGE_TRANSFER_SRC_BIT)required|=VK_FORMAT_FEATURE_TRANSFER_SRC_BIT;
  if(usage&VK_IMAGE_USAGE_TRANSFER_DST_BIT)required|=VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
  if(usage&VK_IMAGE_USAGE_SAMPLED_BIT)required|=VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT;
@@ -240,37 +246,78 @@ static void buffer_barrier(struct ssx3_vk_context*c,struct ssx3_vk_buffer*b,unsi
  VkBufferMemoryBarrier x={.sType=VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER,.srcAccessMask=upload?VK_ACCESS_HOST_WRITE_BIT:VK_ACCESS_TRANSFER_WRITE_BIT,.dstAccessMask=upload?VK_ACCESS_TRANSFER_READ_BIT:VK_ACCESS_HOST_READ_BIT,.srcQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED,.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED,.buffer=b->buffer,.offset=0,.size=VK_WHOLE_SIZE};
  vkCmdPipelineBarrier(c->command,upload?VK_PIPELINE_STAGE_HOST_BIT:VK_PIPELINE_STAGE_TRANSFER_BIT,upload?VK_PIPELINE_STAGE_TRANSFER_BIT:VK_PIPELINE_STAGE_HOST_BIT,0,0,NULL,1,&x,0,NULL);
 }
-static enum ssx3_vk_status image_upload_rgba_range(struct ssx3_vk_context*c,struct ssx3_vk_transfer*t,struct ssx3_vk_image*i,uint32_t first,uint32_t count,const struct ssx3_vk_image_level*levels){
- enum ssx3_vk_status s=context(c,"upload_rgba",0);if(s)return s;
+static enum ssx3_vk_status image_upload_range(struct ssx3_vk_context*c,struct ssx3_vk_transfer*t,struct ssx3_vk_image*i,uint32_t first,uint32_t count,const struct ssx3_vk_image_level*levels){
+ enum ssx3_vk_status s=context(c,"upload_sampled",0);if(s)return s;
  struct ssx3_vk_image *parent=i;i=ssx3_vk_image_resolved(i);
- if(!image_ready(c,i)||i->format!=VK_FORMAT_R8G8B8A8_UNORM||!(i->usage&VK_IMAGE_USAGE_TRANSFER_DST_BIT)||!(i->usage&VK_IMAGE_USAGE_SAMPLED_BIT)||!i->layout_known)return refuse(c,SSX3_VK_ARGUMENT,"upload_rgba","same-core known-layout RGBA sampled/transfer destination required");
- if(!levels||!count||count>14||first>=i->levels||count>i->levels-first)return refusef(c,SSX3_VK_ARGUMENT,"upload_rgba","supplied first=%u count=%u available=%u nonnull=%u",first,count,i->levels,levels!=NULL);
+ if(!image_ready(c,i)||(i->format!=VK_FORMAT_R8G8B8A8_UNORM&&!ssx3_vk_block_bytes(i->format))||!(i->usage&VK_IMAGE_USAGE_TRANSFER_DST_BIT)||!(i->usage&VK_IMAGE_USAGE_SAMPLED_BIT)||!i->layout_known)return refuse(c,SSX3_VK_ARGUMENT,"upload_sampled","same-core known-layout sampled/transfer destination required");
+ if(!levels||!count||count>14||first>=i->levels||count>i->levels-first)return refusef(c,SSX3_VK_ARGUMENT,"upload_sampled","supplied first=%u count=%u available=%u nonnull=%u",first,count,i->levels,levels!=NULL);
+ unsigned block=ssx3_vk_block_bytes(i->format);size_t expanded=0;
  VkBufferImageCopy regions[14];memset(regions,0,sizeof regions);size_t total=0;uint32_t w=i->width>>first,h=i->height>>first;
  if(!w)w=1;if(!h)h=1;
  for(uint32_t n=0;n<count;n++){
-  size_t bytes=(size_t)w*h*4;
-  if(!levels[n].rgba||levels[n].width!=w||levels[n].height!=h||levels[n].row_stride!=(size_t)w*4||levels[n].bytes!=bytes||bytes>64u*1024u*1024u-total)return refusef(c,SSX3_VK_LIMIT,"upload_rgba","level=%u actual=%ux%u bytes=%zu stride=%zu nonnull=%u; required=%ux%u bytes=%zu stride=%zu total<=67108864",n,levels[n].width,levels[n].height,levels[n].bytes,levels[n].row_stride,levels[n].rgba!=NULL,w,h,bytes,(size_t)w*4);
+  size_t stride=block?(size_t)((w+3)/4)*block:(size_t)w*4;
+  size_t bytes=stride*(block?(h+3)/4:h);
+  if(block?(!levels[n].blocks||levels[n].rgba||levels[n].block_format!=i->format):!levels[n].rgba)
+   return refuse(c,SSX3_VK_ARGUMENT,"upload_sampled","payload format does not match image");
+  if(levels[n].width!=w||levels[n].height!=h||levels[n].row_stride!=stride||levels[n].bytes!=bytes||bytes>64u*1024u*1024u-total)
+   return refusef(c,SSX3_VK_LIMIT,"upload_sampled","level=%u actual=%ux%u bytes=%zu stride=%zu required=%ux%u bytes=%zu stride=%zu",n,levels[n].width,levels[n].height,levels[n].bytes,levels[n].row_stride,w,h,bytes,stride);
+  expanded+=(size_t)w*h*4;
   regions[n]=(VkBufferImageCopy){.bufferOffset=total,.imageSubresource={VK_IMAGE_ASPECT_COLOR_BIT,first+n,0,1},.imageExtent={w,h,1}};total+=bytes;w=w>1?w/2:1;h=h>1?h/2:1;
  }
  s=ssx3_native_render_image_version_invalidate(parent);if(s)return s;
  ssx3_native_render_frame_image_detach(parent);if(i!=parent)ssx3_native_render_frame_image_detach(i);
- s=prepare(c,t,"upload_rgba");if(s)return s;
+ s=prepare(c,t,"upload_sampled");if(s)return s;
  if(parent!=i){s=ssx3_vk_msaa_broadcast_prepare(c,&t->broadcast,parent);if(s)return s;}
  s=ssx3_vk_buffer_open(c,&t->staging,total,VK_BUFFER_USAGE_TRANSFER_SRC_BIT,VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT,VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);if(s)return s;
- for(uint32_t n=0;n<count;n++){s=ssx3_vk_buffer_write(c,&t->staging,regions[n].bufferOffset,levels[n].rgba,levels[n].bytes);if(s)return s;}
+ for(uint32_t n=0;n<count;n++){s=ssx3_vk_buffer_write(c,&t->staging,regions[n].bufferOffset,block?levels[n].blocks:levels[n].rgba,levels[n].bytes);if(s)return s;}
  s=begin(c,t);if(s)return s;buffer_barrier(c,&t->staging,1);
  s=to_transfer(c,i,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_ACCESS_TRANSFER_WRITE_BIT,0);if(s)return s;
  vkCmdCopyBufferToImage(c->command,t->staging.buffer,i->image,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,count,regions);
  s=ssx3_vk_image_barrier(c,i,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,VK_ACCESS_TRANSFER_WRITE_BIT,VK_ACCESS_SHADER_READ_BIT);if(s)return s;
  if(t->broadcast){s=ssx3_vk_msaa_broadcast_record(t->broadcast,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);if(s)return s;}
- return submit(c,t,i,NULL,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+ s=submit(c,t,i,NULL,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+ if(!s&&block&&c->profiling_enabled){c->bc_upload_bytes+=total;c->bc_expanded_bytes+=expanded;}
+ return s;
+}
+enum ssx3_vk_status ssx3_vk_image_upload_sampled(struct ssx3_vk_context *c,struct ssx3_vk_transfer *t,
+ struct ssx3_vk_image *i,uint32_t first,uint32_t count,const struct ssx3_vk_image_level *levels)
+{
+ if(!levels||!count||count>14||!i)return SSX3_VK_ARGUMENT;
+ if(levels->rgba||!levels->blocks||i->format!=VK_FORMAT_R8G8B8A8_UNORM)
+  return image_upload_range(c,t,i,first,count,levels);
+ enum ssx3_vk_status s=context(c,"expand_blocks",0);if(s)return s;
+ if(!image_ready(c,i)||first>=i->levels||count>i->levels-first)return SSX3_VK_ARGUMENT;
+ struct ssx3_vk_image_level decoded[14]={0};
+ size_t total=0;
+ for(unsigned n=0;n<count;n++){
+  const struct ssx3_vk_image_level *src=&levels[n];
+  unsigned block=ssx3_vk_block_bytes(src->block_format);
+  unsigned w=i->width>>(first+n),h=i->height>>(first+n);
+  if(!w)w=1;if(!h)h=1;
+  size_t stride=(size_t)((w+3)/4)*block,bytes=(size_t)w*h*4;
+  if(!block||!src->blocks||src->rgba||src->block_format!=levels->block_format||
+     src->width!=w||src->height!=h||src->row_stride!=stride||src->bytes!=stride*((h+3)/4)||
+     bytes>64u*1024u*1024u-total){s=SSX3_VK_LIMIT;break;}
+  total+=bytes;
+  unsigned char *rgba=malloc(bytes);
+  if(!rgba){s=SSX3_VK_NOMEM;break;}
+  decoded[n]=(struct ssx3_vk_image_level){.rgba=rgba,.width=w,.height=h,.row_stride=(size_t)w*4,.bytes=bytes};
+  unsigned dxt=block==8?SSX3_GPU_DXT1:src->block_format==VK_FORMAT_BC2_UNORM_BLOCK?SSX3_GPU_DXT3:SSX3_GPU_DXT5;
+  if(ssx3_gpu_texture_decode_2d_edges(dxt,w,h,src->blocks,src->bytes,rgba,bytes,(size_t)w*4)!=SSX3_GPU_DECODE_OK){
+   s=SSX3_VK_PIXELS;break;
+  }
+ }
+ if(!s)s=image_upload_range(c,t,i,first,count,decoded);
+ for(unsigned n=0;n<count;n++)free((void *)decoded[n].rgba);
+ return s;
 }
 enum ssx3_vk_status ssx3_vk_image_upload_rgba(struct ssx3_vk_context*c,struct ssx3_vk_transfer*t,struct ssx3_vk_image*i,uint32_t count,const struct ssx3_vk_image_level*levels){
- if(!i||count!=i->levels)return SSX3_VK_ARGUMENT;
- return image_upload_rgba_range(c,t,i,0,count,levels);
+ if(!i||count!=i->levels||i->format!=VK_FORMAT_R8G8B8A8_UNORM)return SSX3_VK_ARGUMENT;
+ return image_upload_range(c,t,i,0,count,levels);
 }
 enum ssx3_vk_status ssx3_vk_image_upload_rgba_level(struct ssx3_vk_context*c,struct ssx3_vk_transfer*t,struct ssx3_vk_image*i,uint32_t level,const struct ssx3_vk_image_level*pixels){
- return image_upload_rgba_range(c,t,i,level,1,pixels);
+ if(!i||i->format!=VK_FORMAT_R8G8B8A8_UNORM)return SSX3_VK_ARGUMENT;
+ return image_upload_range(c,t,i,level,1,pixels);
 }
 enum ssx3_vk_status ssx3_vk_image_upload_initial_color(struct ssx3_vk_context*c,
  struct ssx3_vk_transfer*t,struct ssx3_vk_image*i,const void*rgba,size_t bytes){

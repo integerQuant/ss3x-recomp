@@ -1,6 +1,31 @@
 #include "services/saves/save_publication.h"
 #include <errno.h>
 #include <stdio.h>
+#include <stdlib.h>
+
+int ssx3_save_copy_buffered(struct ssx3_native_save_file *old, struct ssx3_native_save_file *copy,
+                            uint64_t offset, uint64_t length) {
+  size_t capacity = length - offset > 131072 ? 131072 : (size_t)(length - offset);
+  if (!capacity) return 0;
+  unsigned char *buffer = malloc(capacity);
+  if (!buffer) return ENOMEM;
+  int e = 0;
+  while (!e && offset < length) {
+    size_t request = length - offset > capacity ? capacity : (size_t)(length - offset);
+    size_t got = 0;
+    do e = ssx3_native_save_file_read(old, offset, buffer, request, &got); while (e == EINTR);
+    if (!e && !got) e = EIO;
+    for (size_t pos = 0; !e && pos < got;) {
+      size_t written = 0;
+      do e = ssx3_native_save_file_write(copy, offset + pos, buffer + pos, got - pos, &written); while (e == EINTR);
+      if (!e && !written) e = EIO;
+      pos += written;
+    }
+    offset += got;
+  }
+  free(buffer);
+  return e;
+}
 
 static int backup_data(struct ssx3_native_save_directory *directory, const char *name, unsigned count) {
   struct ssx3_native_save_file *old = NULL, *copy = NULL;
@@ -12,16 +37,11 @@ static int backup_data(struct ssx3_native_save_directory *directory, const char 
   char temp[64];
   e = ssx3_native_save_file_size(old, &length);
   if (!e) e = ssx3_native_save_file_stage(&copy, directory, temp);
-  unsigned char buffer[16384];
-  for (uint64_t offset = 0; !e && offset < length;) {
-    size_t request = length - offset > sizeof buffer ? sizeof buffer : (size_t)(length - offset);
-    size_t got = 0, written = 0;
-    e = ssx3_native_save_file_read(old, offset, buffer, request, &got);
-    if (e == EINTR) { e = 0; continue; }
-    if (!e && !got) e = EIO;
-    if (!e) e = ssx3_native_save_file_write(copy, offset, buffer, got, &written);
-    if (!e && got != written) e = EIO;
-    offset += got;
+  if (!e && length) e = ssx3_save_copy(old, copy, length);
+  if (!e) {
+    uint64_t actual = 0;
+    e = ssx3_native_save_file_size(copy, &actual);
+    if (!e && actual != length) e = EIO;
   }
   int closed = ssx3_native_save_file_close(&old);
   if (!e) e = closed;

@@ -124,7 +124,36 @@ compared overlapping translucent quads on a 4 × 4 target. All 64 bytes
 matched separate draws. One SSAA menu session capped at 90 FPS recorded
 1,566,862 packets and 2,914,249 joins. Each join avoided one packet.
 The count includes textured UI quads that share the glyph layout. Course
-frame time and input latency still need a matched comparison.
+measurements for the changes below use that batching in both builds.
+
+The [text setter](../../../src/game/frontend/ui/text.c) keeps UTF-16
+storage and the line table while the label fits. It copies overlapping
+input safely, wraps in the owned buffer, splits using the live separator
+and discards storage on clear. The original 800-unit bound and the
+font-dependent line breaks still apply. Truncation uses bounded scratch
+space. [Profile rows](../../../src/game/frontend/menus/profile_screen.c)
+derive the date and time from a single calendar conversion.
+
+### 5. Prepare draws and sample compressed images
+
+The [graphics service](../../../src/runtime/vulkan/surface.c) resolves
+the default attachment owners once per batch. Each packet keeps its own
+writes, including stencil, and its own completion state. The service reuses
+sampled image lookups in packet order. The [draw owner](../../../src/runtime/vulkan/runtime_draw.c)
+reuses a live descriptor when the pipeline, uniform storage, samplers and
+sampled images still match. Each draw retains its sampler references and
+dynamic offsets. Batch close releases them and clears the lookup. Pooled
+draws replace the request on admission and clear only active state on release.
+
+[Texture loading](../../../src/game/rendering/textures/texture_decode.c)
+keeps the original block bytes for CPU sampling. [Vulkan](../../../src/game/rendering/textures/images.c)
+can use the same bytes for BC1 with alpha, BC2 and BC3. Format, extent,
+mip count, linear filtering and transfers must be supported. Every mip
+uses whole encoded blocks, even the final 2 × 2 and 1 × 1 levels.
+[Upload](../../../src/runtime/vulkan/images.c) expands to RGBA8 with the
+existing decoder when direct sampling is unavailable. Replacement art,
+movie frames and color readback retain RGBA8. See the
+[SSAA comparison](../presentation/Frame%20pacing.md#compressed-textures-and-draw-preparation).
 
 ## Storage and loading
 
@@ -157,10 +186,10 @@ on hashing, the actual request mix and I/O.
 
 | Priority and scope | Current work | Candidate and acceptance conditions |
 | --- | --- | --- |
-| Large saves | [Backup rotation](../../../src/game/services/saves/save_publication.c) copies the old file in 16 KiB chunks. [Capacity checks](../../../src/game/services/saves/save_device.c) still reserve three extra Xbox blocks. | Measure the cost for extended Replays. Evaluate filesystem cloning with a full copy fallback. Check allocation units, low space, cancellation and interrupted publication before reducing reservations. |
+| Large saves | Linux tries a clone, then in-kernel copying. [Space checks](../behavior/Save%20and%20playback%20fixes.md#save-space-and-free-more-blocks) cover a full copy. | Time large Replays across filesystems. Check real quota failures and recovery. |
 | Full save list | A transaction opens candidate files to rule out ambiguous names. Conversion rechecks the source against the accepted load. | Compare directory operations with one and 32 occupied slots. Reuse identities only while the directory and generation are known to be unchanged. Retain duplicate and concurrent change checks. |
-| Medium for texture memory | [Texture loading](../../../src/game/rendering/textures/texture_decode.c) expands BC1, BC2 and BC3 to RGBA8. Full 4 × 4 blocks grow from 8 or 16 bytes to 64. Swizzled inputs are linearized at load. | Count bytes by format and time streaming first. Consider native compressed sampling only for supported immutable textures after checking alpha, color rounding, edges, mip tails, updates, replacement art and readback. Retain the reference decoder. The ratios apply to pixel payloads only. |
-| Lower for menus | [Profile status](../../../src/game/frontend/menus/profile_screen.c) rebuilds six rows on a ready refresh and converts the same timestamp separately for date and time. The [text setter](../../../src/game/frontend/ui/text.c) clears and allocates buffers. | Format each timestamp once. Update changed fields only. Invalidate on page, selection, capacity, locale, layout, timestamp or profile changes and screen recreation. Check both frontend and [in-game pages](../../../src/game/gameplay/ui/profile_screen.c), empty slots, autosave and slot 32. |
+| Texture streaming | Native block sampling reduces upload bytes on supported devices. | Separate load and streaming time from frame time. Check additional GPUs, including hardware without BC support. |
+| Profile menu | Label storage is reusable and each row converts its timestamp once. | Profile page changes and locale switches with both controller presets and 32 occupied slots. |
 
 ## Visible remnants and compatibility
 

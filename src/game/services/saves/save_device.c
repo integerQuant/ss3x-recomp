@@ -14,7 +14,7 @@ struct ssx3_native_save_device {
  struct ssx3_native_save_directory *directory,*alternate;
  unsigned local,replays,backups,convert;
  unsigned char conversion_token[20];
- uint64_t original_time;
+ uint64_t original_time,unit_bytes;
  pthread_mutex_t mutex;
  pthread_cond_t progress_cond;
  unsigned cond_live;
@@ -99,7 +99,7 @@ int ssx3_native_save_device_set_replays(struct ssx3_native_save_device *d,int re
  if(!d||!d->local||d->replays==!!replays)return 0;
  if(d->active||d->enumerating||d->close_started)return EBUSY;
  struct ssx3_native_save_directory *current=d->directory;d->directory=d->alternate;
- d->alternate=current;d->replays=!!replays;return 0;
+ d->alternate=current;d->unit_bytes=0;d->replays=!!replays;return 0;
 }
 int ssx3_native_save_device_require_integrity(const struct ssx3_native_save_device *d)
 {return d&&d->local&&d->directory?0:ssx3_native_save_device_require_signature(d);}
@@ -184,7 +184,9 @@ int ssx3_native_save_device_capacity(struct ssx3_native_save_device *device,
  if(!device||!unit_bytes||!available_units)return EINVAL;
  if(!device->directory)return ENODEV;
  if(device->active||device->enumerating||device->close_started)return EBUSY;
- return ssx3_native_save_directory_capacity(device->directory,unit_bytes,available_units);
+ int e=ssx3_native_save_directory_capacity(device->directory,unit_bytes,available_units);
+ if(!e)device->unit_bytes=*unit_bytes;
+ return e;
 }
 /* 17FEB2 searches a 0x8C-code-unit window. When a name or its CRLF
  * spans a window, the source discards the unfinished line. */
@@ -812,11 +814,17 @@ uint64_t ssx3_native_save_available_blocks(uint64_t unit_bytes,uint64_t units)
  __uint128_t blocks=(__uint128_t)unit_bytes*units/0x4000u;
  return blocks>UINT64_MAX?UINT64_MAX:(uint64_t)blocks;
 }
-uint64_t ssx3_native_save_staging_blocks(int32_t payload_bytes,uint64_t previous_bytes,unsigned backups)
+uint64_t ssx3_native_save_local_blocks(uint64_t unit,uint32_t payload_bytes,uint64_t previous_bytes)
 {
- uint64_t blocks=ssx3_native_save_required_blocks(payload_bytes);
- if(backups)blocks+=previous_bytes/0x4000u+(previous_bytes%0x4000u!=0);
- return blocks;
+ if(!unit)unit=16384;
+ __uint128_t staged=(uint64_t)payload_bytes+SSX3_SAVE_TRAILER_BYTES;
+ __uint128_t units=1+(staged+unit-1)/unit+((__uint128_t)previous_bytes+unit-1)/unit;
+ return (uint64_t)((units*unit+16383)/16384);
+}
+uint64_t ssx3_native_save_new_blocks(const struct ssx3_native_save_device *device,uint32_t payload_bytes)
+{
+ if(device&&device->local)return ssx3_native_save_local_blocks(device->unit_bytes,payload_bytes,0);
+ return ssx3_native_save_required_blocks((int32_t)payload_bytes);
 }
 int ssx3_native_save_device_write_blocks(struct ssx3_native_save_device *device,
  const uint16_t *name,int32_t payload_bytes,uint64_t *blocks)
@@ -831,11 +839,13 @@ int ssx3_native_save_device_write_blocks(struct ssx3_native_save_device *device,
   if(e&&e!=ENOENT)return e;
   if(files.data_present&&!files.data_regular)return EINVAL;
  }
- if(device->local){
-  if(payload_bytes>INT32_MAX-SSX3_SAVE_TRAILER_BYTES)return EOVERFLOW;
-  payload_bytes+=SSX3_SAVE_TRAILER_BYTES-20;
+ if(device->local&&!device->unit_bytes){
+  uint64_t unit,available;
+  int e=ssx3_native_save_device_capacity(device,&unit,&available);
+  if(e)return e;
  }
- *blocks=ssx3_native_save_staging_blocks(payload_bytes,files.modern?files.data_size:0,device->backups);
+ *blocks=device->local?ssx3_native_save_local_blocks(device->unit_bytes,payload_bytes,files.modern?files.data_size:0):
+  (uint64_t)ssx3_native_save_required_blocks(payload_bytes);
  return 0;
 }
 /* 17FDD8 / 17FDC4: 48-bit modular accumulation of UTF-16 code units,

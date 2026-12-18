@@ -60,6 +60,18 @@ void ssx3_ui_text_clear(struct ssx3_ui_text *text)
  text->line_count=0;
  free(text->line_starts);text->line_starts=NULL;
  free(text->text_buffer);text->text_buffer=NULL;
+ text->text_capacity=text->line_capacity=0;
+}
+static int text_copy(struct ssx3_ui_text *text,const uint16_t *source,size_t length,int *error)
+{
+ if(!text->text_buffer||length>=text->text_capacity){
+  uint16_t *next=malloc((length+1)*sizeof *next);
+  if(!next){ssx3_ui_text_clear(text);*error=ENOMEM;return 0;}
+  memcpy(next,source,(length+1)*sizeof *next);
+  free(text->text_buffer);
+  text->text_buffer=next;text->text_capacity=(uint16_t)(length+1);
+ }else if(source!=text->text_buffer)memmove(text->text_buffer,source,(length+1)*sizeof *source);
+ return 1;
 }
 /* 1A89A0 and 1A8930. Repeated separators and CR each split one line;
  * the original retains its signed 8-bit line-count result. */
@@ -67,12 +79,8 @@ int ssx3_ui_text_set_wide(struct ssx3_ui_text *text,const uint16_t *source,size_
  const uint16_t *live_separator,int *error)
 {
  text->object.flags|=4u;text->text_flags|=8u;
- ssx3_ui_text_clear(text);
- if(length>800)return 1;
- text->text_capacity=(uint16_t)(length+1u);
- text->text_buffer=malloc((length+1u)*sizeof(uint16_t));
- if(!text->text_buffer){*error=ENOMEM;return 0;}
- memcpy(text->text_buffer,source,(length+1u)*sizeof(uint16_t));
+ if(length>800){ssx3_ui_text_clear(text);return 1;}
+ if(!text_copy(text,source,length,error))return 0;
  uint16_t separator=*live_separator;unsigned count=1;
  for(size_t i=0;i<length;){
   if(text->text_buffer[i]==separator&&text->text_buffer[i+1]==separator){i+=2;++count;}
@@ -84,10 +92,12 @@ int ssx3_ui_text_set_wide(struct ssx3_ui_text *text,const uint16_t *source,size_
  /* A wrapped positive source count would allocate fewer pointer slots than
   * the actual split produces. Fail at ownership admission instead of
   * creating an undersized native array. */
- if(count>127u){*error=EOVERFLOW;return 0;}
- text->line_starts=malloc((size_t)text->line_count*sizeof *text->line_starts);
- text->line_capacity=(uint16_t)text->line_count;
- if(!text->line_starts){*error=ENOMEM;return 0;}
+ if(count>127u){ssx3_ui_text_clear(text);*error=EOVERFLOW;return 0;}
+ if(!text->line_starts||count>text->line_capacity){
+  uint16_t **lines=realloc(text->line_starts,count*sizeof *lines);
+  if(!lines){ssx3_ui_text_clear(text);*error=ENOMEM;return 0;}
+  text->line_starts=lines;text->line_capacity=(uint16_t)count;
+ }
  text->line_starts[0]=text->text_buffer;
  separator=*live_separator;
  size_t next=1;
@@ -100,8 +110,6 @@ int ssx3_ui_text_set_wide(struct ssx3_ui_text *text,const uint16_t *source,size_
  }
  return 1;
 }
-/* 1A9230 uses the live font's actual glyph advances and rewrites only a
- * temporary owned copy. The following 1A89A0 performs the real text transfer. */
 int ssx3_ui_text_set_wrapped(struct ssx3_ui_text *text,const uint16_t *source,size_t length,
  const uint16_t *live_separator,int *error)
 {
@@ -112,8 +120,9 @@ int ssx3_ui_text_set_wrapped(struct ssx3_ui_text *text,const uint16_t *source,si
  struct ssx3_native_font_resource *font=fonts?fonts->entries[index].font:NULL;
  if(!font)return 1; /* The original font-missing branch returns here. */
  if(length>INT32_MAX||length>(SIZE_MAX/sizeof(uint16_t))-1u){*error=EOVERFLOW;return 0;}
- uint16_t *copy=malloc((length+1u)*sizeof *copy);if(!copy){*error=ENOMEM;return 0;}
- memcpy(copy,source,(length+1u)*sizeof *copy);
+ if(length>800)return ssx3_ui_text_set_wide(text,source,length,live_separator,error);
+ if(!text_copy(text,source,length,error))return 0;
+ uint16_t *copy=text->text_buffer;
  size_t cursor=0;int32_t last_space=-1;float width=0.0f;
  uint16_t separator=*live_separator;
  while(cursor<length){
@@ -131,8 +140,7 @@ int ssx3_ui_text_set_wrapped(struct ssx3_ui_text *text,const uint16_t *source,si
   }
   separator=*live_separator;++cursor;
  }
- int ok=ssx3_ui_text_set_wide(text,copy,length,live_separator,error);
- free(copy);return ok;
+ return ssx3_ui_text_set_wide(text,copy,length,live_separator,error);
 }
 /* 1A9410: localization is borrowed only across the synchronous direct or
  * font-wrapped copy. The UI actor owns font and locale lifetime. */
@@ -269,15 +277,13 @@ static void text_node_draw(struct ssx3_ui_object *object,struct ssx3_renderer *r
  for(int32_t i=0;i<text->line_count;i++){
   const uint16_t *line=i?text->line_starts[i]:text->text_buffer;
   if(locale&&(locale->mode_flags&8u))line=globals->debug_w_text;
-  uint16_t *temporary=NULL;
+  uint16_t temporary[1028];
   int shortened=(text->text_flags&0x40u)&&text->line_count>1;
   if(shortened){
-   size_t n=0;while(line[n])++n;
-   if(n>(SIZE_MAX/sizeof(uint16_t))-5u){
+   size_t n=0;while(n<1024&&line[n])++n;
+   if(n==1024){
     if(!engine->native_error)engine->native_error=EOVERFLOW;ssx3_renderer_native_fail(renderer);return;
    }
-   temporary=malloc((n+5u)*sizeof *temporary);
-   if(!temporary){if(!engine->native_error)engine->native_error=ENOMEM;ssx3_renderer_native_fail(renderer);return;}
    memcpy(temporary,line,n*sizeof *temporary);
    temporary[n]='.';temporary[n+1]='.';temporary[n+2]='.';temporary[n+3]=0;
    line=temporary;
@@ -298,7 +304,6 @@ static void text_node_draw(struct ssx3_ui_object *object,struct ssx3_renderer *r
    style.color[1]=style.color[2]=style.color[3]=1.0f;
    ssx3_native_font_draw16(renderer,banks,&style,point[0],point[1],line);
   }else ssx3_native_font_draw16(renderer,banks,&font->style,point[0],point[1],line);
-  free(temporary);
   if(shortened||ssx3_renderer_has_error(renderer))return;
  }
 }

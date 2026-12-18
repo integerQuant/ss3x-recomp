@@ -197,8 +197,17 @@ int ssx3_native_save_directory_capacity(struct ssx3_native_save_directory *dir, 
   if (e) return e;
   ULARGE_INTEGER available;
   if (!GetDiskFreeSpaceExW(path, &available, NULL, NULL)) e = ssx3_windows_error(GetLastError());
+  if (!e) {
+    DWORD sectors, bytes, free_clusters, clusters;
+    wchar_t *volume = malloc(32768 * sizeof *volume);
+    *unit = 16384;
+    if (volume && GetVolumePathNameW(path, volume, 32768) &&
+        GetDiskFreeSpaceW(volume, &sectors, &bytes, &free_clusters, &clusters) && sectors && bytes)
+      *unit = (uint64_t)sectors * bytes;
+    free(volume);
+    *count = available.QuadPart / *unit;
+  }
   free(path);
-  if (!e) { *unit = 1; *count = available.QuadPart; }
   return e;
 }
 
@@ -438,6 +447,10 @@ int ssx3_native_save_file_stage(struct ssx3_native_save_file **slot,
     if (e != EEXIST) return e;
   }
   return EEXIST;
+}
+
+int ssx3_save_copy(struct ssx3_native_save_file *old, struct ssx3_native_save_file *copy, uint64_t length) {
+  return ssx3_save_copy_buffered(old, copy, 0, length);
 }
 
 int ssx3_save_rotate(struct ssx3_native_save_directory *dir, const char *src, const char *dst) {

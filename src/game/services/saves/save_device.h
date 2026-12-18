@@ -84,7 +84,8 @@ int ssx3_native_save_device_retire(struct ssx3_native_save_device *,struct ssx3_
 /* Original 11F760 wraps the input addition in 32 bits. */
 int32_t ssx3_native_save_required_blocks(int32_t payload_bytes);
 uint64_t ssx3_native_save_available_blocks(uint64_t unit_bytes,uint64_t units);
-uint64_t ssx3_native_save_staging_blocks(int32_t payload_bytes,uint64_t previous_bytes,unsigned backups);
+uint64_t ssx3_native_save_local_blocks(uint64_t unit,uint32_t payload_bytes,uint64_t previous_bytes);
+uint64_t ssx3_native_save_new_blocks(const struct ssx3_native_save_device *,uint32_t);
 int ssx3_native_save_device_write_blocks(struct ssx3_native_save_device *,const uint16_t *,int32_t,uint64_t *);
 /* Derive the original 12-character save directory from a NUL-terminated
  * UTF-16 profile name. The name remains owned by the caller. */

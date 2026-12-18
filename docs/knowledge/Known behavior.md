@@ -16,6 +16,8 @@ still requires investigation before removing its guard.
 - [Scene and menu fixes](behavior/Scene%20and%20menu%20fixes.md)
 - [Authorized corrections](behavior/Authorized%20corrections.md)
 - [Cancellation and shutdown](behavior/Cancellation%20and%20shutdown.md)
+- [Compressed texture sampling, draw preparation and input timing](presentation/Frame%20pacing.md#compressed-textures-and-draw-preparation)
+- [Backup rotation and space estimates](behavior/Save%20and%20playback%20fixes.md#save-space-and-free-more-blocks)
 - [Indexed archive lookup and batched text](host/Xbox%20dependencies%20and%20performance.md#4-batch-adjacent-text-draws)
 - [Independent recording, shadow submission and input during draw preparation](presentation/Frame%20pacing.md#independent-recording-and-shadow-submission)
 - [Overlapping frame preparation and controller wake-up](presentation/Frame%20pacing.md#overlap-and-controller-wake-up)

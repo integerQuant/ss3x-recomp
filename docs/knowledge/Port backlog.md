@@ -41,11 +41,15 @@ receipt filenames and machine paths in ignored local context.
 - [x] PF1d — Trace slow captures through the previous batch and measure [Linux input wake-up during draw waits](presentation/Frame%20pacing.md#overlap-and-controller-wake-up).
 - [x] PF1e — [Combine shadow and scene submission and record late draws during earlier GPU work](presentation/Frame%20pacing.md#independent-recording-and-shadow-submission). Compare CPU and GPU timing, frame deadlines and controller requests on Linux.
 - [x] PF1f — [Batch adjacent draws after sorting](host/Xbox%20dependencies%20and%20performance.md#4-batch-adjacent-text-draws) and check pixels and packet counts on Linux.
-- [ ] PF1g — Measure preparation of the first draw batch in the Snow Jam intro and start. Separate terrain preparation from HUD recording. Compare CPU, GPU and controller latency at matching SSAA settings.
+- [x] PF1g — Reduce graphics service work per packet and [compare SSAA CPU time, frame pacing and input on Linux](presentation/Frame%20pacing.md#compressed-textures-and-draw-preparation).
+- [ ] PF1h — Separate terrain, shadow and HUD preparation before the first submission. Measure the remaining slow frames on Deck and desktop with fixed scene inputs.
 - [x] PF2 — [Remove local preview work and artificial save delays](host/Xbox%20dependencies%20and%20performance.md#storage-and-loading). Check duplicate detection, cancellation, recovery and slot navigation.
-- [ ] PF2a — Measure backup copying and directory scans for full profiles and large Replays. Compare host allocation units with the old storage reservation. Check low space and recovery before changing it.
+- [x] PF2a — Use host allocation units for [local space estimates](behavior/Save%20and%20playback%20fixes.md#save-space-and-free-more-blocks) and stage backups with fast copies and a buffered fallback.
+- [ ] PF2b — Time full profiles, large Replay copies and directory scans on different filesystems. Check actual low-space recovery and Windows cluster reporting.
 - [x] PF3 — Index BIGF records in first-match order and batch local Replay reads with validation before restore.
-- [ ] PF3a — Measure archive lookup time, texture expansion and Replay read waits during course loading. Check compressed texture rounding and readback against the decoder.
+- [x] PF3a — Sample block textures directly and compare fallback decoding, alpha, mip tails and updates on Linux.
+- [ ] PF3b — Measure archive lookup, Replay waits and texture streaming during course loading. Check native and fallback sampling on more GPUs.
+- [x] PF4a — Reuse text storage and calendar conversions. Check multiline labels and the Linux title and event screens.
 - [ ] PF4 — Review [remaining console prompts](host/Xbox%20dependencies%20and%20performance.md#visible-remnants-and-compatibility) and profile text updates with both controller presets and supported languages.
 
 ## Native installation

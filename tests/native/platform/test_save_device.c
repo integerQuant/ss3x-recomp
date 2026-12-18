@@ -871,9 +871,11 @@ int ssx3_test_local_storage(const char *media)
  CHECK(ssx3_native_save_available_blocks(4096,UINT64_C(1)<<33)==(UINT64_C(1)<<31));
  CHECK(ssx3_native_save_available_blocks(4096,UINT64_C(1)<<34)==(UINT64_C(1)<<32));
  CHECK(ssx3_native_save_available_blocks(UINT64_MAX,UINT64_MAX)==UINT64_MAX);
- CHECK(ssx3_native_save_staging_blocks(4194304,4194324,0)==260);
- CHECK(ssx3_native_save_staging_blocks(4194304,4194324,5)==517);
- CHECK(ssx3_native_save_staging_blocks(4194304,16384,1)==261);
+ CHECK(ssx3_native_save_local_blocks(4096,4194304,0)==257);
+ CHECK(ssx3_native_save_local_blocks(4096,4194304,4194616)==513);
+ CHECK(ssx3_native_save_local_blocks(65536,8192,8192)==12);
+ CHECK(ssx3_native_save_local_blocks(4096,8192,0)==1);
+ CHECK(ssx3_native_save_local_blocks(4096,8192,8504)==2);
 #ifdef _WIN32
  CHECK(!ssx3_test_portable(&host,media)&&host.portable);
 #else
@@ -890,13 +892,15 @@ int ssx3_test_local_storage(const char *media)
 #else
  CHECK(!strncmp(url,prefix,sizeof prefix-1)&&strstr(url,"/SSX3/saves"));
 #endif
- CHECK(!ssx3_native_save_device_write_blocks(d,name,sizeof data,&needed)&&needed==4);
+ uint64_t unit,available;
+ CHECK(!ssx3_native_save_device_capacity(d,&unit,&available));
+ CHECK(!ssx3_native_save_device_write_blocks(d,name,sizeof data,&needed)&&needed==ssx3_native_save_local_blocks(unit,sizeof data,0));
  ssx3_native_save_directory_name(name,slot+2);
  CHECK(!ssx3_native_save_device_create_profile(d,name,&created)&&created);
  for(int i=1;i<=3;i++){
   data[0]=i;
   CHECK(!ssx3_native_save_device_create_profile(d,name,&created)&&!created);
-  CHECK(!ssx3_native_save_device_write_blocks(d,name,sizeof data,&needed)&&needed==(i==1?4u:5u));
+  CHECK(!ssx3_native_save_device_write_blocks(d,name,sizeof data,&needed)&&needed==ssx3_native_save_local_blocks(unit,sizeof data,i==1?0:sizeof data+SSX3_SAVE_TRAILER_BYTES));
   CHECK(!ssx3_native_save_device_begin_data(d,name,SSX3_SAVE_STORE_DATA,suffix,data,sizeof data,NULL,NULL));
   CHECK(ssx3_native_save_device_folder_url(d,url,sizeof url)==EBUSY);
   CHECK(ssx3_native_save_device_write_blocks(d,name,sizeof data,&needed)==EBUSY);
@@ -909,7 +913,7 @@ int ssx3_test_local_storage(const char *media)
  CHECK(!ssx3_native_save_device_retire(d,&r)&&r.consumer_cancelled);
  CHECK(!ssx3_native_save_device_set_replays(d,1));
  CHECK(!ssx3_native_save_device_folder_url(d,url,sizeof url)&&strstr(url,host.portable?"/userdata/replays":"/SSX3/replays"));
- CHECK(!ssx3_native_save_device_write_blocks(d,name,sizeof data,&needed)&&needed==4);
+ CHECK(!ssx3_native_save_device_write_blocks(d,name,sizeof data,&needed)&&needed==ssx3_native_save_local_blocks(unit,sizeof data,0));
  CHECK(!ssx3_native_save_device_create_profile(d,name,&created)&&created);
  CHECK(!ssx3_native_save_device_begin_data(d,name,SSX3_SAVE_STORE_DATA,suffix,data,sizeof data,NULL,NULL));
  CHECK(!finish_write_stage(d)&&!wait_result(d,&r)&&!r.native_error&&r.signature_valid);

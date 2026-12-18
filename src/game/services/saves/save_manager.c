@@ -103,7 +103,7 @@ int ssx3_native_save_manager_refresh_status(struct ssx3_native_save_manager *m)
  unsigned flags=0;int mounted=ssx3_native_save_device_mounted(m->device,m->applied_device);
  if(mounted&&!m->capacity_known[m->applied_device])return ENODATA;
  uint64_t available=mounted?m->free_blocks[m->applied_device]:0;
- if(!m->entry_count&&available<(uint64_t)ssx3_native_save_required_blocks((int32_t)m->payload_size))flags|=4;
+ if(!m->entry_count&&available<(uint64_t)ssx3_native_save_new_blocks(m->device,m->payload_size))flags|=4;
  if(!mounted)flags|=8;
  if(m->device_status[m->applied_device]==7)flags|=16;
  if(flags!=m->device_error_flags){m->device_error_flags=flags;m->status_byte=1;}
@@ -300,7 +300,7 @@ int ssx3_native_save_manager_scan_filter(struct ssx3_native_save_manager *m,cons
  }
  if(m->capacity_known[m->applied_device]){
   uint64_t remaining=m->free_blocks[m->applied_device];
-  uint64_t required=ssx3_native_save_required_blocks((int32_t)m->payload_size);
+  uint64_t required=ssx3_native_save_new_blocks(m->device,m->payload_size);
   for(size_t j=0;j<m->manual_slots;++j){
    m->entries[j].no_capacity=0;
    if(!m->entries[j].name[0]){
@@ -881,7 +881,7 @@ int ssx3_native_save_manager_update(struct ssx3_native_save_manager *m)
    return ENOTSUP;
   }
   if(m->operation_active&&m->device_status[m->applied_device]!=7&&!m->entry_count&&
-     ssx3_native_save_required_blocks((int32_t)m->payload_size)>m->free_blocks[m->applied_device])
+     ssx3_native_save_new_blocks(m->device,m->payload_size)>m->free_blocks[m->applied_device])
    return ssx3_native_save_manager_dispatch(m,0x15);
   if(ssx3_native_save_device_mounted(m->device,m->applied_device)){
    error=ssx3_native_save_manager_refresh_capacity(m,m->applied_device);if(error)return error;
@@ -911,7 +911,7 @@ int ssx3_native_save_manager_update(struct ssx3_native_save_manager *m)
    }
    if(m->device_status[m->applied_device]==7)return ssx3_native_save_manager_dispatch(m,0x0a);
    struct ssx3_save_manager_entry *entry=&m->entries[m->selected];
-   if(!entry->name[0]&&ssx3_native_save_required_blocks((int32_t)m->payload_size)>m->free_blocks[m->applied_device])
+   if(!entry->name[0]&&ssx3_native_save_new_blocks(m->device,m->payload_size)>m->free_blocks[m->applied_device])
     return ssx3_native_save_manager_dispatch(m,0x15);
    /*DDF40/172330: exact unsigned UTF16 equality; the selected slot is
     * allowed to match. The real profile-keyboard producer owns input_name. */

@@ -115,7 +115,9 @@ int ssx3_renderer_texture_update_packed(struct ssx3_renderer *r,unsigned selecto
  if(!sample){free(temporary);free((void *)decoded.rgba);
   return update_failure(r,outcome,SSX3_IMAGE_DECODE_ALLOCATION,SSX3_VK_NOMEM);}
  if(target->sample.pixels)memcpy(sample,target->sample.pixels,target->sample.size);
- memcpy(sample,temporary,level_bytes);free(temporary);
+ memcpy(sample,temporary,level_bytes);
+ if(decoded.blocks)decoded.blocks=sample;
+ free(temporary);
  free((void *)target->sample.pixels);
  target->sample=(struct ssx3_player_texture_sample_data){sample,sample_bytes,
   target->width,target->height,target->kind};

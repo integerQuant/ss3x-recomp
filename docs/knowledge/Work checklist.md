@@ -63,6 +63,9 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] SD36 — Wake Linux draw waits for queued input. Check the controller queue and [SSAA request timing](presentation/Frame%20pacing.md#overlap-and-controller-wake-up). Deck measurements remain open in SD28.
 - [x] SD37 — [Record late draws independently and submit shadows with the scene](presentation/Frame%20pacing.md#independent-recording-and-shadow-submission). Check SSAA deadlines, controller capture during draw preparation, pixels and visibility on Linux.
 - [x] SD38 — [Index mounted archives and batch sorted text](host/Xbox%20dependencies%20and%20performance.md#4-batch-adjacent-text-draws). Linux verified remounts, overlapping glyph pixels and menu draw counts. Checked first-match order against original archive directories.
+- [x] SD39 — Sample BC1, BC2 and BC3 directly where supported, preserve CPU access and fallback. Check mip tails, alpha, updates and visual fidelity.
+- [x] SD40 — [Reduce preparation before GPU submission](presentation/Frame%20pacing.md#compressed-textures-and-draw-preparation). Check SSAA frame budgets and controller latency on Linux.
+- [x] SD41 — Reduce backup copies and repeated text allocations. Check storage failures, menu layout and ownership.
 
 ## Native installation
 

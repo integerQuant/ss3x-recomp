@@ -149,6 +149,7 @@ add_library(ssx3_vulkan_backend STATIC
  "${SSX3_NATIVE_GAME_DIR}/rendering/textures/images.c"
  "${SSX3_NATIVE_GAME_DIR}/rendering/renderer/clear.c"
  "${SSX3_NATIVE_GAME_DIR}/rendering/frames/frame_packet.c"
+ "${SSX3_RUNTIME_DIR}/render/texture_decode.c"
  "${SSX3_RUNTIME_DIR}/render/image_version.c"
  "${SSX3_RUNTIME_DIR}/render/frame_version.c"
  "${SSX3_RUNTIME_DIR}/render/frame_replay.c"
