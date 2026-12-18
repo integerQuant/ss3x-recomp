@@ -7,6 +7,7 @@
 #include "rendering/renderer/matrix_math.h"
 #include "services/numeric/renderer_numeric.h"
 #include "grid/avalanche/owner.h"
+#include "grid/objects/object.h"
 #include <errno.h>
 #include <string.h>
 static uint32_t bits(float value){uint32_t b;memcpy(&b,&value,4);return b;}
@@ -167,6 +168,9 @@ int ssx3_renderer_produce_patch(struct ssx3_renderer *r,
   state->texture_id[0]=request->bindings[strip->binding]->texture[0];
   state->sort_mode=(state->sort_mode&0xfcffffffu)|((priority&3u)<<24);
   state->sort_mode=(state->sort_mode&0xff00001fu)|((sort<<5)&0xffffe0u);
+  command->object_key=object->grid_owner?object->grid_owner->key:0;
+  command->group_index=(uint32_t)request->group_index;
+  command->sort_mode=state->sort_mode;
   if(!ssx3_renderer_queue_patch(r,&r->owner->commands,command))goto failed;
   state=r->current_draw_state;
   state->sort_mode=(state->sort_mode&0xfcffffffu)|((priority&3u)<<24);

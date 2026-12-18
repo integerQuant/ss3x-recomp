@@ -138,8 +138,29 @@ static void check_model_strip_range(void)
  ssx3_native_frame_packet_arena_close(&arena);
  ssx3_patch_group_close(&group);
 }
+static void check_patch_clipping(void)
+{
+ const struct ssx3_patch_bounds box={{-1,-1,-1,1},{1,1,1,1}};
+ struct ssx3_vk_patch_uniforms u={.clip_rows={{1,0,0,0},{0,1,0,0},{0,0,1,0},{0,0,0,1}}};
+ struct ssx3_vk_shader_viewport viewport={{320,-180,1,0},{320,240,0,0}};
+ struct ssx3_vk_runtime_draw_request q={.logical_width=640,.logical_height=480,.width=3840,.height=2160,
+  .viewport={0,0,3840,2160,0,1},.scissor_width=3840,.scissor_y=270,.scissor_height=1620,
+  .shader_viewport=&viewport,.patch_uniforms=&u};
+ assert(!ssx3_patch_outside_view(&box,&q));
+ u.clip_rows[0][3]=2.0f;assert(!ssx3_patch_outside_view(&box,&q));
+ u.clip_rows[0][3]=2.1f;assert(ssx3_patch_outside_view(&box,&q));
+ q.projection_x_scale=.75f;assert(!ssx3_patch_outside_view(&box,&q));
+ u.clip_rows[0][3]=-3.0f;assert(ssx3_patch_outside_view(&box,&q));
+ u.clip_rows[3][2]=2.0f;assert(!ssx3_patch_outside_view(&box,&q));
+ u.clip_rows[3][2]=0;u.clip_rows[0][3]=0;
+ u.clip_rows[1][3]=2.1f;assert(ssx3_patch_outside_view(&box,&q));
+ q.scissor_y=0;q.scissor_height=2160;assert(!ssx3_patch_outside_view(&box,&q));
+ u.clip_rows[3][3]=-1;assert(ssx3_patch_outside_view(&box,&q));
+ assert(!ssx3_patch_outside_view(NULL,&q));
+}
 static void check_packet_reuse(void)
 {
+ check_patch_clipping();
  struct ssx3_native_frame_packet_arena arena={0};
  struct ssx3_patch_tile_asset tile={0};
  unsigned char positions[24]={0},normal[16]={0},uv[16]={0};
@@ -166,6 +187,8 @@ static void check_packet_reuse(void)
   struct ssx3_native_patch_geometry owned={0},cached={0};
   assert(ssx3_native_patch_geometry_copy(&owned,&command,&strip,&streams));
   assert(ssx3_native_patch_geometry_prepare(&cached,&arena,&scratch,&capacity,&command,&strip,&streams));
+  assert(cached.bounds&&cached.bounds->low[3]==1.0f);
+  assert((cached.bounds->high[0]>0)==(i>=2&&i<5));
   q.vertices=cached.vertices;q.vertex_count=cached.vertex_count;
   assert(!ssx3_native_frame_packet_create_arena(&arena,&packets[i],&q));
   copy[i]=ssx3_native_frame_packet_request(packets[i]);

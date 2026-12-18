@@ -71,6 +71,7 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] SD44 — Provide [opt-in uncapped rendering](presentation/Frame%20pacing.md#uncapped-gameplay), measure CPU and GPU utilization with SSAA and trace camera discontinuities without changing physics.
 - [ ] SD45 — Qualify earlier scene submission. Keep the existing batch boundary until the GPU fault is understood.
 - [x] SD46 — Break down the [moving Snow Jam intro](presentation/Frame%20pacing.md#snow-jam-opening-sequence) by shot, GPU work and CPU preparation.
+- [x] SD47 — Identify [Snow Jam lighting and overdraw](presentation/Frame%20pacing.md#snow-jam-gate-lighting-and-scenery-clipping), clip offscreen scenery and measure uncapped SSAA.
 
 ## Native installation
 

@@ -651,15 +651,89 @@ The [model producer](../../../src/game/scene/patches/producer.c) selects
 the [special fragment shader](../../../src/runtime/shaders/vulkan/patch_special.frag)
 for descriptors with flag 8. These twelve late draws took more GPU time
 than the base terrain and its projections combined. Their time increased
-3.77× for four times the pixels. Measure screen coverage and repeated
-shading by material and object before changing draw order. The trace
-identifies the shader but cannot identify the visible object by itself.
+3.77× for four times the pixels. The [scenery trace](#snow-jam-gate-lighting-and-scenery-clipping)
+identifies these draws and their coverage.
 
 An experiment that submitted the first 128 scene draws separately passed
 the small offscreen check but triggered a GPU memory fault during course
 entry. The change was withdrawn. The renderer retains the previous
 submission order. Review command and descriptor lifetimes for large
 secondary batches before trying that split again.
+
+## Snow Jam gate lighting and scenery clipping
+
+The twelve late strips are the light beams over the starting gates.
+Five models supply twelve placements sharing one 64 × 64 texture.
+Each strip uses 48 indices for two nested octagonal shells with 32
+nondegenerate triangles. Vertex alpha fades from about 0.50 to zero.
+Both faces contribute. The beams add source color scaled by alpha,
+test against the existing depth and leave depth unchanged. Ten strips
+also test alpha.
+
+The [producer](../../../src/game/scene/patches/producer.c) orders solid
+surfaces by a shifted view depth and reverses that distance key for
+blended surfaces. [Chaining](../../../src/game/scene/patches/chain.c)
+only combines adjacent records that match state and transform.
+In one gate frame, 18 sky strips preceded terrain, projections and riders.
+Scenery included 239 solid strips, 369 alpha-tested surface strips and
+17 blended detail strips. The twelve light strips followed them, ahead
+of the remaining effects. Across seven samples from seconds 1–3, scenery
+sort keys were in order. Moving the beams ahead of depth writers or
+dropping their back faces would change the image.
+
+For those samples the projected beams covered an estimated 49% of
+the target. At least two layers overlapped on 41%. Counting repeated
+layers gave 1.68 times the target area. Vulkan reported passing samples
+equivalent to 0.80 full frames for lights and 3.40 for all scenery including
+the lights. Beams 1 and 8 in submission order accounted for 58% of
+the projected light layers and 64% of passing light samples. One beam passed
+no samples in six frames and then contributed nearly 7% of a frame.
+A zero in a previous frame is unsafe as a visibility test.
+
+The area estimate uses indexed triangles, clip transforms, viewport
+rounding and scissor on a 480 × 270 grid. The passing counts use precise
+Vulkan occlusion queries at 3840 × 2160. Neither measures fragment shader
+invocations or unique visible pixels after blending. To record both, set
+`SSX3_PROFILE_SCENERY=1` with `SSX3_PROFILE_FRAMES=1` and `SSX3_PROFILE_TIMESERIES=1`.
+Every 61st cycle emits source and completed draw records for captured
+model bindings plus indexed vertices for special strips up to 1024
+indices. Check query availability before interpreting counts.
+
+[Scenery clipping](../../../src/game/scene/patches/geometry.c) stores
+local bounds alongside the cached vertices. The [draw path](../../../src/game/scene/patches/draw.c)
+uses the current transform and expanded scissor to skip whole strips
+behind the eye or outside the view. It keeps uncertain intersections,
+uncached geometry, captures and offscreen passes. Profiling submits
+predicted rejects on sampled frames to verify the decision. Over 64
+samples from the first 15 seconds, all 499 flagged strips out of 26,366
+returned zero passing samples. During seconds 1–3 the test removed
+43 sky strips and 22 other strips across seven frames. All twelve lights
+remained in each gate frame.
+
+### Uncapped comparison
+
+Linux headless Gamescope ran the optimized Debug build at 1920 × 1080
+with 2× SSAA, Maximum terrain, 90 Hz physics and frame timing enabled.
+Both builds contained the same inactive scenery probes. The two openings
+per build ran in opposite orders. Each build continued into one 30-second
+race sample. FPS counts accepted Vulkan presentations.
+
+| Interval | Before FPS | Clipped FPS | Before scenery draws | Clipped scenery draws |
+| --- | ---: | ---: | ---: | ---: |
+| Gates, seconds 1–3 | 237.25 | 237.25 | 640.4 | 631.3 |
+| Lineup, seconds 3–6 | 264.2 | 266.3 | 506.3 | 499.1 |
+| Moving camera, seconds 1–6 | 253.4 | 254.7 | — | — |
+| Racing, first 30 seconds | 380.8 | 380.6 | — | — |
+
+The moving shot gained 2.6 FPS in one pair and tied in the other.
+The reduction in submissions is repeatable. The timing difference is
+too small to establish a speedup. The graphics engine was about 64%
+active during the moving shot and 70% during racing in both builds.
+Moving GPU draw time averaged 2.206 and 2.195 ms. Controller request
+p95 ranged from 0.154 to 0.181 ms before and 0.150 to 0.159 ms after.
+Race p95 was 0.181 ms in both builds. The earlier 224.8 FPS sample had
+a mean GPU clock of 1.92 GHz. These four trials averaged about 2.41 GHz,
+so comparing to the earlier result would overstate the effect of clipping.
 
 ## Snow Jam at 1080p with SSAA
 

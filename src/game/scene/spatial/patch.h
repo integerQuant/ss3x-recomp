@@ -54,6 +54,7 @@ struct ssx3_patch_command {
  const struct ssx3_patch_tile_key *tile,*secondary_tile;
  int32_t variant;
  uint32_t first_vertex,part;
+ uint32_t object_key,group_index,sort_mode;
  float blend;
  struct ssx3_patch_group *group;
  struct ssx3_patch_binding **bindings;

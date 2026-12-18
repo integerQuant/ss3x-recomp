@@ -46,7 +46,8 @@ receipt filenames and machine paths in ignored local context.
 - [ ] PF1i — Measure GPU time for [model strips, terrain](presentation/Frame%20pacing.md#terrain-and-model-strip-counts), shadows and HUD during moving intros. Compare runs on Deck. Check controller request timing against the phase of the graphics fence wait.
 - [ ] PF1j — Check whether [opponent recovery](presentation/Frame%20pacing.md#what-the-limiter-cost) can preserve local camera history. Trace active and chase targets and keep intentional cuts and Replay discontinuities intact.
 - [ ] PF1k — Audit lifetime of descriptors, uniform and geometry ranges for large secondary command buffers. Keep the early scene split out after the [GPU memory fault](presentation/Frame%20pacing.md#snow-jam-opening-sequence).
-- [ ] PF1l — Trace the [twelve late special material draws](presentation/Frame%20pacing.md#snow-jam-opening-sequence) to the objects and texture bindings. Measure screen coverage and overdraw at the gates.
+- [x] PF1l — Trace [gate lighting](presentation/Frame%20pacing.md#snow-jam-gate-lighting-and-scenery-clipping) and verify scenery clipping against passing samples.
+- [ ] PF1m — Measure fragment shader invocations on the two largest light beams. Check whether depth rejection can move earlier while preserving the 24-bit depth comparison, alpha test and additive blending.
 - [x] PF2 — [Remove local preview work and artificial save delays](host/Xbox%20dependencies%20and%20performance.md#storage-and-loading). Check duplicate detection, cancellation, recovery and slot navigation.
 - [x] PF2a — Use host allocation units for [local space estimates](behavior/Save%20and%20playback%20fixes.md#save-space-and-free-more-blocks) and stage backups with fast copies and a buffered fallback.
 - [ ] PF2b — Time full profiles, large Replay copies and directory scans on different filesystems. Check actual low-space recovery and Windows cluster reporting.

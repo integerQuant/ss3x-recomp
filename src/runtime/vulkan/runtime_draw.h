@@ -143,6 +143,7 @@ struct ssx3_vk_runtime_draw_request {
  float fog_bias,fog_slope;uint32_t fog_enabled;enum ssx3_vk_fog_curve fog_curve;
  unsigned source_readback;
  unsigned measure_visibility; /* Actual precise samples-passed query around this draw. */
+ unsigned scenery_id;
  unsigned defer_submit; /* accepted/prepared only; explicit batch flush required */
 };
 #define SSX3_SDK_PACKET_LIMIT 8u

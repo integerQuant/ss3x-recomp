@@ -4,7 +4,60 @@
 #include "scene/spatial/patch.h"
 #include "scene/patches/shader.h"
 #include <stdlib.h>
+#include <math.h>
 #include <string.h>
+
+static void patch_bounds(struct ssx3_patch_bounds *box,const struct ssx3_vk_patch_vertex *v,unsigned count)
+{
+ *box=(struct ssx3_patch_bounds){0};
+ for(unsigned i=0;i<count;i++)for(unsigned k=0;k<3;k++){
+  float x=v[i].position[k];
+  if(!(x>=-2.0f&&x<=2.0f))return;
+  if(!i||x<box->low[k])box->low[k]=x;
+  if(!i||x>box->high[k])box->high[k]=x;
+ }
+ box->low[3]=box->high[3]=1.0f;
+}
+static int clip_range(const struct ssx3_patch_bounds *box,const float *row,double *lo,double *hi)
+{
+ double low=row[3],high=low,sum=fabs(low);
+ for(unsigned i=0;i<3;i++){
+  double a=(double)row[i]*box->low[i],b=(double)row[i]*box->high[i];
+  low+=a<b?a:b;high+=a<b?b:a;
+  sum+=fabs(a)+fabs(b);
+ }
+ if(!(sum<1.0e12))return 0;
+ double margin=(1.0+sum)/65536.0;
+ *lo=low-margin;*hi=high+margin;return 1;
+}
+int ssx3_patch_outside_view(const struct ssx3_patch_bounds *box,const struct ssx3_vk_runtime_draw_request *q)
+{
+ if(!box||box->low[3]!=1.0f||!q||!q->patch_uniforms||!q->shader_viewport||
+    q->logical_width!=640||q->logical_height!=480||!q->width||!q->height||
+    q->viewport.x!=0||q->viewport.y!=0||q->viewport.width!=(float)q->width||
+    q->viewport.height!=(float)q->height)return 0;
+ const struct ssx3_vk_patch_uniforms *u=q->patch_uniforms;
+ double near_w,far_w;
+ if(!clip_range(box,u->clip_rows[3],&near_w,&far_w))return 0;
+ if(far_w<0.0)return 1;
+ if(near_w<0.0001)return 0;
+ for(unsigned i=0;i<2;i++){
+  double lo,hi;
+  if(!clip_range(box,u->clip_rows[i],&lo,&hi))continue;
+  double scale=q->shader_viewport->scale[i],bias=q->shader_viewport->bias[i];
+  double aspect=i?1.0:q->canvas_x_scale?q->canvas_x_scale:q->projection_x_scale?q->projection_x_scale:1.0;
+  if(!(fabs(scale)<=8192.0&&fabs(bias)<=8192.0&&aspect>=0.125&&aspect<=8.0))continue;
+  double first=i?q->scissor_y:q->scissor_x,last=first+(i?q->scissor_height:q->scissor_width);
+  double size=i?q->height:q->width,half=i?240.0:320.0;
+  double left=half+((first-1.0)*2.0/size-1.0)*half/aspect;
+  double right=half+((last+1.0)*2.0/size-1.0)*half/aspect;
+  double a=lo*scale,b=hi*scale;
+  double low=a<b?a:b,high=a<b?b:a;
+  double lower=left-bias-1.0,upper=right-bias+1.0;
+  if(high<lower*(lower<0?far_w:near_w)||low>upper*(upper>0?far_w:near_w))return 1;
+ }
+ return 0;
+}
 
 /* 1CC140: position, UV and reflection-normal streams use first_vertex;
  * stream 1 uses variant when nonnegative, otherwise first_vertex. The
@@ -44,6 +97,7 @@ static int patch_geometry_fill(struct ssx3_native_patch_geometry *out,struct ssx
  uint32_t count=max_index-min_index+1u;
  struct ssx3_vk_patch_vertex *v=NULL;
  unsigned borrowed=0;
+ struct ssx3_patch_bounds *bounds=NULL;
  if(arena&&primary->generation&&normal->generation&&first<=UINT32_MAX&&normal_first<=UINT32_MAX){
   if(!arena->geometry_initialized){
    arena->geometry=calloc(1,sizeof *arena->geometry);arena->geometry_initialized=1;
@@ -52,10 +106,11 @@ static int patch_geometry_fill(struct ssx3_native_patch_geometry *out,struct ssx
    ((uint64_t)first<<32)|normal_first,((uint64_t)count<<32)|(unsigned)lit|((unsigned)reflected<<1)};
   int hit;
   size_t bytes=(size_t)count*sizeof *v;
-  struct ssx3_geometry_entry *entry=ssx3_geometry_store(arena->geometry,identity,sizeof identity,sizeof identity+bytes,16,&hit);
+  struct ssx3_geometry_entry *entry=ssx3_geometry_store(arena->geometry,identity,sizeof identity,sizeof identity+sizeof *bounds+bytes,16,&hit);
   if(entry){
    struct ssx3_geometry_entry prepared=*entry;
-   prepared.offset+=sizeof identity;prepared.bytes=(uint32_t)bytes;
+   bounds=(struct ssx3_patch_bounds *)(arena->geometry->data+prepared.offset+sizeof identity);
+   prepared.offset+=sizeof identity+sizeof *bounds;prepared.bytes=(uint32_t)bytes;
    arena->geometry->prepared=prepared;
    v=(struct ssx3_vk_patch_vertex *)(arena->geometry->data+prepared.offset);borrowed=1;
    if(hit){arena->patch_reused+=bytes;goto ready;}
@@ -87,7 +142,9 @@ static int patch_geometry_fill(struct ssx3_native_patch_geometry *out,struct ssx
   else memset(v[i].reflection_normal,0,sizeof v[i].reflection_normal);
   memcpy(v[i].uv,primary->texcoords[first+i].uv,sizeof v[i].uv);
  }
+ if(bounds)patch_bounds(bounds,v,count);
 ready:
+ out->bounds=bounds;
  out->indices=compact?strip->render_indices:strip->indices;
  out->skipped_vertices=min_index;
  out->vertices=v;out->vertex_count=count;out->borrowed=borrowed;return 1;

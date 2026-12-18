@@ -16,10 +16,10 @@ downloaded files against v0.3.4. Use a release tag when packaging.
 
 ## Rendering performance
 
-Start with the [Snow Jam opening](knowledge/presentation/Frame%20pacing.md#snow-jam-opening-sequence).
-Trace the twelve late special material draws to objects and screen
-coverage. Check repeated shading at the gates. Keep the current batch
-boundary. A separate earlier submission caused a GPU memory fault and
+Two of the twelve [Snow Jam gate lights](knowledge/presentation/Frame%20pacing.md#snow-jam-gate-lighting-and-scenery-clipping)
+account for most projected light coverage. Measure fragment invocations and
+check depth rounding before changing early rejection. Keep the current
+batch boundary. A separate earlier submission caused a GPU memory fault and
 was withdrawn. For [uncapped gameplay](knowledge/presentation/Frame%20pacing.md#uncapped-gameplay)
 check the local and chase view targets during opponent recovery before
 changing camera history. Preserve cuts and Replay timing.
