@@ -257,7 +257,10 @@ int ssx3_save_finish(struct ssx3_native_save_file **slot,const char *temp,const 
 {
  struct ssx3_native_save_directory *d=(*slot)->directory;
  int e=ssx3_native_save_file_close(slot);
- if(!e&&publish&&renameat(d->fd,temp,d->fd,name))e=errno;
+ if(!e&&publish){
+  int result=publish==SSX3_SAVE_PUBLISH_NEW?renameat2(d->fd,temp,d->fd,name,RENAME_NOREPLACE):renameat(d->fd,temp,d->fd,name);
+  if(result)e=errno;
+ }
  if(e||!publish){if(unlinkat(d->fd,temp,0)&&!e)e=errno;}
  else {*published=1;if(fsync(d->fd))e=errno;}
  return e;

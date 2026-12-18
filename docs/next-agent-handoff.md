@@ -183,6 +183,11 @@ repairs need owner observation.
 
 ## Next checkpoint
 
+Check [automatic port save conversion](knowledge/behavior/Save%20and%20playback%20fixes.md#local-save-conversion)
+on Windows and SteamOS with disposable originals. Include failed publication,
+restart and a new gameplay checkpoint. Linux verified menu conversion and
+new manual saves. Keep signed Xbox files separate.
+
 Verify podium rewards and unlocks after reloading a disposable
 [career autosave](knowledge/behavior/Save%20and%20playback%20fixes.md#career-autosave-and-manual-slots).
 Linux covered both Crow’s Nest qualifier heats. Check Windows and SteamOS

@@ -43,6 +43,7 @@ add_library(ssx3_native_startup STATIC ${SSX3_NATIVE_MEDIA_SOURCES}
   "${SSX3_NATIVE_GAME_DIR}/services/io/async_file_load.c"
   "${SSX3_NATIVE_GAME_DIR}/services/saves/save_creation.c"
   "${SSX3_NATIVE_GAME_DIR}/services/saves/save_device.c"
+  "${SSX3_NATIVE_GAME_DIR}/services/saves/save_container.c"
   "${SSX3_NATIVE_GAME_DIR}/services/saves/save_publication.c"
   "${SSX3_PLATFORM_DIR}/${_save_storage}"
   "${SSX3_NATIVE_GAME_DIR}/services/io/scene_sync_io.c"

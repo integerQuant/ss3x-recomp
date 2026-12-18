@@ -121,13 +121,28 @@ This targets draw overhead inside a submission.
 
 ## Storage and loading
 
+The [local save path](../behavior/Save%20and%20playback%20fixes.md#local-save-conversion)
+skips icon and metadata jobs. The worker keeps the selected directory
+open while checking for duplicates and transferring the payload. It reads
+directly into admitted ranges and writes from immutable snapshots. The
+[manager](../../../src/game/services/saves/save_manager.c) advances after
+actual I/O and validation. Local writes, reads and deletes no longer wait
+for the Xbox minimums of 180, 120 and 60 ticks. Deletion refreshes space
+once after completion. Confirmations, error dialogs and signed storage
+retain their existing behavior.
+
+[Local Replay reads](../../../src/game/services/saves/autoload_state_stream.c)
+admit the 48,016-byte state prefix first. Subsequent 64 KiB ranges reduce
+a complete 512 KiB load from 31 admissions to nine. The entire local file
+must pass integrity checks before restoring the prefix. Signed 512 KiB
+reads keep their original 16 KiB ranges and prefix timing.
+
 | Priority and scope | Current work | Candidate and acceptance conditions |
 | --- | --- | --- |
-| High for autosave | A changed [career checkpoint](../../../src/game/services/saves/autosave.c) enters [creation](../../../src/game/services/saves/save_creation.c) even for an existing slot. It reloads and replaces the 4 KiB icon. The [device](../../../src/game/services/saves/save_device.c) starts separate image and data workers. Each enumerates the directory and reads candidate metadata to detect duplicates. | Validate the slot once per transaction and reuse a verified directory handle. Skip an intact matching icon. Repair missing or damaged icons and preserve duplicate detection, cancellation, space checks, atomic publication, backups and integrity verification. Compare file operations and completion with 1 and 32 populated slots. |
-| High for manual saves | The [manager](../../../src/game/services/saves/save_manager.c) sets 180 write ticks and 120 read ticks. Completion can wait for both the timer and I/O. Delete can refresh capacity on every remaining tick of a 60-tick countdown via [Linux](../../../src/platform/linux/save_storage.c) or [Windows](../../../src/platform/windows/save_storage.c). | Separate local completion from message dwell. Refresh space after changes, on retry and before writing. Measure time from actual I/O completion to restored controls. Retain error and confirmation dialogs. Background career saves bypass these manual timers. |
+| Large saves | [Backup rotation](../../../src/game/services/saves/save_publication.c) copies the old file in 16 KiB chunks. [Capacity checks](../../../src/game/services/saves/save_device.c) still reserve three extra Xbox blocks. | Measure the cost for extended Replays. Evaluate filesystem cloning with a full copy fallback. Check allocation units, low space, cancellation and interrupted publication before reducing reservations. |
+| Full save list | A transaction opens candidate files to rule out ambiguous names. Conversion rechecks the source against the accepted load. | Compare directory operations with one and 32 occupied slots. Reuse identities only while the directory and generation are known to be unchanged. Retain duplicate and concurrent change checks. |
 | Medium for loading | [Startup](../../../src/game/services/startup/startup_archives.c) names 18 BIGF archives with 8,844 directory records on the scanned disc. The [file channel](../../../src/game/services/io/file_channel.c) compares members linearly while holding its lock. The model archive alone has 1,025 records. | Build an ASCII case-insensitive index per mounted provider after validating extents. Preserve exact selector and worker scope, provider order and the first matching record. The reward archive has 395 records but only 386 distinct folded names. Check collisions, misses, unmount with readers and remount. The [outer index](../../../src/game/media/image_fs.c) already uses binary search. |
 | Medium for texture memory | [Texture loading](../../../src/game/rendering/textures/texture_decode.c) expands BC1, BC2 and BC3 to RGBA8. Full 4 × 4 blocks grow from 8 or 16 bytes to 64. Swizzled inputs are linearized at load. | Count bytes by format and time streaming first. Consider native compressed sampling only for supported immutable textures after checking alpha, color rounding, edges, mip tails, updates, replacement art and readback. Retain the reference decoder. The ratios apply to pixel payloads only. |
-| Medium for Replay loading | [Streaming](../../../src/game/services/saves/autoload_state_stream.c) admits subsequent reads in 16 KiB chunks for the 512 KiB format and 64 KiB for extended files. The worker waits for consumer progress. | Measure time waiting for admission. Batch reads only where the same prefix, validation, cancellation and failure boundaries can be delivered. Keep [timed and original records](../../../src/game/replay/replay_file.c), actor fades and existing saves readable. |
 | Lower for menus | [Profile status](../../../src/game/frontend/menus/profile_screen.c) rebuilds six rows on a ready refresh and converts the same timestamp separately for date and time. The [text setter](../../../src/game/frontend/ui/text.c) clears and allocates buffers. | Format each timestamp once. Update changed fields only. Invalidate on page, selection, capacity, locale, layout, timestamp or profile changes and screen recreation. Check both frontend and [in-game pages](../../../src/game/gameplay/ui/profile_screen.c), empty slots, autosave and slot 32. |
 
 ## Visible remnants and compatibility

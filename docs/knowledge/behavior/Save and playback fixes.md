@@ -40,6 +40,40 @@ three manual destinations, Load still opened slot 32 and Quit preserved
 all files. The storage component also enumerated 32 manual profiles
 alongside Autosave and rejected manual deletion of the checkpoint.
 
+## Local save conversion
+
+Earlier port versions inherited the Xbox directory layout. Each save
+required a metadata file, a preview and a checksummed payload. A missing
+preview could hide a valid career. Even an autosave could read the original
+icon from game media and replace it on disk.
+
+The [local container](../../../src/game/services/saves/save_container.c)
+keeps the original payload followed by a 312-byte trailer. It contains an
+eight-byte format identifier with version 2, the payload length and original
+save time as little-endian 64-bit fields, and a zero-padded 128-unit UTF-16LE
+slot name. A 32-byte SHA-256 digest covers those fields followed by the
+payload. Ordinary writes use zero for the original time and display the
+directory timestamp. Conversions retain the earlier timestamp so loading
+a save leaves startup order intact.
+
+After the game accepts a profile, options record or Replay, the
+[manager](../../../src/game/services/saves/save_manager.c) can convert a
+verified version 1 port save. The [worker](../../../src/game/services/saves/save_device.c)
+rechecks the source length, checksum and loaded identity, then publishes
+the new file only if the destination is still absent. Scanning, cancelling
+or rejecting a load never starts conversion. A failed conversion leaves
+the loaded state usable and the old files available for retry. When a
+modern file exists, a bad checksum is a load error. Silently restoring
+older progress could lose purchases. See [backup recovery](../host/Native%20installation.md#settings-and-saves).
+
+Linux startup and manual loads converted copies of Autosave, slot 32,
+Settings and both 512 KiB and extended Replays. Their payloads matched
+the originals and all 24 previous files kept their hashes. Browsing
+slot 1 left it unchanged. A fresh save in slot 2 contained one file.
+After restart, slots 2 and 32 loaded without rewriting either file.
+The storage checks also covered a stale conversion token, duplicate names,
+a damaged payload and timestamp, replacement failure and cancellation.
+
 ## Numbered Replay saves
 
 Xbox uses the localized Replay name followed by the selected slot number
@@ -49,13 +83,14 @@ looked up the bare name again. It could miss the new folder or write to
 another one after an overwrite had already removed the previous save.
 
 The [manager](../../../src/game/services/saves/save_manager.c) retains one
-name for directory creation, image and signed payload. The four menu rows
+name for directory creation and writing. The four menu rows
 match the complete prefix and final digit. A changed Replay destination
 stops an overwrite before deletion. The [device](../../../src/game/services/saves/save_device.c)
 refuses ambiguous metadata names on read, write or delete. On the host a
 wildcard could count a different file from the one the worker opens.
-Inspection now checks the exact `Data.ssx` path and the manager requires
-regular metadata, image and data files before marking the entry valid.
+Signed storage checks the exact `Data.ssx` path and requires regular
+metadata, image and data files. [Local saves](#local-save-conversion)
+use the container or the prior port metadata and payload.
 
 An [isolated check](../../../tests/native/platform/test_save_device.c) used
 the locale fallback and saved slots 4, 2, 1 and 3. It rescanned and read

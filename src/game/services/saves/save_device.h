@@ -4,8 +4,6 @@
 #include <stdint.h>
 #include <stddef.h>
 struct ssx3_native_save_device;
-/* Duplicates an available directory capability; -1 means no mounted device.
- * The owner and its 64 KiB buffer live until close. */
 int ssx3_native_save_device_open(struct ssx3_native_save_device **,ssx3_host_directory save_dir_fd);
 /* Operations are serialized by the owning actor. Close requires a terminal
  * operation or a prior cancellation and then joins the worker. */
@@ -29,6 +27,7 @@ int ssx3_native_save_device_delete_profile(struct ssx3_native_save_device *,cons
 typedef int (*ssx3_native_save_profile_fn)(void *,const uint16_t *,const char *);
 int ssx3_native_save_device_enumerate(struct ssx3_native_save_device *,ssx3_native_save_profile_fn,void *);
 struct ssx3_native_save_entry_files {
+ unsigned modern;
  unsigned metadata_present,metadata_regular,image_present,image_regular,data_present,data_regular;
  uint64_t image_size,data_size,last_write_time;
 };
@@ -43,7 +42,7 @@ int ssx3_native_save_device_capacity(struct ssx3_native_save_device *,uint64_t *
 int ssx3_native_save_device_set_signature_key(struct ssx3_native_save_device *,const unsigned char key[16]);
 enum ssx3_native_save_direction { SSX3_SAVE_LOAD_DATA, SSX3_SAVE_STORE_DATA };
 struct ssx3_native_save_retirement {int completed,operation_error,cleanup_error;};
-struct ssx3_native_save_result { int native_error,progress_error; unsigned short_io,signature_checked,signature_valid,consumer_cancelled,published; size_t header_bytes,payload_bytes; };
+struct ssx3_native_save_result { int native_error,progress_error; unsigned short_io,signature_checked,signature_valid,consumer_cancelled,published,legacy_port; size_t header_bytes,payload_bytes; };
 /* Each callback borrows one immutable, actually admitted completed range.
  * Read output and context remain live until retirement. The worker waits for
  * delivery before its next admission or signature check. Return an errno to stop
@@ -59,6 +58,8 @@ typedef void (*ssx3_native_save_completion)(void *,const struct ssx3_native_save
 int ssx3_native_save_device_begin_data(struct ssx3_native_save_device *,const uint16_t *,
  enum ssx3_native_save_direction,void *header20,void *payload,size_t bytes,
  ssx3_native_save_completion,void *);
+int ssx3_native_save_device_begin_conversion(struct ssx3_native_save_device *,const uint16_t *,
+ const unsigned char [20],size_t);
 /* The image must be the real loaded SaveImage.xbx bytes. This request
  * snapshots them and uses the same real worker/completion lifetime. */
 int ssx3_native_save_device_begin_image(struct ssx3_native_save_device *,const uint16_t *,

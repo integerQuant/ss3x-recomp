@@ -42,7 +42,7 @@ struct ssx3_native_save_manager {
  struct ssx3_native_save_result io_result;
  struct ssx3_native_save_creation creation;
  struct ssx3_native_save_result creation_result;
- unsigned creation_active;
+ unsigned creation_active,conversion_active;
  unsigned deletion_pending,deletion_slot;
  unsigned cancel_requested;
  int deletion_error;

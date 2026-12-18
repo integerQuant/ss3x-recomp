@@ -3,6 +3,7 @@
 #include "services/saves/save_device.h"
 #include "platform/common/install.h"
 #include "services/saves/save_manager.h"
+#include "services/saves/save_container.h"
 #include "services/saves/save_context_base.h"
 #include "frontend/startup/owner.h"
 #include "frontend/ui/locale.h"
@@ -899,9 +900,9 @@ int ssx3_test_local_storage(const char *media)
   CHECK(!ssx3_native_save_device_begin_data(d,name,SSX3_SAVE_STORE_DATA,suffix,data,sizeof data,NULL,NULL));
   CHECK(ssx3_native_save_device_folder_url(d,url,sizeof url)==EBUSY);
   CHECK(ssx3_native_save_device_write_blocks(d,name,sizeof data,&needed)==EBUSY);
-  CHECK(!finish_write_stage(d)&&!wait_result(d,&r)&&!r.native_error&&r.signature_valid&&!memcmp(suffix,"SSN1",4));
+  CHECK(!finish_write_stage(d)&&!wait_result(d,&r)&&!r.native_error&&r.signature_valid&&!memcmp(suffix,"SSN2",4));
  }
- CHECK(!ssx3_test_save_read(host.saves,slot,"Data.ssx.bak2",0,&first,1,0)&&first==1);
+ CHECK(!ssx3_test_save_read(host.saves,slot,"Save.ss3x.bak2",0,&first,1,0)&&first==1);
  CHECK(!ssx3_native_save_device_begin_data(d,name,SSX3_SAVE_STORE_DATA,suffix,readback,sizeof readback,NULL,NULL));
  CHECK(ssx3_native_save_device_set_replays(d,1)==EBUSY);
  CHECK(!ssx3_native_save_device_cancel(d,&accepted)&&accepted);
@@ -916,7 +917,7 @@ int ssx3_test_local_storage(const char *media)
  CHECK(!ssx3_native_save_device_set_replays(d,0));
  for(int corrupt=0;corrupt<2;corrupt++){
   if(corrupt){
-   CHECK(!ssx3_test_save_write(host.saves,slot,"Data.ssx",0,&first,1,SSX3_SAVE_OPEN_EXISTING));
+   CHECK(!ssx3_test_save_write(host.saves,slot,"Save.ss3x",0,&first,1,SSX3_SAVE_OPEN_EXISTING));
    data[0]=first;
   }
   struct fixture_progress state={.device=d,.expected=data,.total=sizeof data};
@@ -928,6 +929,40 @@ int ssx3_test_local_storage(const char *media)
  }
  CHECK(!ssx3_native_save_device_delete_profile(d,name));
  CHECK(!ssx3_test_recovered(host.saves,slot));
+ {
+  unsigned char legacy[sizeof data+20],meta[64],token[20];
+  size_t meta_size=ssx3_native_save_metadata(name,0,meta,sizeof meta);
+  CHECK(meta_size&&meta_size<=sizeof meta);
+  memcpy(legacy,data,sizeof data);
+  CHECK(!ssx3_native_save_local_signature(data,sizeof data,token));
+  memcpy(legacy+sizeof data,token,20);
+  CHECK(!ssx3_test_mkdir(host.saves,NULL,slot));
+  CHECK(!ssx3_test_save_write(host.saves,slot,"SaveMeta.xbx",0,meta,meta_size,SSX3_SAVE_CREATE_NEW));
+  CHECK(!ssx3_test_save_write(host.saves,slot,"Data.ssx",0,legacy,sizeof legacy,SSX3_SAVE_CREATE_NEW));
+  struct ssx3_native_save_entry_files old={0},now={0};
+  CHECK(!ssx3_native_save_device_inspect(d,slot,&old)&&!old.modern);
+  CHECK(!ssx3_native_save_device_begin_data(d,name,SSX3_SAVE_LOAD_DATA,suffix,readback,sizeof readback,NULL,NULL));
+  CHECK(!ssx3_native_save_device_admit_read(d,sizeof readback)&&!wait_result(d,&r));
+  CHECK(r.legacy_port&&r.signature_valid&&!memcmp(readback,data,sizeof data)&&!memcmp(token,suffix,20));
+  suffix[5]^=1;
+  CHECK(!ssx3_native_save_device_begin_conversion(d,name,suffix,sizeof data));
+  CHECK(!wait_result(d,&r)&&r.native_error==ESTALE&&!r.published);
+  CHECK(!ssx3_native_save_device_inspect(d,slot,&now)&&!now.modern);
+  CHECK(!ssx3_native_save_device_begin_conversion(d,name,token,sizeof data));
+  CHECK(!wait_result(d,&r)&&!r.native_error&&r.published&&r.signature_valid&&r.header_bytes==SSX3_SAVE_TRAILER_BYTES);
+  CHECK(!ssx3_native_save_device_inspect(d,slot,&now)&&now.modern&&now.last_write_time==old.last_write_time);
+  CHECK(!ssx3_test_save_read(host.saves,slot,"Data.ssx",0,readback,sizeof readback,0)&&!memcmp(readback,data,sizeof data));
+  CHECK(!ssx3_native_save_device_begin_conversion(d,name,token,sizeof data));
+  CHECK(!wait_result(d,&r)&&r.native_error==EEXIST&&!r.published);
+  CHECK(!ssx3_native_save_device_begin_data(d,name,SSX3_SAVE_LOAD_DATA,suffix,readback,sizeof readback,NULL,NULL));
+  CHECK(!ssx3_native_save_device_admit_read(d,sizeof readback)&&!wait_result(d,&r)&&r.signature_valid&&!r.legacy_port);
+  CHECK(!memcmp(readback,data,sizeof data)&&!memcmp(suffix,"SSN2",4));
+  first=(unsigned char)(old.last_write_time^1u);
+  CHECK(!ssx3_test_save_write(host.saves,slot,"Save.ss3x",sizeof data+16,&first,1,SSX3_SAVE_OPEN_EXISTING));
+  CHECK(!ssx3_native_save_device_begin_data(d,name,SSX3_SAVE_LOAD_DATA,suffix,readback,sizeof readback,NULL,NULL));
+  CHECK(!ssx3_native_save_device_admit_read(d,sizeof readback)&&!wait_result(d,&r)&&r.signature_checked&&!r.signature_valid);
+  CHECK(!ssx3_native_save_device_delete_profile(d,name));
+ }
  CHECK(host.autosave&&host.manual_slots==SSX3_MANUAL_SLOTS);
  {
   struct ssx3_native_save_manager manager={0};
@@ -938,6 +973,8 @@ int ssx3_test_local_storage(const char *media)
   for(unsigned n=SSX3_MANUAL_SLOTS;n;n--){
    profile[5]='0'+n/10;profile[6]='0'+n%10;
    CHECK(!ssx3_native_save_device_create_profile(d,profile,&created)&&created);
+   CHECK(!ssx3_native_save_device_begin_data(d,profile,SSX3_SAVE_STORE_DATA,suffix,data,sizeof data,NULL,NULL));
+   CHECK(!finish_write_stage(d)&&!wait_result(d,&r)&&r.published);
   }
   CHECK(!ssx3_native_save_device_create_profile(d,ssx3_autosave_name,&created)&&created);
   CHECK(!ssx3_native_save_device_begin_data(d,ssx3_autosave_name,SSX3_SAVE_STORE_DATA,suffix,data,sizeof data,NULL,NULL));
@@ -962,6 +999,15 @@ int ssx3_test_local_storage(const char *media)
   CHECK(ssx3_save_context_device_display(&context,0,text,64,&native)&&!native&&text[4]=='G'&&text[5]=='B');
   manager.free_blocks[0]=6;
   CHECK(ssx3_save_context_device_display(&context,0,text,64,&native)&&!native&&text[5]=='K'&&text[6]=='B');
+ }
+ {
+  unsigned char meta[64];
+  size_t bytes=ssx3_native_save_metadata(ssx3_autosave_name,0,meta,sizeof meta);
+  CHECK(bytes&&bytes<=sizeof meta);
+  CHECK(!ssx3_test_mkdir(host.saves,NULL,"duplicate"));
+  CHECK(!ssx3_test_save_write(host.saves,"duplicate","SaveMeta.xbx",0,meta,bytes,SSX3_SAVE_CREATE_NEW));
+  CHECK(!ssx3_native_save_device_begin_data(d,ssx3_autosave_name,SSX3_SAVE_LOAD_DATA,suffix,readback,sizeof readback,NULL,NULL));
+  CHECK(!wait_result(d,&r)&&r.native_error==EEXIST&&!r.payload_bytes);
  }
  CHECK(!ssx3_native_save_device_close(&d));
 cleanup:

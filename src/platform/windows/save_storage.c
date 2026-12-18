@@ -1,6 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include "platform/windows/path.h"
 #include "services/saves/save_publication.h"
+#include "services/saves/save_container.h"
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -450,7 +451,7 @@ int ssx3_save_finish(struct ssx3_native_save_file **slot, const char *temp, cons
   if (!e && publish) {
     wchar_t *path = NULL;
     e = replacement_path(file->directory->handle, name, &path);
-    if (!e) e = ssx3_windows_rename(file->handle, path, 1);
+    if (!e) e = ssx3_windows_rename(file->handle, path, publish != SSX3_SAVE_PUBLISH_NEW);
     if (!e) {
       file->pending[0] = 0;
       *published = 1;
@@ -464,6 +465,6 @@ int ssx3_save_finish(struct ssx3_native_save_file **slot, const char *temp, cons
 int ssx3_native_save_file_publish(struct ssx3_native_save_file **slot, const char *temp,
     const char *name, unsigned backups, int publish, unsigned *published) {
   if (!slot || !*slot || !temp || !name || !published || backups > 32 || !(*slot)->pending[0] ||
-      strcmp(temp, (*slot)->pending) || (strcmp(name, "Data.ssx") && strcmp(name, "SaveImage.xbx"))) return EINVAL;
+      strcmp(temp, (*slot)->pending) || (strcmp(name, SSX3_SAVE_CONTAINER_NAME) && strcmp(name, "Data.ssx") && strcmp(name, "SaveImage.xbx"))) return EINVAL;
   return ssx3_save_publish(slot, (*slot)->directory, temp, name, backups, publish, published);
 }

@@ -3,6 +3,7 @@
 #include "services/numeric/renderer_numeric.h"
 #include "services/saves/save_creation.h"
 #include "services/saves/save_storage.h"
+#include "services/saves/save_container.h"
 #include "services/startup/startup.h"
 #include <errno.h>
 #include <openssl/rand.h>
@@ -31,7 +32,8 @@ static void create(struct ssx3_native_save_device *device, unsigned kind) {
   }
   if (owner.result.native_error) fprintf(stderr, "Creation error %d for kind %u\n", owner.result.native_error, kind);
   REQUIRE(!owner.result.native_error && !owner.result.short_io && owner.created);
-  REQUIRE(owner.result.payload_bytes && owner.result.published == ssx3_native_save_device_local(device));
+  REQUIRE(!owner.result.published);
+  REQUIRE(ssx3_native_save_device_local(device) ? !owner.result.payload_bytes : owner.result.payload_bytes != 0);
   REQUIRE(!ssx3_native_save_creation_close(&owner));
 }
 
@@ -66,9 +68,9 @@ static void write_payload(struct ssx3_native_save_device *device, unsigned value
   struct ssx3_native_save_result result = store(device, value, 0);
   if (result.native_error) fprintf(stderr, "Write error %d for version %u\n", result.native_error, value);
   REQUIRE(!result.native_error && !result.short_io && !result.consumer_cancelled);
-  REQUIRE(result.signature_valid && result.payload_bytes == sizeof payload && result.header_bytes == 20);
+  REQUIRE(result.signature_valid && result.payload_bytes == sizeof payload && result.header_bytes == (ssx3_native_save_device_local(device) ? SSX3_SAVE_TRAILER_BYTES : 20));
   REQUIRE(result.published == ssx3_native_save_device_local(device));
-  if (result.published) REQUIRE(!memcmp(footer, "SSN1", 4));
+  if (result.published) REQUIRE(!memcmp(footer, "SSN2", 4));
 }
 
 static int progress(void *context, size_t offset, const void *data, size_t length) {
@@ -97,15 +99,15 @@ static void read_payload(struct ssx3_native_save_device *device, unsigned value,
   REQUIRE(!ssx3_native_save_device_retire(device, &result));
   REQUIRE(!ssx3_native_save_device_set_read_progress(device, NULL, NULL));
   REQUIRE(!result.native_error && !result.short_io && result.signature_checked && result.signature_valid == valid);
-  REQUIRE(received == sizeof loaded && result.header_bytes == 20);
+  REQUIRE(received == sizeof loaded && result.header_bytes == (ssx3_native_save_device_local(device) ? SSX3_SAVE_TRAILER_BYTES : 20));
   if (valid) for (size_t i = 0; i < sizeof loaded; ++i) REQUIRE(loaded[i] == value);
 }
 
 static int inspect(void *context, const uint16_t *name, const char *slot,
                    const struct ssx3_native_save_entry_files *entry) {
   REQUIRE(!memcmp(name, profile, sizeof profile) && strlen(slot) < 128 && !*(char *)context);
-  REQUIRE(entry->last_write_time && entry->metadata_regular && entry->image_regular && entry->image_size);
-  REQUIRE(entry->data_regular && entry->data_size == sizeof payload + 20);
+  REQUIRE(entry->last_write_time && entry->modern && !entry->metadata_present && !entry->image_present);
+  REQUIRE(entry->data_regular && entry->data_size == sizeof payload + SSX3_SAVE_TRAILER_BYTES);
   strcpy(context, slot);
   return 0;
 }
@@ -124,11 +126,16 @@ static void exercise(struct ssx3_host_install *host) {
   for (unsigned i = 1; i <= 5; ++i) write_payload(device, i);
   REQUIRE(!ssx3_native_save_device_enumerate_inspected(device, inspect, slot) && *slot);
   REQUIRE(!ssx3_native_save_device_write_blocks(device, profile, sizeof payload, &blocks));
-  REQUIRE(blocks == ssx3_native_save_staging_blocks(sizeof payload, sizeof payload + 20, 5));
+  REQUIRE(blocks == ssx3_native_save_staging_blocks(sizeof payload + SSX3_SAVE_TRAILER_BYTES - 20, sizeof payload + SSX3_SAVE_TRAILER_BYTES, 5));
   struct ssx3_native_save_directory *root = NULL, *dir = NULL, *blocked = NULL;
   int created = 0;
   REQUIRE(!ssx3_native_save_directory_open(&root, host->saves));
   REQUIRE(!ssx3_native_save_directory_child(&dir, root, slot, 0, &created));
+  unsigned regular = 0;
+  uint64_t size = 0;
+  REQUIRE(ssx3_native_save_directory_inspect_file(dir, "SaveImage.xbx", &regular, &size) == ENOENT);
+  REQUIRE(ssx3_native_save_directory_inspect_file(dir, "SaveMeta.xbx", &regular, &size) == ENOENT);
+  REQUIRE(ssx3_native_save_directory_inspect_file(dir, "Data.ssx", &regular, &size) == ENOENT);
   REQUIRE(ssx3_native_save_directory_close(&root) == EBUSY);
 #ifdef _WIN32
   REQUIRE(ssx3_native_save_directory_child(&blocked, root, "CON.txt", 1, &created) == EINVAL);
@@ -138,12 +145,12 @@ static void exercise(struct ssx3_host_install *host) {
   alias[0] = 's';
   REQUIRE(ssx3_native_save_directory_child(&blocked, root, alias, 1, &created) == EILSEQ);
 #endif
-  REQUIRE(!ssx3_native_save_directory_child(&blocked, dir, "Data.ssx.bak5", 1, &created) && created);
+  REQUIRE(!ssx3_native_save_directory_child(&blocked, dir, "Save.ss3x.bak5", 1, &created) && created);
   REQUIRE(!ssx3_native_save_directory_close(&blocked));
   struct ssx3_native_save_result result = store(device, 6, 0);
   REQUIRE(result.native_error && !result.published && !result.consumer_cancelled);
   read_payload(device, 5, 1);
-  REQUIRE(!ssx3_native_save_directory_remove(dir, "Data.ssx.bak5", 1));
+  REQUIRE(!ssx3_native_save_directory_remove(dir, "Save.ss3x.bak5", 1));
   write_payload(device, 6);
   write_payload(device, 7);
   result = store(device, 8, 1);
@@ -153,12 +160,12 @@ static void exercise(struct ssx3_host_install *host) {
   unsigned effects;
   size_t done;
   unsigned char byte;
-  REQUIRE(!ssx3_native_save_file_open(&file, dir, "Data.ssx.bak5", SSX3_SAVE_READ,
+  REQUIRE(!ssx3_native_save_file_open(&file, dir, "Save.ss3x.bak5", SSX3_SAVE_READ,
                                       SSX3_SAVE_OPEN_EXISTING, &effects));
   REQUIRE(!ssx3_native_save_file_read(file, 0, &byte, 1, &done) && done == 1 && byte == 2);
   REQUIRE(!ssx3_native_save_file_read(file, UINT64_C(1)<<32, &byte, 1, &done) && !done);
   REQUIRE(!ssx3_native_save_file_close(&file));
-  REQUIRE(!ssx3_native_save_file_open(&file, dir, "Data.ssx", SSX3_SAVE_WRITE,
+  REQUIRE(!ssx3_native_save_file_open(&file, dir, "Save.ss3x", SSX3_SAVE_WRITE,
                                       SSX3_SAVE_OPEN_EXISTING, &effects));
   byte = 9;
   REQUIRE(!ssx3_native_save_file_write(file, 0, &byte, 1, &done) && done == 1);

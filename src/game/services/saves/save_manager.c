@@ -7,6 +7,8 @@
 #include "services/game/game_services.h"
 #include "frontend/ui/locale.h"
 #include "frontend/ui/first_state_context.h"
+#include "services/saves/save_container.h"
+#include <stdio.h>
 #include <errno.h>
 #include <limits.h>
 #include <string.h>
@@ -206,10 +208,17 @@ int ssx3_native_save_manager_set_total_size(struct ssx3_native_save_manager *m,u
  m->payload_size=bytes;m->total_size=bytes;return 0;
 }
 struct scan_call {struct ssx3_native_save_manager *manager;const uint16_t *filter;int replay_order;};
-static int complete_entry(const struct ssx3_native_save_entry_files *files)
+static uint64_t payload_length(const struct ssx3_native_save_entry_files *files)
 {
- return files->metadata_present&&files->metadata_regular&&files->image_present&&files->image_regular&&
-  files->image_size<=0x1000&&files->data_present&&files->data_regular&&files->data_size>=20;
+ unsigned suffix=files->modern?SSX3_SAVE_TRAILER_BYTES:20;
+ return files->data_size>=suffix?files->data_size-suffix:0;
+}
+static int complete_entry(const struct ssx3_native_save_entry_files *files,int local)
+{
+ if(files->modern)return files->data_present&&files->data_regular&&files->data_size>=SSX3_SAVE_TRAILER_BYTES;
+ return files->metadata_present&&files->metadata_regular&&
+  (local||(files->image_present&&files->image_regular&&files->image_size<=0x1000))&&
+  files->data_present&&files->data_regular&&files->data_size>=20;
 }
 static int scan_entry(void *opaque,const uint16_t *name,const char *directory,const struct ssx3_native_save_entry_files *files)
 {
@@ -243,8 +252,8 @@ static int scan_entry(void *opaque,const uint16_t *name,const char *directory,co
  int error=wide_copy(entry->name,sizeof entry->name/sizeof *entry->name,name);if(error)return error;
  size_t n=strlen(directory);if(n>=sizeof entry->directory)return ENAMETOOLONG;
  memcpy(entry->directory,directory,n+1);entry->files=*files;entry->present=1;
- entry->valid=complete_entry(files)&&
-  (m->kind==SSX3_SAVE_MANAGER_REPLAY?ssx3_replay_payload_valid(files->data_size-20):files->data_size-20==m->payload_size);
+ entry->valid=complete_entry(files,ssx3_native_save_device_local(m->device))&&
+  (m->kind==SSX3_SAVE_MANAGER_REPLAY?ssx3_replay_payload_valid(payload_length(files)):payload_length(files)==m->payload_size);
  ++m->entry_count;return 0;
 }
 int ssx3_native_save_manager_scan_filter(struct ssx3_native_save_manager *m,const uint16_t *filter)
@@ -373,12 +382,12 @@ static int begin_io(struct ssx3_native_save_manager *m,unsigned slot,unsigned pr
  if(write&&!writable_slot(m,slot))return EINVAL;
  if(write&&!m->transaction_active)return ENOTSUP;
  if(!write&&m->kind==SSX3_SAVE_MANAGER_REPLAY&&m->callbacks_installed){
-  uint64_t file=m->entries[slot].files.data_size;
-  if(file<20||!ssx3_replay_payload_valid(file-20))return EILSEQ;
-  m->payload_size=m->total_size=(uint32_t)(file-20);
+  uint64_t bytes=payload_length(&m->entries[slot].files);
+  if(!ssx3_replay_payload_valid(bytes))return EILSEQ;
+  m->payload_size=m->total_size=(uint32_t)bytes;
  }
  m->selected=slot;m->profile=profile;m->io_write=(unsigned)write;m->io_cancelled=m->write_final_done=0;
- m->timer=write?0xb4:0x78;
+ m->timer=ssx3_native_save_device_local(m->device)?0:write?0xb4:0x78;
  int error=0;
  if(!m->callbacks_installed){m->event=write?0x11:0x20;return 0;}
  int okay=write?ssx3_autoload_context_begin_write(m->context,m->kind,profile,&error):
@@ -410,10 +419,32 @@ static int manager_retire_wait(struct ssx3_native_save_manager *m,struct ssx3_na
  if(cleanup&&error!=EBUSY&&error!=EAGAIN&&error&&!m->retirement.cleanup_error)m->retirement.cleanup_error=error;
  *out=m->retirement;return error?error:EBUSY;
 }
+static int finish_conversion(struct ssx3_native_save_manager *m,int cancel)
+{
+ struct ssx3_native_save_result result={0};
+ struct ssx3_native_save_retirement child={0};
+ if(cancel){
+  int accepted=0,e=ssx3_native_save_device_cancel(m->device,&accepted);
+  if(e)return e;
+ }else{
+  int done=0,e=ssx3_native_save_device_poll(m->device,&done,&result);
+  if(e||!done)return e;
+ }
+ int error=ssx3_native_save_device_retire_continue(m->device,&result,&child);
+ if(!child.completed)return error?error:EBUSY;
+ m->conversion_active=0;
+ if(!cancel&&(result.native_error||result.short_io||!result.published||!result.signature_valid))
+  fprintf(stderr,"Previous save retained. Conversion failed (error %d)\n",result.native_error?result.native_error:EIO);
+ return child.cleanup_error;
+}
 int ssx3_native_save_manager_cancel_continue(struct ssx3_native_save_manager *m,struct ssx3_native_save_retirement *out)
 {
  if(!out)return EINVAL;*out=(struct ssx3_native_save_retirement){0};if(!m||!m->context)return EINVAL;
  manager_retire_child(m,m->native_error,0);m->cancel_requested=1;m->deletion_pending=0;
+ if(m->conversion_active){
+  int e=finish_conversion(m,1);
+  if(e)return manager_retire_wait(m,out,e,1);
+ }
  if(m->creation_active){struct ssx3_native_save_creation_retirement child={0};int e=ssx3_native_save_creation_cancel_continue(&m->creation,&child);
   manager_retire_child(m,child.operation_error,child.cleanup_error);
   if(!child.completed)return manager_retire_wait(m,out,e,0);
@@ -459,6 +490,10 @@ int ssx3_native_save_manager_retire_context_continue(struct ssx3_native_save_man
  if(!m->context){*out=m->retirement;out->completed=1;return out->cleanup_error;}
  if(m->dispatch_depth)return manager_retire_wait(m,out,EBUSY,0);
  m->retiring=1;m->deletion_pending=0;
+ if(m->conversion_active){
+  int e=finish_conversion(m,1);
+  if(e)return manager_retire_wait(m,out,e,1);
+ }
  if(m->creation_active){struct ssx3_native_save_creation_retirement child={0};int e=ssx3_native_save_creation_retire_continue(&m->creation,&child);
   manager_retire_child(m,child.operation_error,child.cleanup_error);
   if(!child.completed)return manager_retire_wait(m,out,e,0);m->creation_active=0;
@@ -669,7 +704,7 @@ int ssx3_native_save_manager_dispatch(struct ssx3_native_save_manager *m,unsigne
   if(event==0x0e&&m->applied_device==0&&ssx3_native_save_device_mounted(m->device,0)){
    error=ssx3_native_save_device_require_integrity(m->device);if(error){okay=0;break;}}
   m->dialog_operation=1;m->deletion_error=0;m->deletion_slot=m->selected;m->deletion_pending=1;
-  if(event==0x19)m->timer=60;break;
+  if(event==0x19)m->timer=ssx3_native_save_device_local(m->device)?0:60;break;
  case 0x0f:{
   if(manager_busy(m)){error=EBUSY;okay=0;break;}
   if(!m->creation_name[0]){error=EINVAL;okay=0;break;}
@@ -683,7 +718,7 @@ int ssx3_native_save_manager_dispatch(struct ssx3_native_save_manager *m,unsigne
   break;
  }
  case 0x11:case 0x20:
-  if(!m->callbacks_installed){m->timer=event==0x11?0xb4:0x78;break;}
+  if(!m->callbacks_installed){m->timer=ssx3_native_save_device_local(m->device)?0:event==0x11?0xb4:0x78;break;}
   --m->dispatch_depth;return begin_io(m,m->selected,m->profile,event==0x11);
  case 0x1f:
   if(m->selected>=ssx3_save_manager_limit(m)||!m->entries[m->selected].name[0]||m->entries[m->selected].no_capacity){error=EINVAL;okay=0;break;}
@@ -756,6 +791,11 @@ int ssx3_native_save_manager_update(struct ssx3_native_save_manager *m)
  if(!m||!m->context)return EINVAL;
  if(m->retiring)return EBUSY;
  if(m->cancel_requested)return ECANCELED;
+ if(m->conversion_active){
+  int error=finish_conversion(m,0);
+  if(error)return save_error(m,error);
+  if(m->conversion_active)return 0;
+ }
  if(m->mode==0&&m->event==1)return 0;
  if(m->deletion_pending){
   const uint16_t *old=m->entries[m->deletion_slot].name;
@@ -982,12 +1022,12 @@ int ssx3_native_save_manager_update(struct ssx3_native_save_manager *m)
     if(replay&&old->present&&old->valid&&old->name[0]){
      struct ssx3_native_save_entry_files actual={0};
      e=ssx3_native_save_device_inspect(m->device,old->directory,&actual);
-     if(e||!complete_entry(&actual)||
-        actual.data_size!=old->files.data_size||actual.last_write_time!=old->files.last_write_time||
-        !ssx3_replay_payload_valid(actual.data_size-20))
+     if(e||!complete_entry(&actual,local)||
+        actual.modern!=old->files.modern||actual.data_size!=old->files.data_size||actual.last_write_time!=old->files.last_write_time||
+        !ssx3_replay_payload_valid(payload_length(&actual)))
       return ssx3_native_save_manager_dispatch(m,0x14);
      if(!local){
-      uint64_t released=ssx3_native_save_required_blocks((int32_t)(actual.data_size-20));
+      uint64_t released=ssx3_native_save_required_blocks((int32_t)(payload_length(&actual)));
       needed=needed>released?needed-released:0;
      }
     }
@@ -1093,7 +1133,13 @@ int ssx3_native_save_manager_update(struct ssx3_native_save_manager *m)
   unsigned status=m->device_status[m->applied_device];
   if(status==1)return ssx3_native_save_manager_dispatch(m,4);
   if(status)return ssx3_native_save_manager_dispatch(m,0x1c);
-  if(m->event==0x19)return ssx3_native_save_manager_dispatch(m,0x1a);
+  if(m->event==0x19){
+   if(ssx3_native_save_device_local(m->device)){
+    int e=ssx3_native_save_manager_refresh_capacity(m,m->applied_device);
+    if(e)return e;
+   }
+   return ssx3_native_save_manager_dispatch(m,0x1a);
+  }
   if(m->timer>0){
    int error=ssx3_native_save_manager_refresh_capacity(m,m->applied_device);if(error)return error;
    --m->timer;return 0;
@@ -1200,6 +1246,12 @@ int ssx3_native_save_manager_update(struct ssx3_native_save_manager *m)
   error=ssx3_native_save_manager_dispatch(m,0x24);
   if(error)return error;
   return 0;
+ }
+ if(result.legacy_port&&!m->io_cancelled&&!m->cancel_requested){
+  const unsigned char *token=m->kind==SSX3_SAVE_MANAGER_REPLAY?m->context->stream.signature:m->context->signature;
+  int e=ssx3_native_save_device_begin_conversion(m->device,m->read_name,token,result.payload_bytes);
+  if(!e)m->conversion_active=1;
+  else fprintf(stderr,"Previous save retained. Conversion could not start (error %d)\n",e);
  }
  return ssx3_native_save_manager_dispatch(m,0x21);
 }

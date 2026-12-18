@@ -1,4 +1,5 @@
 #include "services/saves/autosave.h"
+#include "services/saves/save_container.h"
 #include "services/saves/game_save_encode.h"
 #include "services/saves/save_manager.h"
 #include "services/game/game_services_internal.h"
@@ -15,7 +16,6 @@
 
 struct ssx3_autosave {
  struct ssx3_native_save_device *device;
- struct ssx3_native_save_creation creation;
  unsigned char pending[SSX3_GAME_SAVE_PROFILE_BYTES],signature[20];
  unsigned queued,writing,finalizing;
  int error;
@@ -55,10 +55,11 @@ void ssx3_autosave_request(struct ssx3_native_first_state_process *p)
 }
 static int begin(struct ssx3_native_first_state_process *p,struct ssx3_autosave *a)
 {
- unsigned char signature[20];
- int e=ssx3_native_save_local_signature(a->pending,sizeof a->pending,signature);
+ struct ssx3_save_trailer trailer;
+ int e=ssx3_save_trailer_build(&trailer,ssx3_autosave_name,a->pending,sizeof a->pending,0);
  if(e)return e;
- if(!memcmp(signature,p->last_autosave,sizeof signature)){a->queued=0;return 0;}
+ ssx3_save_trailer_token(&trailer,a->signature);
+ if(!memcmp(a->signature,p->last_autosave,sizeof a->signature)){a->queued=0;return 0;}
  e=ssx3_native_save_device_open(&a->device,p->save_dir_fd);
  if(e)return e;
  if(!ssx3_native_save_device_local(a->device))return ENODEV;
@@ -67,26 +68,18 @@ static int begin(struct ssx3_native_first_state_process *p,struct ssx3_autosave 
  if(!e)e=ssx3_native_save_device_write_blocks(a->device,ssx3_autosave_name,sizeof a->pending,&required);
  if(e)return e;
  if(ssx3_native_save_available_blocks(unit,available)<required)return ENOSPC;
- return ssx3_native_save_creation_begin(&a->creation,p->files,a->device,ssx3_autosave_name,SSX3_SAVE_MANAGER_PROFILE);
+ int created=0;
+ e=ssx3_native_save_device_create_profile(a->device,ssx3_autosave_name,&created);
+ if(!e)e=ssx3_native_save_device_begin_data(a->device,ssx3_autosave_name,SSX3_SAVE_STORE_DATA,
+    a->signature,a->pending,sizeof a->pending,NULL,NULL);
+ if(!e){a->queued=0;a->writing=1;}
+ return e;
 }
 static int advance(struct ssx3_native_first_state_process *p,struct ssx3_autosave *a)
 {
  if(!a->device)return begin(p,a);
  struct ssx3_native_save_result result={0};
  int done=0,e;
- if(a->creation.phase){
-  e=ssx3_native_save_creation_update(&a->creation,&done);
-  if(e||!done)return e;
-  result=a->creation.result;
-  e=ssx3_native_save_creation_close(&a->creation);
-  if(e)return e;
-  if(result.native_error)return result.native_error;
-  if(result.short_io||result.consumer_cancelled||!result.published)return EIO;
-  e=ssx3_native_save_device_begin_data(a->device,ssx3_autosave_name,SSX3_SAVE_STORE_DATA,
-    a->signature,a->pending,sizeof a->pending,NULL,NULL);
-  if(!e){a->queued=0;a->writing=1;}
-  return e;
- }
  if(!a->finalizing){
   int ready=0;
   e=ssx3_native_save_device_poll_write_stage(a->device,&ready,&done,&result);
@@ -105,7 +98,7 @@ static int advance(struct ssx3_native_first_state_process *p,struct ssx3_autosav
  a->writing=a->finalizing=0;
  if(result.native_error)return result.native_error;
  if(result.short_io||result.consumer_cancelled||!result.published||!result.signature_checked||
-    !result.signature_valid||result.payload_bytes!=sizeof a->pending||result.header_bytes!=20)return EIO;
+    !result.signature_valid||result.payload_bytes!=sizeof a->pending||result.header_bytes!=SSX3_SAVE_TRAILER_BYTES)return EIO;
  memcpy(p->last_autosave,a->signature,sizeof a->signature);
  return 0;
 }
@@ -115,13 +108,8 @@ void ssx3_autosave_update(struct ssx3_native_first_state_process *p)
  if(!a)return;
  if(!a->error){
   a->error=advance(p,a);
-  if(!a->error&&(a->creation.phase||a->writing))return;
+  if(!a->error&&a->writing)return;
   if(a->error&&!a->writing)a->queued=0;
- }
- if(a->creation.phase){
-  struct ssx3_native_save_creation_retirement r;
-  ssx3_native_save_creation_retire_continue(&a->creation,&r);
-  if(!r.completed)return;
  }
  if(a->device){
   if(a->writing&&ssx3_native_save_device_busy(a->device)){
@@ -146,10 +134,6 @@ int ssx3_autosave_drain(struct ssx3_native_first_state_process *p)
   if(!ssx3_native_file_is_designated_actor(p->files))return EPERM;
   ssx3_autosave_update(p);
   if(!p->autosave)break;
-  if(p->autosave->creation.load){
-   int e=0;
-   if(!ssx3_native_file_pump_actor(p->files,&e))return e?e:EIO;
-  }
   SDL_Delay(1);
  }
  return 0;

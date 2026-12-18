@@ -67,7 +67,8 @@ Keep detailed behavior and evidence limits in the linked system notes.
 
 - [x] N1 — Import the USA disc once and load a private game package without console files. Both import paths passed offline verification.
 - [x] N2 — Implement host time, language, audio, display selection, controller mappings and portable settings in native startup. Support independent startup and font overrides.
-- [ ] N3 — **Partial.** Native storage and signed Replay checks passed separately. Explicit migration between save formats remains open.
+- [ ] N3 — **Partial.** Signed storage retains its original contract. Explicit import of authentic signed saves into local storage remains open.
+- [x] N3a — [Default to a single local file and convert accepted port loads](behavior/Save%20and%20playback%20fixes.md#local-save-conversion). Linux checked startup, manual creation, slot 32, options, both Replay sizes, restart and retained originals. Component checks covered cancellation, backups and all 32 slots.
 - [ ] N4 — **Open.** Qualify desktop and Deck startup, presentation, remastered artwork, settings, saves, Replay and input in game.
 - [x] N4a — [Remix v0](host/Native%20installation.md#remix-v0) launch selection and prebuilt UI, font and sky pack compiled. Source mappings and PNG fallback passed offline checks. In-game acceptance stays under N4.
 - [x] N4b — Captured [Remix frontend](host/Native%20installation.md#remix-v0) through event selection at 1280 × 960.
@@ -210,7 +211,7 @@ Details: [Replay](replay/Replay.md), [contract](replay/Replay%20contract.md), [a
 - [ ] R5 — **Partial:** timeline/highlights, controls/music, cameras, save/playback UI, native file loading, Original conversion, module snapshots, actor/Roller/Rails backing and cache lifetimes. Whole-service runtime acceptance remains open.
 - [ ] R6 — **Partial:** two recorded 92-actor lifetimes retain scoped restore evidence; full UI/file, signed save/load, gameplay and host-close variants remain unqualified.
 - [x] R6a — Bind [numbered Replay saves](behavior/Save%20and%20playback%20fixes.md#numbered-replay-saves) to the same folder through signed transfer. Both builds and isolated storage checks passed.
-- [ ] R6b — Qualify the real menu, icon, overwrite, cancellation and reload with disposable saves. Preserve genuine saves and investigate interrupted replacement.
+- [ ] R6b — Qualify the real menu, signed preview, overwrite, cancellation and reload with disposable saves. Preserve genuine saves and investigate interrupted replacement.
 - [ ] R6c — **Partial.** [Replay replacement and backup space](behavior/Save%20and%20playback%20fixes.md#save-space-and-free-more-blocks) checked before writing. Qualify low-space refusal and recovery with backups enabled and disabled.
 - [ ] R6d — **Partial.** [Extended Replay validation](behavior/Save%20and%20playback%20fixes.md#extended-replay-validation) passed isolated storage checks. Verify a rejected file leaves live state untouched and the next load succeeds. Check Save Failed and retry after [capture rejection](behavior/Save%20and%20playback%20fixes.md#timed-replay-loading).
 
