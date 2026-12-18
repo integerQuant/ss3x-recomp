@@ -46,6 +46,41 @@ match. Hold the camera, physics and display
 settings fixed. Check the Steam limiter independently before attributing
 the difference to Gamescope or changing synchronization.
 
+## Local Gamescope comparison
+
+The Linux host ran Snow Jam with Zoe in Single Event using the same optimized
+Debug executable and Remix in each pass. Headless Sway and Gamescope 3.17.1
+reported a 90 Hz output at 1280 × 800. Each run used FIFO, a 90 FPS game
+limit, 90 Hz physics, Maximum terrain, 16× anisotropy and no AA. The controller
+stayed neutral during racing. Opponent positions and music varied.
+
+The table covers the first 30 seconds from the live race marker.
+[Presentation time](../../../src/runtime/vulkan/present.c) measures
+`vkQueuePresentKHR` alone. The interval is between accepted calls.
+GPU activity comes from the game's DRM client.
+
+| Headless display | Gamescope Vulkan layer | Gamescope limiter | Mean presentation time | Longest interval | GPU busy |
+| --- | --- | --- | ---: | ---: | ---: |
+| Sway, Xwayland | Off | — | 0.014 ms | 11.152 ms | 9.6% |
+| Gamescope | On | 90 FPS | 0.162 ms | 11.411 ms | 10.1% |
+| Gamescope | On | Off | 0.162 ms | 11.286 ms | 9.9% |
+| Gamescope, Xwayland | Off | Off | 0.014 ms | 11.175 ms | 9.9% |
+
+Each pass accepted 900 presentations in a ten-second intro sample, 270 in
+the countdown and 2,700 in the first 30 seconds of racing. All four reached
+course segment 49 at 30 seconds. The game recorded zero missed deadlines in
+these intervals. The Vulkan layer added about 0.15 ms per call. With the
+layer active, game loop waits rose to 1.2–1.4 ms per frame and frame clock
+waits fell from 7.9 to 6.2–6.4 ms. Changing only the Gamescope limiter had
+little effect in this sample.
+
+The Ryzen 7 5700X and Radeon RX 9060 XT had substantial headroom. Each
+configuration ran once. Headless timing covers application submissions and
+excludes physical scanout and Steam integration. The Deck slowdown remains
+open. A matched Gaming Mode check should trace the opening with and without
+the Gamescope Vulkan layer and compare application intervals to Gamescope
+delivery before changing defaults.
+
 ## Snow Jam at 1080p with SSAA
 
 Classic Single Event ran under headless Gamescope on Linux with the
