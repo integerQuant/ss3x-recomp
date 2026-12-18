@@ -274,6 +274,7 @@ struct ssx3_vk_runtime_pipeline_cache {
  struct draw_descriptor_slot descriptors[DRAW_OBJECT_POOL_LIMIT];
  struct draw_framebuffer_slot framebuffers[FRAMEBUFFER_CACHE_LIMIT];
  struct ssx3_vk_runtime_draw_batch *batch_pool_owner;
+ VkCommandBuffer tail_commands;
  VkDescriptorPool batch_descriptor_pool;
  struct batch_descriptor_list batch_layouts[BATCH_DESCRIPTOR_KINDS];
  struct batch_descriptor batch_sets[BATCH_DESCRIPTOR_CAPACITY];
@@ -404,6 +405,10 @@ enum ssx3_vk_status ssx3_vk_runtime_pipeline_cache_close(struct ssx3_vk_context*
  for(unsigned i=0;i<DRAW_OBJECT_POOL_LIMIT;i++)if(p->descriptors[i].leased)return SSX3_VK_BUSY;
  for(unsigned i=0;i<FRAMEBUFFER_CACHE_LIMIT;i++)if(p->framebuffers[i].refs)return SSX3_VK_BUSY;
  enum ssx3_vk_status st=ssx3_vk_retire_for_cleanup(c);if(st)return st;
+ if(p->tail_commands){
+  vkFreeCommandBuffers(c->device,c->command_pool,1,&p->tail_commands);
+  p->tail_commands=VK_NULL_HANDLE;
+ }
  st=ssx3_vk_buffer_close(c,&p->batch_geom_arena);if(st)return st;
  if(p->geometry)p->geometry_evictions+=p->geometry->evictions;
  free(p->geometry);p->geometry=NULL;
@@ -527,10 +532,13 @@ enum ssx3_vk_status ssx3_vk_runtime_programs_prepare(struct ssx3_vk_context *c,
  return prepare_scene_pipelines(c,cache);
 }
 #define NEW_VK(type,dest,expression,label) do {type made=VK_NULL_HANDLE;VkResult v=(expression);if(v==VK_SUCCESS)(dest)=made;enum ssx3_vk_status z=native(c,v,label);if(z)return z;}while(0)
-static int image_valid(struct ssx3_vk_context*c,struct ssx3_vk_image*i,VkFormat f,VkImageUsageFlags u){
+static int draw_image_valid(struct ssx3_vk_context*c,struct ssx3_vk_image*i,VkFormat f,VkImageUsageFlags u,int recording_tail){
  return i&&i->original_self==i&&i->owner==c&&i->owner_cookie==c->owner_cookie&&
   i->registered&&i->image&&i->view&&i->memory&&i->format==f&&i->levels&&
-  (i->usage&u)==u&&i->layout_known&&i->layout!=VK_IMAGE_LAYOUT_UNDEFINED;
+  (i->usage&u)==u&&(recording_tail||i->layout_known)&&i->layout!=VK_IMAGE_LAYOUT_UNDEFINED;
+}
+static int image_valid(struct ssx3_vk_context*c,struct ssx3_vk_image*i,VkFormat f,VkImageUsageFlags u){
+ return draw_image_valid(c,i,f,u,0);
 }
 static VkImageView color_view(const struct ssx3_vk_runtime_draw_target*t){
  return t->color_view?t->color_view:t->color->view;
@@ -1209,70 +1217,70 @@ static enum ssx3_vk_status wait_draw(struct ssx3_vk_context*c,struct ssx3_vk_run
  sampled_layouts(d,1);
  d->active=0;d->complete=1;return SSX3_VK_OK;
 }
-static void record_draw_commands(struct ssx3_vk_context*c,struct ssx3_vk_runtime_draw*d,const struct ssx3_vk_runtime_draw *previous){
+static void record_draw_commands(struct ssx3_vk_context*c,VkCommandBuffer command,struct ssx3_vk_runtime_draw*d,const struct ssx3_vk_runtime_draw *previous){
  const struct ssx3_vk_runtime_draw_request*q=&d->request,*prior=previous?&previous->request:NULL;
- if(!previous||previous->pipeline!=d->pipeline)vkCmdBindPipeline(c->command,VK_PIPELINE_BIND_POINT_GRAPHICS,d->pipeline);
+ if(!previous||previous->pipeline!=d->pipeline)vkCmdBindPipeline(command,VK_PIPELINE_BIND_POINT_GRAPHICS,d->pipeline);
  const struct ssx3_vk_dynamic_draw *cmd=&c->dynamic_draw;
  if(cmd->CullMode){
-  if(!prior||prior->cull_mode!=q->cull_mode)cmd->CullMode(c->command,q->cull_mode);
-  if(!prior||prior->front_face!=q->front_face)cmd->FrontFace(c->command,q->front_face);
-  if(!prior||prior->depth_enable!=q->depth_enable)cmd->DepthTestEnable(c->command,q->depth_enable);
-  if(!prior||prior->depth_write!=q->depth_write)cmd->DepthWriteEnable(c->command,q->depth_write);
-  if(!prior||prior->depth_func!=q->depth_func)cmd->DepthCompareOp(c->command,q->depth_func);
-  if(!prior||prior->stencil_enable!=q->stencil_enable)cmd->StencilTestEnable(c->command,q->stencil_enable);
+  if(!prior||prior->cull_mode!=q->cull_mode)cmd->CullMode(command,q->cull_mode);
+  if(!prior||prior->front_face!=q->front_face)cmd->FrontFace(command,q->front_face);
+  if(!prior||prior->depth_enable!=q->depth_enable)cmd->DepthTestEnable(command,q->depth_enable);
+  if(!prior||prior->depth_write!=q->depth_write)cmd->DepthWriteEnable(command,q->depth_write);
+  if(!prior||prior->depth_func!=q->depth_func)cmd->DepthCompareOp(command,q->depth_func);
+  if(!prior||prior->stencil_enable!=q->stencil_enable)cmd->StencilTestEnable(command,q->stencil_enable);
   if(!prior||prior->stencil.failOp!=q->stencil.failOp||prior->stencil.passOp!=q->stencil.passOp||
      prior->stencil.depthFailOp!=q->stencil.depthFailOp||prior->stencil.compareOp!=q->stencil.compareOp)
-   cmd->StencilOp(c->command,VK_STENCIL_FACE_FRONT_AND_BACK,q->stencil.failOp,q->stencil.passOp,q->stencil.depthFailOp,q->stencil.compareOp);
+   cmd->StencilOp(command,VK_STENCIL_FACE_FRONT_AND_BACK,q->stencil.failOp,q->stencil.passOp,q->stencil.depthFailOp,q->stencil.compareOp);
   if(!prior||prior->blend_enable!=q->blend_enable){
-   VkBool32 enabled=q->blend_enable;cmd->ColorBlendEnable(c->command,0,1,&enabled);
+   VkBool32 enabled=q->blend_enable;cmd->ColorBlendEnable(command,0,1,&enabled);
   }
   if(!prior||prior->blend_src!=q->blend_src||prior->blend_dst!=q->blend_dst||prior->blend_equation!=q->blend_equation){
    VkColorBlendEquationEXT eq={q->blend_src,q->blend_dst,q->blend_equation,q->blend_src,q->blend_dst,q->blend_equation};
-   cmd->ColorBlendEquation(c->command,0,1,&eq);
+   cmd->ColorBlendEquation(command,0,1,&eq);
   }
   if(!prior||prior->color_mask!=q->color_mask){
-   VkColorComponentFlags mask=q->color_mask;cmd->ColorWriteMask(c->command,0,1,&mask);
+   VkColorComponentFlags mask=q->color_mask;cmd->ColorWriteMask(command,0,1,&mask);
   }
  }
- if(!prior||memcmp(&prior->viewport,&q->viewport,sizeof q->viewport))vkCmdSetViewport(c->command,0,1,&q->viewport);
+ if(!prior||memcmp(&prior->viewport,&q->viewport,sizeof q->viewport))vkCmdSetViewport(command,0,1,&q->viewport);
  if(!prior||q->scissor_x!=prior->scissor_x||q->scissor_y!=prior->scissor_y||
     q->scissor_width!=prior->scissor_width||q->scissor_height!=prior->scissor_height){
   VkRect2D scissor={{(int32_t)q->scissor_x,(int32_t)q->scissor_y},{q->scissor_width,q->scissor_height}};
-  vkCmdSetScissor(c->command,0,1,&scissor);
+  vkCmdSetScissor(command,0,1,&scissor);
  }
  if(!prior||memcmp(q->blend_constant_rgba,prior->blend_constant_rgba,4)){
   float blend_constants[4];for(unsigned i=0;i<4;i++)blend_constants[i]=(float)q->blend_constant_rgba[i]/255.0f;
-  vkCmdSetBlendConstants(c->command,blend_constants);
+  vkCmdSetBlendConstants(command,blend_constants);
  }
  if(!prior||q->stencil.compareMask!=prior->stencil.compareMask)
-  vkCmdSetStencilCompareMask(c->command,VK_STENCIL_FACE_FRONT_AND_BACK,q->stencil.compareMask);
+  vkCmdSetStencilCompareMask(command,VK_STENCIL_FACE_FRONT_AND_BACK,q->stencil.compareMask);
  if(!prior||q->stencil.writeMask!=prior->stencil.writeMask)
-  vkCmdSetStencilWriteMask(c->command,VK_STENCIL_FACE_FRONT_AND_BACK,q->stencil.writeMask);
+  vkCmdSetStencilWriteMask(command,VK_STENCIL_FACE_FRONT_AND_BACK,q->stencil.writeMask);
  if(!prior||q->stencil.reference!=prior->stencil.reference)
-  vkCmdSetStencilReference(c->command,VK_STENCIL_FACE_FRONT_AND_BACK,q->stencil.reference);
+  vkCmdSetStencilReference(command,VK_STENCIL_FACE_FRONT_AND_BACK,q->stencil.reference);
  if(!previous||previous->vertex_buffer!=d->vertex_buffer){
-  VkDeviceSize offset=0;vkCmdBindVertexBuffers(c->command,0,1,&d->vertex_buffer->buffer,&offset);
+  VkDeviceSize offset=0;vkCmdBindVertexBuffers(command,0,1,&d->vertex_buffer->buffer,&offset);
  }else if(c->profiling_enabled&&d->cache&&d->cache->vertex_binds_saved<UINT64_MAX)++d->cache->vertex_binds_saved;
  if(color_material(q)&&(!previous||previous->layout!=d->layout||
     memcmp(q->operands,prior->operands,sizeof q->operands)||memcmp(q->fog_color,prior->fog_color,sizeof q->fog_color))){
   struct ssx3_material_push pc={0};
   for(unsigned i=0;i<SSX3_MAT_OPERAND_COUNT;i++){pc.operands[i*3]=q->operands[i].source;pc.operands[i*3+1]=q->operands[i].alpha;pc.operands[i*3+2]=q->operands[i].mapping;}
   memcpy(pc.fog,q->fog_color,sizeof pc.fog);
-  vkCmdPushConstants(c->command,d->layout,VK_SHADER_STAGE_FRAGMENT_BIT,0,sizeof pc,&pc);
+  vkCmdPushConstants(command,d->layout,VK_SHADER_STAGE_FRAGMENT_BIT,0,sizeof pc,&pc);
  }
  if(d->descriptor&&(!previous||previous->layout!=d->layout||previous->descriptor!=d->descriptor||
     previous->uniform_offset!=d->uniform_offset||previous->semantic_offset!=d->semantic_offset)){
   uint32_t offsets[2]={(uint32_t)d->uniform_offset,(uint32_t)d->semantic_offset};
-  vkCmdBindDescriptorSets(c->command,VK_PIPELINE_BIND_POINT_GRAPHICS,d->layout,0,1,&d->descriptor,d->semantic_buffer?2u:1u,offsets);
+  vkCmdBindDescriptorSets(command,VK_PIPELINE_BIND_POINT_GRAPHICS,d->layout,0,1,&d->descriptor,d->semantic_buffer?2u:1u,offsets);
  }
- if(d->visibility_pool)vkCmdBeginQuery(c->command,d->visibility_pool,d->visibility_index,VK_QUERY_CONTROL_PRECISE_BIT);
+ if(d->visibility_pool)vkCmdBeginQuery(command,d->visibility_pool,d->visibility_index,VK_QUERY_CONTROL_PRECISE_BIT);
  if(q->index_count){
   if(!previous||previous->index_buffer!=d->index_buffer)
-   vkCmdBindIndexBuffer(c->command,d->index_buffer->buffer,0,VK_INDEX_TYPE_UINT16);
+   vkCmdBindIndexBuffer(command,d->index_buffer->buffer,0,VK_INDEX_TYPE_UINT16);
   else if(c->profiling_enabled&&d->cache&&d->cache->index_binds_saved<UINT64_MAX)++d->cache->index_binds_saved;
-  vkCmdDrawIndexed(c->command,q->index_count,1,(uint32_t)(d->index_offset/sizeof(uint16_t)),(int32_t)d->first_vertex,0);
- }else vkCmdDraw(c->command,q->vertex_count,1,d->first_vertex,0);
- if(d->visibility_pool)vkCmdEndQuery(c->command,d->visibility_pool,d->visibility_index);
+  vkCmdDrawIndexed(command,q->index_count,1,(uint32_t)(d->index_offset/sizeof(uint16_t)),(int32_t)d->first_vertex,0);
+ }else vkCmdDraw(command,q->vertex_count,1,d->first_vertex,0);
+ if(d->visibility_pool)vkCmdEndQuery(command,d->visibility_pool,d->visibility_index);
 }
 static enum ssx3_vk_status record_draw_body(struct ssx3_vk_context*c,struct ssx3_vk_runtime_draw*d,
  VkImageLayout color_before,VkImageLayout depth_before,const VkImageLayout texture_before[3]){
@@ -1328,7 +1336,7 @@ static enum ssx3_vk_status record_draw_body(struct ssx3_vk_context*c,struct ssx3
  VkRenderPassBeginInfo begin={.sType=VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,.renderPass=d->pass,
   .framebuffer=d->framebuffer,.renderArea={{0,0},{q->width,q->height}}};
  vkCmdBeginRenderPass(c->command,&begin,VK_SUBPASS_CONTENTS_INLINE);
- record_draw_commands(c,d,NULL);
+ record_draw_commands(c,c->command,d,NULL);
  vkCmdEndRenderPass(c->command);
  if(q->source_readback){
   struct ssx3_vk_image *read_color=ssx3_vk_image_resolved(d->target.color),*read_depth=ssx3_vk_image_resolved(d->target.depth);
@@ -1371,10 +1379,20 @@ static enum ssx3_vk_status request_refuse(struct ssx3_vk_context *c,const struct
   (unsigned)q->min_filter,(unsigned)q->mag_filter,(unsigned)q->mip_filter,q->depth_enable,q->depth_write,q->measure_visibility,q->defer_submit);
  return profile_refuse(c,detail);
 }
+static enum ssx3_vk_status draw_write(struct ssx3_vk_context *c,struct ssx3_vk_buffer *buffer,
+ VkDeviceSize offset,const void *data,size_t bytes,unsigned recording_tail)
+{
+ if(!recording_tail)return ssx3_vk_buffer_write(c,buffer,offset,data,bytes);
+ if(buffer->owner!=c||buffer->owner_cookie!=c->owner_cookie||buffer->original_self!=buffer||!buffer->mapped||
+    !(buffer->properties&VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)||bytes>buffer->size||offset>buffer->size-bytes)
+  return SSX3_VK_ARGUMENT;
+ memcpy((unsigned char *)buffer->mapped+offset,data,bytes);
+ return SSX3_VK_OK;
+}
 static enum ssx3_vk_status upload_geometry(struct ssx3_vk_context *c,struct ssx3_vk_runtime_pipeline_cache *p,
- const void *data,size_t bytes,size_t alignment,VkDeviceSize *offset,unsigned *in_arena){
+ const void *data,size_t bytes,size_t alignment,VkDeviceSize *offset,unsigned *in_arena,unsigned recording_tail){
  int hit;
- struct ssx3_geometry_entry *entry=ssx3_geometry_lookup(p->geometry,data,bytes,alignment,&hit);
+ struct ssx3_geometry_entry *entry=ssx3_geometry_lookup(recording_tail?NULL:p->geometry,data,bytes,alignment,&hit);
  if(entry){
   if(hit){p->geometry_hits++;p->geometry_saved+=bytes;}
   else{
@@ -1388,19 +1406,19 @@ static enum ssx3_vk_status upload_geometry(struct ssx3_vk_context *c,struct ssx3
  if(bytes>p->batch_geom_arena.size||pos>p->batch_geom_arena.size-bytes){
   p->batch_geom_grow=1;return SSX3_VK_OK;
  }
- enum ssx3_vk_status st=ssx3_vk_buffer_write(c,&p->batch_geom_arena,pos,data,bytes);if(st)return st;
+ enum ssx3_vk_status st=draw_write(c,&p->batch_geom_arena,pos,data,bytes,recording_tail);if(st)return st;
  p->geometry_transient+=bytes;p->batch_geom_used=pos+bytes;*offset=pos;*in_arena=1;
  return SSX3_VK_OK;
 }
 static enum ssx3_vk_status runtime_draw_prepare(struct ssx3_vk_context*c,
  struct ssx3_vk_runtime_pipeline_cache **cache_slot,struct ssx3_vk_runtime_draw**out,const struct ssx3_vk_runtime_draw_target*t,
  const struct ssx3_vk_runtime_draw_request*q,VkFramebuffer shared_fb,
- struct ssx3_vk_runtime_draw *prealloc_draw,unsigned use_batch_pool){
+ struct ssx3_vk_runtime_draw *prealloc_draw,unsigned use_batch_pool,unsigned recording_tail){
  unsigned sample_mask;
  if(!c||c->original_self!=c||!c->owner_cookie||!c->device||!out||*out||!t||!request_valid(q,&sample_mask))return SSX3_VK_ARGUMENT;
  if(!pthread_equal(c->creator,pthread_self()))return SSX3_VK_THREAD;
  if(c->device_lost)return SSX3_VK_DEVICE_LOST;
- if(c->closing||c->command_state!=SSX3_VK_IDLE||c->submission_in_use)return SSX3_VK_BUSY;
+ if(c->closing||(!recording_tail&&(c->command_state!=SSX3_VK_IDLE||c->submission_in_use)))return SSX3_VK_BUSY;
  if(q->measure_visibility&&!c->enabled_features.occlusionQueryPrecise)return request_refuse(c,q,"precise occlusion queries unavailable");
  struct ssx3_vk_runtime_pipeline_cache *cached_props=(cache_slot&&*cache_slot&&pipeline_cache_owner(c,*cache_slot))?*cache_slot:NULL;
  if(cached_props&&!cached_props->format_checks_ready){
@@ -1425,14 +1443,14 @@ static enum ssx3_vk_status runtime_draw_prepare(struct ssx3_vk_context*c,
     q->viewport.x<limits->viewportBoundsRange[0]||q->viewport.y<limits->viewportBoundsRange[0]||
     (double)q->viewport.x+q->viewport.width>limits->viewportBoundsRange[1]||
     (double)q->viewport.y+q->viewport.height>limits->viewportBoundsRange[1])return request_refuse(c,q,"viewport exceeds device bounds");
- int color_valid=image_valid(c,t->color,VK_FORMAT_R8G8B8A8_UNORM,VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT);
- int depth_valid=!t->depth||(color_valid&&image_valid(c,t->depth,VK_FORMAT_D32_SFLOAT_S8_UINT,VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT));
+ int color_valid=draw_image_valid(c,t->color,VK_FORMAT_R8G8B8A8_UNORM,VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,recording_tail);
+ int depth_valid=!t->depth||(color_valid&&draw_image_valid(c,t->depth,VK_FORMAT_D32_SFLOAT_S8_UINT,VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,recording_tail));
  if(color_valid&&t->color->samples!=VK_SAMPLE_COUNT_1_BIT){
   uint32_t mask=0;enum ssx3_vk_status ms=ssx3_vk_msaa_capabilities(c,&mask);
   if(ms)return ms;
   unsigned count=t->color->samples==VK_SAMPLE_COUNT_2_BIT?2u:t->color->samples==VK_SAMPLE_COUNT_4_BIT?4u:0u;
-  if(!count||!(mask&(1u<<count))||!t->color->resolve||!image_valid(c,t->color->resolve,VK_FORMAT_R8G8B8A8_UNORM,VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT)||t->color->resolve->samples!=VK_SAMPLE_COUNT_1_BIT||t->color->resolve->width!=q->width||t->color->resolve->height!=q->height||t->color_level||(t->color_view&&t->color_view!=t->color->view)||
-   (t->depth&&(!t->depth->resolve||t->depth->samples!=t->color->samples||!image_valid(c,t->depth->resolve,VK_FORMAT_D32_SFLOAT_S8_UINT,VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT)||t->depth->resolve->samples!=VK_SAMPLE_COUNT_1_BIT||t->depth->resolve->width!=q->width||t->depth->resolve->height!=q->height)))return request_refuse(c,q,"multisample attachments or resolve unsupported");
+  if(!count||!(mask&(1u<<count))||!t->color->resolve||!draw_image_valid(c,t->color->resolve,VK_FORMAT_R8G8B8A8_UNORM,VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,recording_tail)||t->color->resolve->samples!=VK_SAMPLE_COUNT_1_BIT||t->color->resolve->width!=q->width||t->color->resolve->height!=q->height||t->color_level||(t->color_view&&t->color_view!=t->color->view)||
+   (t->depth&&(!t->depth->resolve||t->depth->samples!=t->color->samples||!draw_image_valid(c,t->depth->resolve,VK_FORMAT_D32_SFLOAT_S8_UINT,VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,recording_tail)||t->depth->resolve->samples!=VK_SAMPLE_COUNT_1_BIT||t->depth->resolve->width!=q->width||t->depth->resolve->height!=q->height)))return request_refuse(c,q,"multisample attachments or resolve unsupported");
  }else if(t->depth&&t->depth->samples!=VK_SAMPLE_COUNT_1_BIT)return request_refuse(c,q,"attachment sample counts differ");
  if(!color_valid||
     (t->depth&&(!depth_valid||t->depth->levels!=1))||
@@ -1447,7 +1465,7 @@ static enum ssx3_vk_status runtime_draw_prepare(struct ssx3_vk_context*c,
  }
  for(unsigned i=0;i<3;i++)if(sample_mask&(1u<<i)){
   struct ssx3_vk_image *image=sample_image(t,i);
-  if(!image_valid(c,image,VK_FORMAT_R8G8B8A8_UNORM,VK_IMAGE_USAGE_SAMPLED_BIT)||image==t->color||image==t->depth||image==t->color->resolve||(t->depth&&image==t->depth->resolve)){
+  if(!draw_image_valid(c,image,VK_FORMAT_R8G8B8A8_UNORM,VK_IMAGE_USAGE_SAMPLED_BIT,recording_tail)||image==t->color||image==t->depth||image==t->color->resolve||(t->depth&&image==t->depth->resolve)){
    char detail[256];snprintf(detail,sizeof detail,
     "sample invalid layout=%u stage=%u exists=%d same_color=%d same_depth=%d format=%u usage=%u known=%u value=%u registered=%u",
     (unsigned)q->vertex_layout,i,image!=NULL,image==t->color,image==t->depth,image?(unsigned)image->format:0,
@@ -1477,7 +1495,8 @@ static enum ssx3_vk_status runtime_draw_prepare(struct ssx3_vk_context*c,
  else{d=calloc(1,sizeof *d);if(!d)return SSX3_VK_NOMEM;}
  d->sample_mask=sample_mask;
  d->slot=out;d->context=c;d->cookie=c->owner_cookie;d->target=*t;d->request=*q;d->request.vertices=NULL;d->request.indices=NULL;d->request.glyph_uniforms=NULL;d->request.sphere_uniforms=NULL;d->request.grid_uniforms=NULL;d->request.mesh_uniforms=NULL;d->request.mesh_secondary_uniforms=NULL;d->request.patch_uniforms=NULL;d->request.particle_track_uniforms=NULL;d->request.weather_uniforms=NULL;d->request.particle_color_uniforms=NULL;d->request.wrapped_point_uniforms=NULL;d->request.animated_point_uniforms=NULL;d->request.mesh_strip_uniforms=NULL;d->request.indexed_strip_uniforms=NULL;d->request.shader_viewport=NULL;*out=d;
- enum ssx3_vk_status st=ssx3_vk_child_open(c);if(st)return st;d->registered=1;
+ enum ssx3_vk_status st;
+ if(!recording_tail){st=ssx3_vk_child_open(c);if(st)return st;d->registered=1;}
  st=pipeline_cache_get(c,cache_slot,&d->cache);if(st)return st;
  if(q->measure_visibility){
   VkQueryPoolCreateInfo query={.sType=VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO,
@@ -1493,10 +1512,11 @@ static enum ssx3_vk_status runtime_draw_prepare(struct ssx3_vk_context*c,
  size_t bytes=(size_t)q->vertex_count*stride;
  d->vertex_bytes=bytes;
  if(use_batch_pool&&d->cache&&d->cache->batch_geom_arena.mapped){
-  st=upload_geometry(c,d->cache,q->vertices,bytes,stride,&d->vertex_offset,&d->vertex_from_arena);if(st)return st;
+  st=upload_geometry(c,d->cache,q->vertices,bytes,stride,&d->vertex_offset,&d->vertex_from_arena,recording_tail);if(st)return st;
   if(d->vertex_from_arena){d->vertex_buffer=&d->cache->batch_geom_arena;d->first_vertex=(uint32_t)(d->vertex_offset/stride);}
  }
  if(!d->vertex_from_arena){
+   if(recording_tail)return SSX3_VK_BUSY;
   if(use_batch_pool&&c->geometry_arena_fallbacks<UINT64_MAX)c->geometry_arena_fallbacks++;
   d->vertex_buffer=&d->vertices;
   if(d->cache&&bytes<=VERTEX_POOL_MAX_BUFFER){
@@ -1523,10 +1543,11 @@ static enum ssx3_vk_status runtime_draw_prepare(struct ssx3_vk_context*c,
   size_t index_bytes=(size_t)q->index_count*sizeof(uint16_t);
   d->index_bytes=index_bytes;
   if(use_batch_pool&&d->cache&&d->cache->batch_geom_arena.mapped){
-   st=upload_geometry(c,d->cache,q->indices,index_bytes,4,&d->index_offset,&d->index_from_arena);if(st)return st;
+   st=upload_geometry(c,d->cache,q->indices,index_bytes,4,&d->index_offset,&d->index_from_arena,recording_tail);if(st)return st;
    if(d->index_from_arena)d->index_buffer=&d->cache->batch_geom_arena;
   }
   if(!d->index_from_arena){
+   if(recording_tail)return SSX3_VK_BUSY;
    if(use_batch_pool&&c->geometry_arena_fallbacks<UINT64_MAX)c->geometry_arena_fallbacks++;
    d->index_buffer=&d->indices;
    if(d->cache&&index_bytes<=VERTEX_POOL_MAX_BUFFER){
@@ -1580,6 +1601,7 @@ static enum ssx3_vk_status runtime_draw_prepare(struct ssx3_vk_context*c,
    }else d->cache->batch_uniform_grow=1;
   }
   if(!d->uniform_from_arena){
+   if(recording_tail)return SSX3_VK_BUSY;
    if(use_batch_pool&&c->uniform_arena_fallbacks<UINT64_MAX)c->uniform_arena_fallbacks++;
    d->uniform_buffer=&d->uniforms;
    if(d->cache)for(unsigned i=0;i<VERTEX_POOL_LIMIT;i++){
@@ -1594,7 +1616,7 @@ static enum ssx3_vk_status runtime_draw_prepare(struct ssx3_vk_context*c,
   }
   if(!reuse){
    d->uniform_bytes=sizeof snapshot;
-   st=ssx3_vk_buffer_write(c,d->uniform_buffer,d->uniform_offset,&snapshot,sizeof snapshot);if(st)return st;
+   st=draw_write(c,d->uniform_buffer,d->uniform_offset,&snapshot,sizeof snapshot,recording_tail);if(st)return st;
    if(d->uniform_from_arena){
     memcpy(&d->cache->batch_uniform_snapshot,&snapshot,sizeof snapshot);
     d->cache->batch_uniform_offset=d->uniform_offset;d->cache->batch_uniform_valid=1;
@@ -1620,6 +1642,7 @@ static enum ssx3_vk_status runtime_draw_prepare(struct ssx3_vk_context*c,
    }else d->cache->batch_uniform_grow=1;
   }
   if(!d->semantic_from_arena){
+   if(recording_tail)return SSX3_VK_BUSY;
    if(use_batch_pool&&c->uniform_arena_fallbacks<UINT64_MAX)c->uniform_arena_fallbacks++;
    d->semantic_buffer=&d->semantic_uniforms;
    if(d->cache)for(unsigned i=0;i<VERTEX_POOL_LIMIT;i++){
@@ -1637,7 +1660,7 @@ static enum ssx3_vk_status runtime_draw_prepare(struct ssx3_vk_context*c,
   }
   if(!reuse){
    d->semantic_bytes=size;
-   st=ssx3_vk_buffer_write(c,d->semantic_buffer,d->semantic_offset,data,size);if(st)return st;
+   st=draw_write(c,d->semantic_buffer,d->semantic_offset,data,size,recording_tail);if(st)return st;
    if(slot&&d->semantic_from_arena){
     memcpy(slot->bytes,data,size);slot->offset=d->semantic_offset;slot->size=size;
    }
@@ -1663,7 +1686,7 @@ static enum ssx3_vk_status runtime_draw_prepare(struct ssx3_vk_context*c,
 static enum ssx3_vk_status runtime_draw_begin(struct ssx3_vk_context*c,struct ssx3_vk_runtime_pipeline_cache**cache,
  struct ssx3_vk_runtime_draw**out,const struct ssx3_vk_runtime_draw_target*t,const struct ssx3_vk_runtime_draw_request*q){
  if(q&&q->defer_submit)return SSX3_VK_PROFILE;
- enum ssx3_vk_status st=runtime_draw_prepare(c,cache,out,t,q,VK_NULL_HANDLE,NULL,0);
+ enum ssx3_vk_status st=runtime_draw_prepare(c,cache,out,t,q,VK_NULL_HANDLE,NULL,0,0);
  return st?st:record_draw(c,*out);
 }
 enum ssx3_vk_status ssx3_vk_runtime_draw_begin(struct ssx3_vk_context*c,struct ssx3_vk_runtime_draw**out,
@@ -1841,7 +1864,7 @@ struct ssx3_vk_runtime_draw_batch {
  struct ssx3_vk_runtime_draw *draw[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT];
  struct batch_samples *samples;
  unsigned count,registered,state,command_owned,texture_used,owns_batch_pool;
- unsigned clear_color,shadow_count;
+ unsigned clear_color,shadow_count,scene_first,tail_count,tail_ready,tail_active,tail_fault;
  struct shadow_pass shadows[SSX3_VK_SHADOW_PASS_LIMIT];
  VkClearColorValue clear_value;
  uint64_t attempt,submission;
@@ -1867,7 +1890,7 @@ static enum ssx3_vk_status collect_batch_samples(struct ssx3_vk_context *c,struc
  struct batch_samples *s=*store;b->samples=s;
  s->count=0;
  if(!++s->stamp){memset(s->slots,0,sizeof s->slots);s->stamp=1;}
- for(unsigned i=0;i<b->count;i++){
+ for(unsigned i=b->scene_first;i<b->count;i++){
   const struct ssx3_vk_runtime_draw *d=b->draw[i];
   for(unsigned j=0;j<3;j++)if(d->sample_mask&(1u<<j)){
    struct ssx3_vk_image *image=sample_image(&d->target,j);
@@ -1896,6 +1919,13 @@ static void batch_sampled_layouts(struct ssx3_vk_runtime_draw_batch*b,unsigned k
  }
 }
 
+static void set_batch_target(struct ssx3_vk_runtime_draw_batch *b,const struct ssx3_vk_runtime_draw_target *t)
+{
+ b->target=*t;
+ b->color_image=t->color->image;b->color_view=color_view(t);
+ if(t->depth){b->depth_image=t->depth->image;b->depth_view=t->depth->view;}
+ for(unsigned i=0;i<3;i++){struct ssx3_vk_image *image=sample_image(t,i);if(image){b->texture_images[i]=image->image;b->texture_views[i]=image->view;}}
+}
 enum ssx3_vk_status ssx3_vk_runtime_draw_batch_open(struct ssx3_vk_context*c,
  struct ssx3_vk_runtime_pipeline_cache **cache_slot,struct ssx3_vk_runtime_draw_batch**out,const struct ssx3_vk_runtime_draw_target*t){
  if(!c||c->original_self!=c||!c->owner_cookie||!out||*out||!t||!t->color)return SSX3_VK_ARGUMENT;
@@ -1904,10 +1934,7 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_batch_open(struct ssx3_vk_context*c,
  if(c->closing||c->command_state!=SSX3_VK_IDLE||c->submission_in_use)return SSX3_VK_BUSY;
  struct ssx3_vk_runtime_draw_batch*b=calloc(1,sizeof *b);if(!b)return SSX3_VK_NOMEM;
  enum ssx3_vk_status st=ssx3_vk_child_open(c);if(st){free(b);return st;}
- b->slot=out;b->context=c;b->cookie=c->owner_cookie;b->cache_slot=cache_slot;b->registered=1;b->target=*t;
- b->color_image=t->color->image;b->color_view=color_view(t);
- if(t->depth){b->depth_image=t->depth->image;b->depth_view=t->depth->view;}
- for(unsigned i=0;i<3;i++){struct ssx3_vk_image *image=sample_image(t,i);if(image){b->texture_images[i]=image->image;b->texture_views[i]=image->view;}}
+ b->slot=out;b->context=c;b->cookie=c->owner_cookie;b->cache_slot=cache_slot;b->registered=1;set_batch_target(b,t);
  st=pipeline_cache_get(c,cache_slot,&b->cache);
  if(st){(void)ssx3_vk_child_close(c);free(b);return st;}
  if(b->cache&&!b->cache->batch_pool_owner){
@@ -1952,17 +1979,22 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_batch_open(struct ssx3_vk_context*c,
  }
  *out=b;return SSX3_VK_OK;
 }
+enum batch_part { DRAW_PASS, SHADOW_PASS, SCENE_AFTER_SHADOWS };
 static enum ssx3_vk_status batch_append_draw(struct ssx3_vk_context*c,
- struct ssx3_vk_runtime_draw_batch*b,const struct ssx3_vk_runtime_draw_target*t,const struct ssx3_vk_runtime_draw_request*q,unsigned shadow,const uint8_t *clear){
+ struct ssx3_vk_runtime_draw_batch*b,const struct ssx3_vk_runtime_draw_target*t,const struct ssx3_vk_runtime_draw_request*q,enum batch_part part,const uint8_t *clear){
  if(!batch_owner(c,b)||!t||!q)return SSX3_VK_ARGUMENT;
  if(!pthread_equal(c->creator,pthread_self()))return SSX3_VK_THREAD;
- if(b->state!=BATCH_PREPARED||!batch_images(b))return SSX3_VK_BUSY;
- unsigned first=0;
- if(shadow){
+ if(b->state!=BATCH_PREPARED||b->tail_active||!batch_images(b))return SSX3_VK_BUSY;
+ unsigned first=b->scene_first;
+ if(part==SCENE_AFTER_SHADOWS){
+  if(!b->shadow_count||first||!t->color||!t->depth||t->color_level||clear)return SSX3_VK_ARGUMENT;
+  for(unsigned j=0;j<b->shadow_count;j++)if(b->shadows[j].image==t->color->image)return SSX3_VK_ARGUMENT;
+  first=b->count;
+ }else if(part==SHADOW_PASS){
   if(!t->color||t->depth||t->color_level||t->color->resolve||t->color->samples!=VK_SAMPLE_COUNT_1_BIT||
      t->texture||t->lightmap||t->reflection||q->measure_visibility||q->vertex_layout!=SSX3_VK_VERTEX_MESH_SECONDARY||
      q->fragment_kind!=SSX3_VK_FRAGMENT_MESH_SECONDARY||ssx3_vk_runtime_sample_mask(q)||
-     b->clear_color||b->target.depth||b->target.color_level)return SSX3_VK_ARGUMENT;
+     b->clear_color||b->scene_first||b->target.depth||b->target.color_level)return SSX3_VK_ARGUMENT;
   if(clear){
    if(b->shadow_count>=SSX3_VK_SHADOW_PASS_LIMIT)return SSX3_VK_LIMIT;
    if(!b->shadow_count&&(b->count||t->color!=b->target.color||color_view(t)!=b->color_view))return SSX3_VK_ARGUMENT;
@@ -1974,13 +2006,13 @@ static enum ssx3_vk_status batch_append_draw(struct ssx3_vk_context*c,
    if(pass->color!=t->color||pass->view!=color_view(t))return SSX3_VK_ARGUMENT;
    first=pass->first;
   }
- }else if(b->shadow_count||t->color!=b->target.color||t->depth!=b->target.depth||color_view(t)!=b->color_view||t->color_level!=b->target.color_level)return SSX3_VK_ARGUMENT;
+ }else if((b->shadow_count&&!b->scene_first)||t->color!=b->target.color||t->depth!=b->target.depth||color_view(t)!=b->color_view||t->color_level!=b->target.color_level)return SSX3_VK_ARGUMENT;
  if(b->count>=SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT)return SSX3_VK_LIMIT;
  if(q->source_readback||q->defer_submit!=1u)return profile_refuse(c,"batched draw requires deferred submission without source readback");
  unsigned i=b->count;
  VkFramebuffer shared_fb=i>first?b->draw[first]->framebuffer:VK_NULL_HANDLE;
  struct ssx3_vk_runtime_draw *prealloc=(b->owns_batch_pool&&b->cache&&b->cache->batch_draw_slots)?&b->cache->batch_draw_slots[i]:NULL;
- enum ssx3_vk_status st=runtime_draw_prepare(c,b->cache_slot,&b->draw[i],t,q,shared_fb,prealloc,b->owns_batch_pool);
+ enum ssx3_vk_status st=runtime_draw_prepare(c,b->cache_slot,&b->draw[i],t,q,shared_fb,prealloc,b->owns_batch_pool,0);
  if(st){
   if(b->draw[i]){
    enum ssx3_vk_status cleanup=ssx3_vk_runtime_draw_close(c,&b->draw[i]);
@@ -1994,6 +2026,7 @@ static enum ssx3_vk_status batch_append_draw(struct ssx3_vk_context*c,
   if(d->from_batch_descriptor_pool&&d->uniform_from_arena&&d->entry)
    b->cache->batch_descriptors[d->descriptor_bucket]=d;
  }
+ if(part==SCENE_AFTER_SHADOWS){set_batch_target(b,t);b->scene_first=first;}
  if(clear){
   struct shadow_pass *pass=&b->shadows[b->shadow_count++];
   pass->first=i;pass->color=t->color;pass->image=t->color->image;pass->view=color_view(t);
@@ -2003,11 +2036,15 @@ static enum ssx3_vk_status batch_append_draw(struct ssx3_vk_context*c,
 }
 enum ssx3_vk_status ssx3_vk_runtime_draw_batch_append_shadow(struct ssx3_vk_context*c,
  struct ssx3_vk_runtime_draw_batch*b,const struct ssx3_vk_runtime_draw_target*t,const struct ssx3_vk_runtime_draw_request*q,const uint8_t clear[4]){
- return batch_append_draw(c,b,t,q,1,clear);
+ return batch_append_draw(c,b,t,q,SHADOW_PASS,clear);
+}
+enum ssx3_vk_status ssx3_vk_runtime_draw_batch_append_scene(struct ssx3_vk_context*c,
+ struct ssx3_vk_runtime_draw_batch*b,const struct ssx3_vk_runtime_draw_target*t,const struct ssx3_vk_runtime_draw_request*q){
+ return batch_append_draw(c,b,t,q,SCENE_AFTER_SHADOWS,NULL);
 }
 enum ssx3_vk_status ssx3_vk_runtime_draw_batch_append_target(struct ssx3_vk_context*c,
  struct ssx3_vk_runtime_draw_batch*b,const struct ssx3_vk_runtime_draw_target*t,const struct ssx3_vk_runtime_draw_request*q){
- return batch_append_draw(c,b,t,q,0,NULL);
+ return batch_append_draw(c,b,t,q,DRAW_PASS,NULL);
 }
 enum ssx3_vk_status ssx3_vk_runtime_draw_batch_append(struct ssx3_vk_context*c,
  struct ssx3_vk_runtime_draw_batch*b,const struct ssx3_vk_runtime_draw_request*q){
@@ -2023,6 +2060,78 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_batch_clear_color(struct ssx3_vk_contex
     b->target.color->samples!=VK_SAMPLE_COUNT_1_BIT)return SSX3_VK_ARGUMENT;
  for(unsigned i=0;i<4;i++)b->clear_value.float32[i]=rgba[i]/255.0f;
  b->clear_color=1;return SSX3_VK_OK;
+}
+static enum ssx3_vk_status record_tail(struct ssx3_vk_context *c,struct ssx3_vk_runtime_draw_batch *b)
+{
+ struct ssx3_vk_runtime_pipeline_cache *cache=b->cache;
+ if(!cache->tail_commands){
+  VkCommandBufferAllocateInfo alloc={.sType=VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
+   .commandPool=c->command_pool,.level=VK_COMMAND_BUFFER_LEVEL_SECONDARY,.commandBufferCount=1};
+  VkCommandBuffer command=VK_NULL_HANDLE;
+  VkResult v=vkAllocateCommandBuffers(c->device,&alloc,&command);
+  if(v!=VK_SUCCESS)return native(c,v,"vkAllocateCommandBuffers/tail");
+  cache->tail_commands=command;
+ }
+ VkCommandBuffer command=cache->tail_commands;
+ struct ssx3_vk_runtime_draw *first=b->draw[b->count];
+ VkCommandBufferInheritanceInfo inherit={.sType=VK_STRUCTURE_TYPE_COMMAND_BUFFER_INHERITANCE_INFO,
+  .renderPass=first->pass,.framebuffer=first->framebuffer};
+ VkCommandBufferBeginInfo begin={.sType=VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
+  .flags=VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT|VK_COMMAND_BUFFER_USAGE_RENDER_PASS_CONTINUE_BIT,
+  .pInheritanceInfo=&inherit};
+ VkResult v=vkBeginCommandBuffer(command,&begin);
+ if(v!=VK_SUCCESS)return native(c,v,"vkBeginCommandBuffer/tail");
+ for(unsigned i=b->count;i<b->count+b->tail_count;i++)
+  record_draw_commands(c,command,b->draw[i],i>b->count?b->draw[i-1]:NULL);
+ v=vkEndCommandBuffer(command);
+ if(v!=VK_SUCCESS)return native(c,v,"vkEndCommandBuffer/tail");
+ b->tail_ready=1;
+ return SSX3_VK_OK;
+}
+enum ssx3_vk_status ssx3_vk_runtime_draw_batch_stage_tail(struct ssx3_vk_context *c,
+ struct ssx3_vk_runtime_draw_batch *b,const struct ssx3_vk_runtime_draw_target *t,
+ const struct ssx3_vk_runtime_draw_request *q,unsigned last)
+{
+ if(!batch_owner(c,b)||!t||!q||last>1)return SSX3_VK_ARGUMENT;
+ if(!pthread_equal(c->creator,pthread_self()))return SSX3_VK_THREAD;
+ if(c->device_lost)return SSX3_VK_DEVICE_LOST;
+ struct ssx3_vk_runtime_pipeline_cache *p=b->cache;
+ if(c->closing||b->state!=BATCH_SUBMITTED||b->tail_ready||b->tail_active||b->tail_fault||
+    c->command_state!=SSX3_VK_PENDING||!c->submission_in_use||b->attempt!=c->attempted||
+    b->submission!=c->submitted||!b->owns_batch_pool||!p||p->batch_pool_owner!=b||
+    !p->batch_draw_slots||!p->batch_geom_arena.mapped||!p->batch_uniform_arena.mapped||
+    !(p->batch_geom_arena.properties&p->batch_uniform_arena.properties&VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)||
+    q->measure_visibility||q->source_readback||q->defer_submit!=1||!batch_images(b)||
+    t->color!=b->target.color||t->depth!=b->target.depth||color_view(t)!=b->color_view||
+    t->color_level!=b->target.color_level||t->color->samples!=VK_SAMPLE_COUNT_1_BIT||
+    b->count+b->tail_count>=SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT)return SSX3_VK_BUSY;
+ unsigned i=b->count+b->tail_count;
+ enum ssx3_vk_status st=runtime_draw_prepare(c,b->cache_slot,&b->draw[i],t,q,
+  b->draw[b->scene_first]->framebuffer,&p->batch_draw_slots[i],1,1);
+ if(b->draw[i])++b->tail_count;
+ if(st){b->tail_fault=1;return st;}
+ struct ssx3_vk_runtime_draw *d=b->draw[i];
+ if(d->from_batch_descriptor_pool&&d->uniform_from_arena&&d->entry)
+  p->batch_descriptors[d->descriptor_bucket]=d;
+ if(!last)return SSX3_VK_OK;
+ st=record_tail(c,b);
+ if(st)b->tail_fault=1;
+ return st;
+}
+enum ssx3_vk_status ssx3_vk_runtime_draw_batch_select_tail(struct ssx3_vk_context *c,
+ struct ssx3_vk_runtime_draw_batch *b)
+{
+ if(!batch_owner(c,b))return SSX3_VK_ARGUMENT;
+ if(!pthread_equal(c->creator,pthread_self()))return SSX3_VK_THREAD;
+ if(b->state!=BATCH_COMPLETE||!b->tail_ready||!b->tail_count||!batch_images(b)||
+    c->command_state!=SSX3_VK_IDLE||c->submission_in_use)return SSX3_VK_BUSY;
+ b->texture_used=0;
+ for(unsigned i=b->count;i<b->count+b->tail_count;i++)b->texture_used|=b->draw[i]->sample_mask;
+ b->scene_first=b->count;b->count+=b->tail_count;b->tail_count=0;
+ b->tail_active=1;b->tail_ready=0;b->shadow_count=0;b->clear_color=0;
+ b->samples=NULL;b->cache->batch_query_count=0;
+ b->attempt=b->submission=0;b->state=BATCH_PREPARED;
+ return SSX3_VK_OK;
 }
 enum ssx3_vk_status ssx3_vk_runtime_draw_batch_submit(struct ssx3_vk_context*c,
  struct ssx3_vk_runtime_draw_batch*b){
@@ -2041,7 +2150,7 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_batch_submit(struct ssx3_vk_context*c,
  enum ssx3_vk_status st=collect_batch_samples(c,b);if(st)return st;
  enum ssx3_vk_status invalidate=ssx3_native_render_image_version_invalidate(b->target.color);if(invalidate)return invalidate;
  if(b->target.depth){invalidate=ssx3_native_render_image_version_invalidate(b->target.depth);if(invalidate)return invalidate;}
- for(unsigned i=1;i<b->shadow_count;i++){
+ for(unsigned i=b->scene_first?0:1;i<b->shadow_count;i++){
   invalidate=ssx3_native_render_image_version_invalidate(b->shadows[i].color);if(invalidate)return invalidate;
  }
  VkImageLayout depth=b->target.depth?b->target.depth->layout:VK_IMAGE_LAYOUT_UNDEFINED;
@@ -2049,8 +2158,12 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_batch_submit(struct ssx3_vk_context*c,
  st=ssx3_vk_command_begin(c);
  if(st){b->state=BATCH_FAULT;return st;}
  b->state=BATCH_RECORDED;
+ unsigned shadow_reads=0;
  if(b->samples)for(unsigned i=0;i<b->samples->count;i++){
   struct ssx3_vk_image *image=b->samples->images[i];
+  unsigned j=0;
+  while(j<b->shadow_count&&b->shadows[j].color!=image)++j;
+  if(j<b->shadow_count){shadow_reads|=1u<<j;continue;}
   if(image->layout!=VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL){
    st=ssx3_vk_image_barrier(c,image,image->layout,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
     VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
@@ -2058,9 +2171,9 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_batch_submit(struct ssx3_vk_context*c,
    if(st){b->state=BATCH_FAULT;return st;}
   }
  }
- unsigned passes=b->shadow_count?b->shadow_count:1;
+ unsigned passes=b->shadow_count+(!b->shadow_count||b->scene_first);
  for(unsigned i=0;i<passes;i++){
-  struct ssx3_vk_image *color=b->shadow_count?b->shadows[i].color:b->target.color;
+  struct ssx3_vk_image *color=i<b->shadow_count?b->shadows[i].color:b->target.color;
   st=ssx3_vk_image_barrier(c,color,color->layout,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
    VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
    VK_ACCESS_MEMORY_READ_BIT|VK_ACCESS_MEMORY_WRITE_BIT,VK_ACCESS_COLOR_ATTACHMENT_READ_BIT|VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT);
@@ -2086,34 +2199,42 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_batch_submit(struct ssx3_vk_context*c,
   if(b->cache->batch_query_count)vkCmdResetQueryPool(c->command,b->cache->batch_queries,0,b->cache->batch_query_count);
  }else for(unsigned i=0;i<b->count;i++)if(b->draw[i]->visibility_pool)vkCmdResetQueryPool(c->command,b->draw[i]->visibility_pool,0,1);
  for(unsigned pass=0;pass<passes;pass++){
-  unsigned first=b->shadow_count?b->shadows[pass].first:0;
-  unsigned end=pass+1<passes?b->shadows[pass+1].first:b->count;
+  int shadow=pass<b->shadow_count;
+  unsigned first=shadow?b->shadows[pass].first:b->scene_first;
+  unsigned end=pass+1<b->shadow_count?b->shadows[pass+1].first:shadow&&b->scene_first?b->scene_first:b->count;
+  if(!shadow&&shadow_reads)for(unsigned i=0;i<b->shadow_count;i++)if(shadow_reads&(1u<<i)){
+   st=ssx3_vk_image_barrier(c,b->shadows[i].color,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+    VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+    VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,VK_ACCESS_SHADER_READ_BIT);
+   if(st){b->state=BATCH_FAULT;return st;}
+  }
   const struct ssx3_vk_runtime_draw_request *q0=&b->draw[first]->request;
   VkRenderPassBeginInfo begin={.sType=VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,.renderPass=b->draw[first]->pass,
    .framebuffer=b->draw[first]->framebuffer,.renderArea={{0,0},{q0->width,q0->height}}};
-  vkCmdBeginRenderPass(c->command,&begin,VK_SUBPASS_CONTENTS_INLINE);
-  if(b->clear_color||b->shadow_count){
+  vkCmdBeginRenderPass(c->command,&begin,b->tail_active?VK_SUBPASS_CONTENTS_SECONDARY_COMMAND_BUFFERS:VK_SUBPASS_CONTENTS_INLINE);
+  if(b->clear_color||shadow){
    VkClearAttachment attachment={.aspectMask=VK_IMAGE_ASPECT_COLOR_BIT,.colorAttachment=0,
-    .clearValue.color=b->shadow_count?b->shadows[pass].clear:b->clear_value};
+    .clearValue.color=shadow?b->shadows[pass].clear:b->clear_value};
    VkClearRect rect={.rect=begin.renderArea,.baseArrayLayer=0,.layerCount=1};
    vkCmdClearAttachments(c->command,1,&attachment,1,&rect);
   }
+  if(b->tail_active)vkCmdExecuteCommands(c->command,1,&b->cache->tail_commands);
   for(unsigned i=first;i<end;i++){
    b->draw[i]->active=1;
-   record_draw_commands(c,b->draw[i],i>first?b->draw[i-1]:NULL);
+   if(!b->tail_active)record_draw_commands(c,c->command,b->draw[i],i>first?b->draw[i-1]:NULL);
   }
   vkCmdEndRenderPass(c->command);
  }
  uint64_t before=c->attempted;st=ssx3_vk_submit_draw_batch(c);
- if(!st||c->submission_in_use)for(unsigned i=1;i<b->shadow_count;i++)b->shadows[i].color->layout_known=0;
+ if(!st||c->submission_in_use)for(unsigned i=b->scene_first?0:1;i<b->shadow_count;i++)b->shadows[i].color->layout_known=0;
  if(c->attempted!=before){b->attempt=c->attempted;
-  for(unsigned i=0;i<b->count;i++)b->draw[i]->attempt=b->attempt;}
+  for(unsigned i=b->tail_active?b->scene_first:0;i<b->count;i++)b->draw[i]->attempt=b->attempt;}
  if(st){
   if(c->submission_in_use){b->target.color->layout_known=0;if(b->target.color->resolve)b->target.color->resolve->layout_known=0;if(b->target.depth){b->target.depth->layout_known=0;if(b->target.depth->resolve)b->target.depth->resolve->layout_known=0;}batch_sampled_layouts(b,0);}
   b->state=BATCH_FAULT;return st;
  }
  b->submission=c->submitted;b->state=BATCH_SUBMITTED;
- for(unsigned i=0;i<b->count;i++){b->draw[i]->submitted=1;b->draw[i]->submission=b->submission;}
+ for(unsigned i=b->tail_active?b->scene_first:0;i<b->count;i++){b->draw[i]->submitted=1;b->draw[i]->submission=b->submission;}
  b->target.color->layout_known=0;if(b->target.color->resolve)b->target.color->resolve->layout_known=0;if(b->target.depth){b->target.depth->layout_known=0;if(b->target.depth->resolve)b->target.depth->resolve->layout_known=0;}
  batch_sampled_layouts(b,0);
  return SSX3_VK_OK;
@@ -2127,14 +2248,14 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_batch_wait(struct ssx3_vk_context*c,
   return SSX3_VK_ARGUMENT;
  enum ssx3_vk_status st=ssx3_vk_command_wait(c,SSX3_VK_WAIT_NS);if(st)return st;
  b->target.color->layout=VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;b->target.color->layout_known=1;
- for(unsigned i=1;i<b->shadow_count;i++){
+ for(unsigned i=b->scene_first?0:1;i<b->shadow_count;i++){
   b->shadows[i].color->layout=VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;b->shadows[i].color->layout_known=1;
  }
  if(b->target.depth){b->target.depth->layout=VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;b->target.depth->layout_known=1;}
  if(b->target.color->resolve){b->target.color->resolve->layout=VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;b->target.color->resolve->layout_known=1;}
  if(b->target.depth&&b->target.depth->resolve){b->target.depth->resolve->layout=VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;b->target.depth->resolve->layout_known=1;}
  batch_sampled_layouts(b,1);
- for(unsigned i=0;i<b->count;i++){b->draw[i]->active=0;b->draw[i]->complete=1;}
+ for(unsigned i=b->tail_active?b->scene_first:0;i<b->count;i++){b->draw[i]->active=0;b->draw[i]->complete=1;}
  b->command_owned=0;b->state=BATCH_COMPLETE;return SSX3_VK_OK;
 }
 enum ssx3_vk_status ssx3_vk_runtime_draw_batch_rearm(struct ssx3_vk_context*c,
@@ -2142,7 +2263,7 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_batch_rearm(struct ssx3_vk_context*c,
  if(!batch_owner(c,b))return SSX3_VK_ARGUMENT;
  if(!pthread_equal(c->creator,pthread_self()))return SSX3_VK_THREAD;
  if(c->device_lost)return SSX3_VK_DEVICE_LOST;
- if(b->state!=BATCH_COMPLETE||!batch_images(b))return SSX3_VK_ARGUMENT;
+ if(b->state!=BATCH_COMPLETE||b->tail_active||b->tail_count||!batch_images(b))return SSX3_VK_ARGUMENT;
  if(c->closing||c->submission_in_use||c->command_state!=SSX3_VK_IDLE)return SSX3_VK_BUSY;
  for(unsigned i=0;i<b->count;i++){
   b->draw[i]->complete=0;b->draw[i]->submitted=0;
@@ -2158,8 +2279,8 @@ void ssx3_vk_runtime_draw_batch_info(const struct ssx3_vk_runtime_draw_batch*b,u
 }
 enum ssx3_vk_status ssx3_vk_runtime_draw_batch_visibility(struct ssx3_vk_context*c,
  struct ssx3_vk_runtime_draw_batch*b,unsigned index,uint64_t *samples,unsigned *available){
- if(!batch_owner(c,b)||index>=b->count)return SSX3_VK_ARGUMENT;
- return ssx3_vk_runtime_draw_visibility(c,b->draw[index],samples,available);
+ if(!batch_owner(c,b)||index>=b->count-b->scene_first)return SSX3_VK_ARGUMENT;
+ return ssx3_vk_runtime_draw_visibility(c,b->draw[b->scene_first+index],samples,available);
 }
 enum ssx3_vk_status ssx3_vk_runtime_draw_batch_close(struct ssx3_vk_context*c,
  struct ssx3_vk_runtime_draw_batch**slot){
@@ -2173,7 +2294,7 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_batch_close(struct ssx3_vk_context*c,
  if(!b->command_owned&&(c->submission_in_use||c->command_state!=SSX3_VK_IDLE))return SSX3_VK_BUSY;
  enum ssx3_vk_status st=ssx3_vk_retire_for_cleanup(c);if(st)return st;
  if(b->owns_batch_pool&&b->cache)memset(b->cache->batch_descriptors,0,sizeof b->cache->batch_descriptors);
- for(unsigned i=b->count;i-->0;)if(b->draw[i]){
+ for(unsigned i=b->count+b->tail_count;i-->0;)if(b->draw[i]){
   st=ssx3_vk_runtime_draw_close(c,&b->draw[i]);if(st)return st;
  }
  if(b->owns_batch_pool&&b->cache){

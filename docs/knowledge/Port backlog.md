@@ -37,9 +37,10 @@ receipt filenames and machine paths in ignored local context.
 - [x] PF1 — Separate repeated target binds from genuine shadow passes and measure input queue time during [presentation on Linux](presentation/Frame%20pacing.md#shadow-submission-and-input-scheduling). See SD31 and SD32.
 - [x] PF1a — Reuse [packet geometry and replace cold pages](presentation/Frame%20pacing.md#geometry-reuse-and-gpu-waits) and measure Linux SSAA behavior.
 - [x] PF1b — Trace [input waits during SSAA rendering](presentation/Frame%20pacing.md#geometry-reuse-and-gpu-waits) and service queued captures during fence waits on Linux.
-- [ ] PF1c — Repeat SD33 through SD36 on Deck in SD28. Compare draw waits, input, memory use and compositor timing at matching scene loads.
+- [ ] PF1c — Repeat SD33 through SD37 on Deck in SD28. Compare draw waits, input, memory use and compositor timing at matching scene loads.
 - [x] PF1d — Trace slow captures through the previous batch and measure [Linux input wake-up during draw waits](presentation/Frame%20pacing.md#overlap-and-controller-wake-up).
-- [ ] PF1e — Reduce serial work before the next draw during the Snow Jam intro and start. Check how early independent packet recording can start while keeping query and target dependencies intact. Measure GPU gaps and input at matched scene loads.
+- [x] PF1e — [Combine shadow and scene submission and record late draws during earlier GPU work](presentation/Frame%20pacing.md#independent-recording-and-shadow-submission). Compare CPU and GPU timing, frame deadlines and controller requests on Linux.
+- [ ] PF1f — Measure the cost of preparing the first draw batch in the Snow Jam intro and start. Count [adjacent glyphs with matching state](host/Xbox%20dependencies%20and%20performance.md#4-batch-adjacent-text-draws) and compare pixels before combining them. Preserve the original draw order, visibility and controller service.
 - [ ] PF2 — Reduce [local save work](host/Xbox%20dependencies%20and%20performance.md#storage-and-loading) on existing slots, manual dialog delays and repeated space queries. Check duplicate metadata, cancellation, recovery and 32-slot navigation.
 - [ ] PF3 — Measure archive lookup, texture expansion and Replay read admission during loading. Preserve first-match lookup, texel parity and restore order.
 - [ ] PF4 — Review [remaining console prompts](host/Xbox%20dependencies%20and%20performance.md#visible-remnants-and-compatibility) and profile text updates with both controller presets and supported languages.

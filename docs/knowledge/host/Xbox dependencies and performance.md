@@ -1,10 +1,8 @@
 # Xbox dependencies and performance
 
-The Linux port now groups rider shadow passes and services controller
-captures during frame and GPU waits. See the
-[shadow measurements](../presentation/Frame%20pacing.md#shadow-submission-and-input-scheduling)
-and [overlap and controller measurements](../presentation/Frame%20pacing.md#overlap-and-controller-wake-up)
-for the results and limits. The desktop traces below describe the original
+The Linux port can [submit rider shadows with the scene](../presentation/Frame%20pacing.md#independent-recording-and-shadow-submission)
+and service controller captures during draw preparation as well as
+[frame and GPU waits](../presentation/Frame%20pacing.md#overlap-and-controller-wake-up). The desktop traces below describe the original
 behavior. The storage and loading findings come from code and data review.
 
 ## Scope
@@ -105,6 +103,21 @@ stale offsets after eviction.
 The race windows had no capacity or eviction flushes and no logged pipeline
 creation. Raising batch or texture limits and adding a disk pipeline cache
 have little support for this particular slowdown.
+
+### 4. Batch adjacent text draws
+
+[Projected text](../../../src/game/rendering/fonts/font_draw.c) emits
+the shadow first with its own priority. The
+[glyph producer](../../../src/game/rendering/fonts/glyph_producer.c)
+reserves a command and four vertices per glyph. The
+[draw builder](../../../src/game/rendering/commands/draw_builders.c)
+turns each into a separate strip. After sorting, adjacent glyphs with
+identical textures, transforms, clipping and raster state could share
+one indexed draw. Preserve each strip's winding, the original shadow
+priority, blending order, per-glyph capacity checks and capture behavior.
+Count compatible runs and compare text pixels before estimating savings.
+This targets draw overhead inside a submission.
+
 
 ## Storage and loading
 

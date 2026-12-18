@@ -16,10 +16,11 @@ downloaded files against v0.3.4. Use a release tag when packaging.
 
 ## Rendering performance
 
-Linux measurements cover [shadow submission and input](knowledge/presentation/Frame%20pacing.md#shadow-submission-and-input-scheduling)
-and [frame overlap and controller wake-up](knowledge/presentation/Frame%20pacing.md#overlap-and-controller-wake-up).
-The intro and early race still miss 240 FPS on Linux. For PF1e, trace the
-delay between GPU submissions and identify independent preparation work.
+Linux [SSAA measurements](knowledge/presentation/Frame%20pacing.md#independent-recording-and-shadow-submission)
+cover independent recording, combined shadow and scene submission and
+input during draw preparation. The intro and first seven seconds of Snow
+Jam still miss 240 FPS. For PF1f, profile the work before the first draw
+submission and check how many sorted glyphs can share a draw.
 For SD28 repeat Snow Jam in Deck Gaming Mode at matched settings. Compare
 draw and clear waits, capture wake-ups, input queue times and compositor
 delivery. Native Windows uses the timed waits and needs separate qualification.

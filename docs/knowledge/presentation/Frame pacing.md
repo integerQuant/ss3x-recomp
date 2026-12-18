@@ -283,8 +283,8 @@ waiting changed substantially along the course.
 | Next 23 s | 239.1 | 544 and 2.4 | 2.08 + 0.26 ms | 0.59 ms | 61.8% |
 
 The heavy section averaged 4.82 ms per frame. GPU timestamps covered about
-3.01 ms of that. The draw owner uses one command buffer and waits for it
-before recording the next batch. CPU preparation, submission and thread
+3.01 ms of that. That build used one draw command buffer and waited
+for it before recording the next batch. CPU preparation, submission and thread
 handoffs leave gaps between bursts of GPU work. The 2.01 ms CPU draw wait
 in this section overlaps GPU execution. Adding it to the GPU time would
 count the same work twice. In the intro there was also essentially no
@@ -292,10 +292,82 @@ clock wait, and retiring the previous batch occupied 1.65 ms per frame.
 
 Across the race the process averaged 0.53 logical CPUs. The two busiest
 threads each used 22–27% of a core and spent under 0.04% of elapsed time
-runnable but waiting to be scheduled. The next useful target is the
-ordered work between draws during heavy sections. Later, the frame limit
-itself leaves capacity unused. Graphics use comes from the game's DRM
+runnable but waiting to be scheduled. Later, the frame limit itself
+leaves capacity unused. Graphics use comes from the game's DRM
 client. GPU times use the one-second timestamp totals within each window.
+
+## Independent recording and shadow submission
+
+The [frame packet owner](../../../src/game/rendering/startup/graphics_owner.c)
+can send completed groups of shadow draws with the scene that follows.
+[Vulkan](../../../src/runtime/vulkan/runtime_draw.c) records separate
+render passes in order. A barrier makes the shadow writes visible before
+the first scene draw that samples them. Scene query indices skip the
+shadow prefix. The [surface owner](../../../src/runtime/vulkan/surface.c)
+retains all targets through the fence and releases them on close.
+Capture, oversized groups and isolated shadows keep their separate paths.
+
+When an earlier batch is in flight, Main can record late draws for the
+same target in a [secondary command buffer](https://docs.vulkan.org/refpages/latest/refpages/source/vkCmdExecuteCommands.html).
+It appends geometry and uniforms to unused coherent storage and keeps
+descriptors and the framebuffer alive. The primary command buffer still
+waits for the prior fence, reads visibility results, checks image layouts
+and issues barriers before executing that recording. Query-bearing late
+draws, multisampled targets and insufficient storage keep the ordered
+path. Queue access stays on Main. No extra frame is queued.
+
+The [offscreen check](../../../tests/native/fixtures/renderer-version-fixture.inc)
+groups three shadow targets with a scene, checks one submission and the
+visibility count, then reuses a shadow in later draws. It checks the
+sampled colors, release counts and command buffer reuse.
+
+The [input owner](../../../src/game/input/main_input_session.c) also
+checks for pending captures after every 128 draws prepared and at the
+end of batches of at least 64 draws. During the intro Main previously
+had to prepare hundreds of draws before checking the queue at a fence.
+This uses the existing controller request and leaves the sampling clock
+and gameplay updates unchanged.
+
+The same [Snow Jam windows](#linux-ssaa-measurements) used 90 Hz physics,
+2× SSAA and a 240 FPS limit on Linux. The baseline includes controller
+wake-up during fence waits. Two runs per build used fresh portable data.
+
+| Phase | FPS before → after | Frame interval p95 | CPU draw wait per frame | Controller request p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Intro | 203.25 → 213.30 | 5.81 → 5.62 ms | 2.18 → 2.01 ms | 0.391 → 0.182 ms |
+| Countdown | 236.50 → 238.67 | 4.57 → 4.34 ms | 1.83 → 1.80 ms | 0.292 → 0.078 ms |
+| Racing | 230.43 → 234.33 | 5.00 → 4.85 ms | 1.71 → 1.59 ms | 0.261 → 0.101 ms |
+
+Two additional runs with the rendering changes alone had higher intro
+and countdown capture p95 at 0.414 and 0.339 ms. The final runs include
+the input checks during preparation. All 5,160 requests in the final
+windows returned in under 0.5 ms. This measures queue to return,
+excluding the physical controller and display.
+
+Racing used three draw submissions and one clear per frame, down from
+four draws and one clear. Output still took a separate submission.
+Main recorded a secondary buffer on 83% of frames. In 91% of those cases
+the earlier fence was still pending when recording finished. These are
+same-frame operations. Main still submits in order.
+
+Race deadline misses fell from 573 to 340 across the two 30-second samples.
+The first seven seconds accounted for 326 remaining misses. That section
+rose from 209.36 to 216.64 FPS with about 755 packets and 5.4 shadow
+passes per frame in both builds. Grouping frames by shadow count and
+draw packet ranges of 25 and weighting by the smaller count per group
+gave similar graphics completion intervals of 4.78 and 4.61 ms.
+The last 23 seconds averaged 239.72 FPS. AI visibility varied more here,
+with 3.95 versus 2.25 shadow passes per frame. The overall FPS difference
+includes that variation.
+
+During the heavy start, GPU timestamps covered 2.92 ms of each 4.62 ms
+frame and the frame clock waited just 0.005 ms. The game's graphics
+engine use was 68%. The 1.88 ms CPU draw wait overlaps GPU time.
+Preparation of the first draw batch, handoffs and dependent submissions
+still leave gaps. During the later section, the limiter waited 0.77 ms
+per frame. Across racing the game used 0.51 logical CPUs. The busiest
+threads spent under 0.03% of elapsed time runnable and waiting for CPU.
+These measurements cover headless Linux Gamescope only.
 
 ## Snow Jam at 1080p with SSAA
 

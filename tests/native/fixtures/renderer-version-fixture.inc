@@ -147,8 +147,13 @@ static void check_packet_reuse(void)
  assert(!arena.geometry&&!arena.head&&!arena.geometry_initialized);
  free(scratch);
 }
+static enum ssx3_vk_status close_test_depth(void *parent)
+{
+ struct ssx3_vk_image *image=parent;
+ return ssx3_vk_image_close(image->owner,image);
+}
 static void check_shadow_passes(struct ssx3_vk_context *context,ssx3_gpu_gl_surface *surface,
- const struct ssx3_vk_runtime_draw_request *plain)
+ const struct ssx3_vk_runtime_draw_request *plain,const struct ssx3_vk_runtime_draw_request *query)
 {
  struct ssx3_native_texture *textures[3]={0};
  struct ssx3_native_surface *targets[3]={0};
@@ -210,6 +215,64 @@ static void check_shadow_passes(struct ssx3_vk_context *context,ssx3_gpu_gl_surf
    assert(!ssx3_vk_transfer_close(context,&transfer)&&!memcmp(expected[i],pixels,64));
   }
  }
+ struct ssx3_vk_image depth={0};
+ struct ssx3_native_texture *z=NULL,*color=NULL;
+ struct ssx3_native_surface *zs=NULL,*front=NULL;
+ assert(!ssx3_vk_image_open(context,&depth,4,4,1,VK_FORMAT_D32_SFLOAT_S8_UINT,
+  VK_IMAGE_USAGE_TRANSFER_DST_BIT|VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
+  VK_IMAGE_ASPECT_DEPTH_BIT|VK_IMAGE_ASPECT_STENCIL_BIT,SSX3_VK_DEPTH_LOGICAL_D24S8_FROM_F32));
+ assert(!ssx3_native_texture_adopt_image(context,&z,&depth,&depth,close_test_depth));
+ assert(!ssx3_native_texture_level_acquire(z,0,&zs));
+ assert(!ssx3_native_texture_create(context,&color,4,4,1,VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,NULL));
+ assert(!ssx3_native_texture_level_acquire(color,0,&front));
+ struct ssx3_native_image_clear work={0};
+ ssx3_native_graphics_clear clear={.aspects=SSX3_CLEAR_COLOR|SSX3_CLEAR_DEPTH|SSX3_CLEAR_STENCIL,.depth=1.0f};
+ assert(!ssx3_native_image_clear_begin(context,&work,ssx3_native_surface_image(front),0,&depth,&clear));
+ assert(!ssx3_native_image_clear_close(&work));
+ struct ssx3_vk_blit_vertex quad[]={{{0,0},{0,0}},{{4,0},{4,0}},{{0,4},{0,4}},{{4,4},{4,4}}};
+ struct ssx3_vk_runtime_draw_request sample=*plain;
+ sample.vertex_layout=SSX3_VK_VERTEX_BLIT;sample.fragment_kind=SSX3_VK_FRAGMENT_TEXTURE_OPAQUE;
+ sample.vertices=quad;sample.vertex_count=4;sample.topology=VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
+ const struct ssx3_vk_runtime_draw_request *scene[]={query,&sample};
+ struct ssx3_native_texture *inputs[2][3]={{NULL},{textures[0]}};
+ struct ssx3_native_batch_visibility results[2]={0};
+ for(unsigned run=0;run<3;run++){
+  for(unsigned i=0;i<3;i++){
+   assert(!ssx3_native_surface_retain(targets[i]));passes[i].surface=targets[i];
+   passes[i].rgba[1]=(uint8_t)(77+run+i);
+  }
+  uint64_t before=context->submitted;
+  struct ssx3_native_image_call draw={.operation=SSX3_IMAGE_BATCH_DRAW,.color_surface=front,.depth_surface=zs,
+   .batch_count=2,.batch_requests=scene,.batch_visibility=results,.batch_textures=inputs,
+   .shadows=passes,.shadow_count=3,.shadow_draws=4,.shadow_requests=requests,.batch_overlap=1};
+  assert(!ssx3_gpu_gl_surface_native_image(surface,NULL,&draw));
+  assert(draw.shadow_released==3&&draw.batch_pending&&draw.batch_active&&!results[0].available);
+  assert(context->submitted==before+1&&context->completed==before);
+  assert(!passes[0].surface&&ssx3_native_texture_references(textures[0])==4);
+  struct ssx3_native_image_call previous={.operation=SSX3_IMAGE_BATCH_CLOSE,.batch_requests=scene,
+   .batch_count=2,.batch_visibility=results};
+  if(!run){
+   assert(!ssx3_gpu_gl_surface_native_image(surface,NULL,&previous));
+   assert(context->completed==before+1);
+  }else{
+   struct ssx3_native_image_call next={.operation=SSX3_IMAGE_BATCH_DRAW,.color_surface=front,.depth_surface=zs,
+    .batch_count=1,.batch_requests=scene+1,.draw_texture=textures[0],.previous=&previous};
+   assert(!ssx3_gpu_gl_surface_native_image(surface,NULL,&next));
+   assert(next.recorded_tail&&!next.batch_active&&!next.batch_pending&&context->completed==before+2);
+  }
+  assert(results[0].available&&results[0].samples==16&&!results[1].available);
+  assert(!context->submission_in_use&&ssx3_native_texture_references(textures[0])==2);
+  assert(ssx3_native_surface_image(targets[0])->layout==VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+  struct ssx3_vk_transfer transfer={0};unsigned char pixels[64];
+  assert(!ssx3_vk_images_readback(context,&transfer,ssx3_native_surface_image(front),NULL,pixels,64,NULL,0));
+  assert(!ssx3_vk_transfer_close(context,&transfer));
+  for(unsigned i=0;i<16;i++){
+   unsigned char expected_pixel[4]={i%4<2?255:0,i%4<2?0:passes[0].rgba[1],0,255};
+   assert(!memcmp(pixels+i*4,expected_pixel,4));
+  }
+ }
+ assert(!ssx3_native_surface_release(&front)&&!ssx3_native_texture_release(&color));
+ assert(!ssx3_native_surface_release(&zs)&&!ssx3_native_texture_release(&z));
  for(unsigned i=0;i<3;i++)assert(!ssx3_native_surface_release(&targets[i])&&!ssx3_native_texture_release(&textures[i]));
 }
 static void check_early_overlap(struct ssx3_vk_context *context,
@@ -219,7 +282,7 @@ static void check_early_overlap(struct ssx3_vk_context *context,
  struct ssx3_gpu_gl_options opts={.profile=SSX3_GPU_VULKAN_NATIVE_V1,.adapter=SSX3_GPU_GL_AMD,.width=4,.height=4,.maximum_readback_bytes=64};
  assert(!ssx3_gpu_gl_surface_create(&surface,context,&opts,NULL));
  check_geometry_pages();check_packet_reuse();
- check_shadow_passes(context,surface,plain);
+ check_shadow_passes(context,surface,plain,query);
  struct ssx3_native_texture *color=NULL;struct ssx3_native_surface *front=NULL;
  assert(!ssx3_native_texture_create(context,&color,4,4,1,VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,NULL));
  assert(!ssx3_native_texture_level_acquire(color,0,&front));
