@@ -57,7 +57,7 @@ static int frame_clear_and_fog(struct ssx3_renderer *r)
  uint32_t width=ssx3_renderer_frame_width(r);
  uint32_t height=ssx3_renderer_frame_height(r);
  if (ssx3_renderer_has_error(r) || !ssx3_renderer_frame_device_viewport(r,width,height,0.0f,1.0f) ||
-     !ssx3_renderer_frame_clear_targets(r,&clear)) return 0;
+     !ssx3_renderer_frame_start_clear(r,&clear)) return 0;
  uint32_t fog0=ssx3_native_original_color_component(r->globals->fog_color[0]);
  uint32_t fog1=ssx3_native_original_color_component(r->globals->fog_color[1]);
  uint32_t fog2=ssx3_native_original_color_component(r->globals->fog_color[2]);
@@ -110,10 +110,18 @@ static void renderer_frame_run(struct ssx3_renderer *r,struct ssx3_command_banks
  /* Capture spans this back buffer's clear and the next prior-bank tail. The
   * prior present has already committed; its new candidate begins here. */
  if(ok&&!r->graphics->frame_candidate){renderer_profile_stage(profile,4);stage="capture";ok=ssx3_graphics_frame_capture_begin(r->graphics);}
- if (ok) {renderer_profile_stage(profile,5);stage="clear_fog";ok=frame_clear_and_fog(r);}
+ int clear_started=0;
+ if (ok) {
+  renderer_profile_stage(profile,5);stage="clear_fog";ok=frame_clear_and_fog(r);
+  clear_started=r->graphics->clear_active&&!r->graphics->failed;
+ }
  if (ok) {
   renderer_profile_stage(profile,6);stage="sort_rotate";ssx3_command_bank_sort(r,banks);
   ok=!ssx3_renderer_has_error(r) && ssx3_renderer_frame_rotate_reset_map(r,banks,extra);
+ }
+ if (clear_started) {
+  renderer_profile_stage(profile,5);
+  if(!ssx3_graphics_clear_finish(r->graphics)){stage="clear_finish";ok=0;}
  }
  if (ok) {renderer_profile_stage(profile,7);stage="early_current";ok=early_current(r,banks);}
  if (ok) {renderer_profile_stage(profile,8);stage="flush";ok=r->textures.retired?ssx3_graphics_flush(r->graphics):ssx3_graphics_submit_early(r->graphics);}

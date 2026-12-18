@@ -32,7 +32,7 @@ struct ssx3_graphics {
     struct ssx3_graphics_tex_cache_entry tex_cache[SSX3_GRAPHICS_TEX_CACHE_SIZE];
     uint64_t tex_cache_clock;
     unsigned tex_cache_count;
-    uint64_t profile_flush_batches,profile_flush_packets,profile_flush_reason[5],profile_mixed_batches,profile_overlapped_batches;
+    uint64_t profile_flush_batches,profile_flush_packets,profile_flush_reason[5],profile_mixed_batches,profile_overlapped_batches,profile_tail_packets,profile_async_clears;
     uint64_t profile_cache_hits,profile_cache_misses,profile_cache_evictions;
     unsigned profile_cache_max;
     struct {
@@ -60,7 +60,7 @@ struct ssx3_graphics {
     unsigned aa_active,aa_cached;
     struct ssx3_native_frame_packet *packets[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT];
     struct ssx3_native_frame_packet_arena packet_arena;
-    unsigned packet_count,packet_active,packet_flushing,frame_bound;
+    unsigned packet_count,packet_submitted,packet_active,packet_flushing,frame_bound;
     unsigned target_batch_clear,shadow_target;
     struct ssx3_native_shadow_pass shadows[SSX3_VK_SHADOW_PASS_LIMIT];
     const struct ssx3_vk_runtime_draw_request *shadow_requests[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT];

@@ -56,6 +56,12 @@ struct ssx3_vk_context {
  struct ssx3_vk_dynamic_draw dynamic_draw;
  void *wait_context;
  int (*service_pending)(void *);
+ int capture_fd;
+#ifdef __linux__
+ int draw_fd;
+ VkSemaphore draw_ready;
+ PFN_vkGetSemaphoreFdKHR export_ready;
+#endif
  struct ssx3_vk_context *original_self;
  VkInstance instance;VkPhysicalDevice physical;VkDevice device;
  VkQueue queue;uint32_t queue_family,queue_timestamp_valid_bits;unsigned profiling_enabled;VkCommandPool command_pool;
@@ -155,6 +161,7 @@ enum ssx3_vk_status ssx3_vk_buffer_close(struct ssx3_vk_context *,struct ssx3_vk
  * completed; wait/discard next call never duplicates submit. */
 enum ssx3_vk_status ssx3_vk_command_begin(struct ssx3_vk_context *);
 enum ssx3_vk_status ssx3_vk_command_submit(struct ssx3_vk_context *,uint32_t,const VkSemaphore *,const VkPipelineStageFlags *,uint32_t,const VkSemaphore *);
+enum ssx3_vk_status ssx3_vk_submit_draw_batch(struct ssx3_vk_context *);
 VkResult ssx3_vk_wait_fence(struct ssx3_vk_context *,VkFence,uint64_t,unsigned);
 enum ssx3_vk_status ssx3_vk_command_wait(struct ssx3_vk_context *,uint64_t timeout_ns);
 enum ssx3_vk_status ssx3_vk_command_discard(struct ssx3_vk_context *);

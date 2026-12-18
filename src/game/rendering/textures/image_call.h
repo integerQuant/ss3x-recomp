@@ -57,7 +57,7 @@ struct ssx3_native_image_call {
     unsigned draw_active;
     unsigned visibility_available;
     uint64_t visibility_samples;
-    unsigned clear_active, clear_complete,close_completed_clear;
+    unsigned clear_active, clear_complete,clear_overlap,close_completed_clear;
     struct ssx3_native_target_change *targets;
     unsigned aa_mode,aa_index,aa_active,aa_cached;
     uint32_t aa_viewport[4];

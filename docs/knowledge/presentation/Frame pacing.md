@@ -225,6 +225,78 @@ varied. Two runs per build can show the size of the work removed and how
 the frame budget changed here. They cannot predict Deck Gaming Mode or
 native Windows timings.
 
+## Overlap and controller wake-up
+
+[Frame preparation](../../../src/game/rendering/frames/frame.c) submits the
+default clear before sorting commands and rotating CPU storage. It waits
+for the clear before executing the next commands. Captured frames and
+arbitrary clears retain their original ordering. The [packet owner](../../../src/game/rendering/startup/graphics_owner.c)
+can append compatible draws while the earlier batch runs. Submitted packets
+stay pinned. The matching fence must complete before the renderer publishes
+their query results, submits the later draws or recycles storage. The
+renderer keeps the existing number of frames in flight.
+
+On Linux with sync file support, [Vulkan](../../../src/runtime/vulkan/device.c)
+signals a separate binary semaphore for a draw batch. Main waits on its
+[exported descriptor](https://docs.vulkan.org/refpages/latest/refpages/source/vkGetSemaphoreFdKHR.html)
+and the [capture queue](../../../src/game/input/input_owner.c) together.
+A capture can wake Main immediately. Only the original fence can qualify the
+submission for reuse. The bounded Vulkan waits remain available when the
+driver or host lacks descriptor support.
+
+The previous geometry and wait changes are the baseline. Two pairs in
+opposite order used the same Snow Jam windows, 240 FPS limit, 2× SSAA and
+90 Hz physics [described above](#linux-ssaa-measurements). The offscreen
+test checked that an unfinished clear keeps the image unavailable until
+the real fence returns. Input delivery and queue checks also passed.
+
+| Phase | FPS before → after | Frame interval p95 | CPU draw wait per frame | Controller request p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Intro | 192.05 → 202.75 | 5.95 → 5.76 ms | 2.46 → 2.18 ms | 1.465 → 0.369 ms |
+| Countdown | 225.50 → 236.83 | 4.81 → 4.58 ms | 2.10 → 1.83 ms | 1.105 → 0.265 ms |
+| Racing | 227.95 → 231.68 | 5.20 → 5.01 ms | 1.80 → 1.64 ms | 0.703 → 0.249 ms |
+
+In the baseline races, 96 of 97 requests that waited over 0.9 ms for Main
+started and were claimed during the prior command bank phase. In those
+frames Main spent about 1.36 ms off CPU closing the previous batch.
+The controller wake-up serviced 1,589 requests during draw waits in the
+updated races. Across all three windows, requests taking over 1 ms fell
+from 262 to zero out of 5,160 per build. These times start at enqueue and
+end when the requester returns. Physical controller and display latency
+remain unmeasured.
+
+During racing the renderer prepared 73 later packets per frame before
+retiring the earlier batch. It submitted one asynchronous clear and four
+draw batches per frame. The previous batch now often retires in the call
+to present. Comparing just the prior command bank phase would overstate
+the savings. The earlier draw still took 0.70 ms per frame to close.
+
+### Where the time goes
+
+The 240 FPS budget is 4.17 ms. The updated builds missed 456 of their 499
+race deadlines in the first seven seconds. Visible work and scheduled
+waiting changed substantially along the course.
+
+| Updated race window | FPS | Packets and shadow passes per frame | GPU draw + output | Frame clock wait | Game graphics engine use |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First 7 s | 207.4 | 761 and 5.4 | 2.75 + 0.25 ms | <0.01 ms | 67.7% |
+| Next 23 s | 239.1 | 544 and 2.4 | 2.08 + 0.26 ms | 0.59 ms | 61.8% |
+
+The heavy section averaged 4.82 ms per frame. GPU timestamps covered about
+3.01 ms of that. The draw owner uses one command buffer and waits for it
+before recording the next batch. CPU preparation, submission and thread
+handoffs leave gaps between bursts of GPU work. The 2.01 ms CPU draw wait
+in this section overlaps GPU execution. Adding it to the GPU time would
+count the same work twice. In the intro there was also essentially no
+clock wait, and retiring the previous batch occupied 1.65 ms per frame.
+
+Across the race the process averaged 0.53 logical CPUs. The two busiest
+threads each used 22–27% of a core and spent under 0.04% of elapsed time
+runnable but waiting to be scheduled. The next useful target is the
+ordered work between draws during heavy sections. Later, the frame limit
+itself leaves capacity unused. Graphics use comes from the game's DRM
+client. GPU times use the one-second timestamp totals within each window.
+
 ## Snow Jam at 1080p with SSAA
 
 Classic Single Event ran under headless Gamescope on Linux with the

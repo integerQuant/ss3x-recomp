@@ -17,11 +17,12 @@ downloaded files against v0.3.4. Use a release tag when packaging.
 ## Rendering performance
 
 Linux measurements cover [shadow submission and input](knowledge/presentation/Frame%20pacing.md#shadow-submission-and-input-scheduling)
-and [geometry reuse and GPU waits](knowledge/presentation/Frame%20pacing.md#geometry-reuse-and-gpu-waits).
-For SD28 trace Snow Jam in Deck Gaming Mode at matched settings. Compare
-shadow submissions, packet reuse, cache evictions, fence service, input
-queue times and compositor delivery. Keep the existing settings for
-comparison. Native Windows wait behavior needs its own qualification.
+and [frame overlap and controller wake-up](knowledge/presentation/Frame%20pacing.md#overlap-and-controller-wake-up).
+The intro and early race still miss 240 FPS on Linux. For PF1e, trace the
+delay between GPU submissions and identify independent preparation work.
+For SD28 repeat Snow Jam in Deck Gaming Mode at matched settings. Compare
+draw and clear waits, capture wake-ups, input queue times and compositor
+delivery. Native Windows uses the timed waits and needs separate qualification.
 
 Check SSAA resize and brightness repaint separately. For authorized
 automated runs on a Steam host use an in-process SDL controller. System-wide virtual input can

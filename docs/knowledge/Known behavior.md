@@ -16,6 +16,7 @@ still requires investigation before removing its guard.
 - [Scene and menu fixes](behavior/Scene%20and%20menu%20fixes.md)
 - [Authorized corrections](behavior/Authorized%20corrections.md)
 - [Cancellation and shutdown](behavior/Cancellation%20and%20shutdown.md)
+- [Overlapping frame preparation and controller wake-up](presentation/Frame%20pacing.md#overlap-and-controller-wake-up)
 - [Shadow submission and input scheduling](presentation/Frame%20pacing.md#shadow-submission-and-input-scheduling)
 - [Input and pause fixes](behavior/Input%20and%20pause%20fixes.md)
 

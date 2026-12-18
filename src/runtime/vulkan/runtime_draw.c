@@ -2104,7 +2104,7 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_batch_submit(struct ssx3_vk_context*c,
   }
   vkCmdEndRenderPass(c->command);
  }
- uint64_t before=c->attempted;st=ssx3_vk_command_submit(c,0,NULL,NULL,0,NULL);
+ uint64_t before=c->attempted;st=ssx3_vk_submit_draw_batch(c);
  if(!st||c->submission_in_use)for(unsigned i=1;i<b->shadow_count;i++)b->shadows[i].color->layout_known=0;
  if(c->attempted!=before){b->attempt=c->attempted;
   for(unsigned i=0;i<b->count;i++)b->draw[i]->attempt=b->attempt;}

@@ -126,6 +126,8 @@ int ssx3_native_main_input_dispatch(struct ssx3_native_main_input_session *s,str
  if(!window_valid&&!result->native_error)result->native_error=EINVAL;
  return window_valid&&focus_error==SSX3_HOST_INPUT_OK&&input_ok;
 }
+int ssx3_native_main_input_capture_fd(struct ssx3_native_main_input_session *s)
+{return on_main(s)&&s->bridge?ssx3_native_input_owner_capture_fd(ssx3_native_sdl_input_bridge_owner(s->bridge)):-1;}
 int ssx3_native_main_input_service_pending(struct ssx3_native_main_input_session *s)
 {
  if(!on_main(s)||!s->bridge||s->service_failed)return 0;

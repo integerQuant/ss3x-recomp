@@ -226,8 +226,16 @@ static void check_early_overlap(struct ssx3_vk_context *context,
  assert(!ssx3_native_surface_batch_clear(front));
  ssx3_native_graphics_clear clear={.aspects=SSX3_CLEAR_COLOR};
  struct ssx3_native_image_clear work={0};
- assert(!ssx3_native_image_clear_begin(context,&work,ssx3_native_surface_image(front),0,NULL,&clear));
- assert(!ssx3_native_image_clear_finish(&work)&&!ssx3_native_image_clear_close(&work));
+ struct ssx3_native_image_call start={.operation=SSX3_IMAGE_CLEAR_BEGIN,.color_surface=front,.clear_work=&work,
+  .clear_overlap=1,.close_completed_clear=1,.clear={.aspects=clear.aspects}};
+ assert(!ssx3_gpu_gl_surface_native_image(surface,NULL,&start));
+ assert(start.clear_active&&work.submitted&&!work.complete&&context->submission_in_use);
+ assert(!ssx3_native_surface_image(front)->layout_known);
+ struct ssx3_native_image_call busy={.operation=SSX3_IMAGE_SURFACE_INFO,.surface_slot=&front};
+ assert(ssx3_gpu_gl_surface_native_image(surface,NULL,&busy)==SSX3_VK_BUSY);
+ start.operation=SSX3_IMAGE_CLEAR_FINISH;
+ assert(!ssx3_gpu_gl_surface_native_image(surface,NULL,&start));
+ assert(!start.clear_active&&!work.active&&!context->submission_in_use);
  assert(ssx3_native_surface_batch_clear(front));
  struct ssx3_native_target_change target={.texture=color};
  assert(!ssx3_native_targets_change(context,&target)&&target.batch_clear&&target.next_color==front);

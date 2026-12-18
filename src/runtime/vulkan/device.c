@@ -5,6 +5,11 @@
 #include "platform/common/frame_profile.h"
 #include "runtime/vulkan/device.h"
 #include <stdatomic.h>
+#ifdef __linux__
+#include <poll.h>
+#include <sys/eventfd.h>
+#include <unistd.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -297,7 +302,18 @@ enum ssx3_vk_status ssx3_vk_device_open(struct ssx3_vk_context *c,VkSurfaceKHR s
  unsigned resolve_available=driver_core||(extension(extensions,extension_count,VK_KHR_CREATE_RENDERPASS_2_EXTENSION_NAME)&&extension(extensions,extension_count,VK_KHR_DEPTH_STENCIL_RESOLVE_EXTENSION_NAME));
  VkPhysicalDeviceDepthStencilResolveProperties resolve_props={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEPTH_STENCIL_RESOLVE_PROPERTIES};
  if(resolve_available){VkPhysicalDeviceProperties2 rp={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,.pNext=&resolve_props};vkGetPhysicalDeviceProperties2(c->physical,&rp);}
- const char *enabled[7];uint32_t enabled_count=0;
+ const char *enabled[8];uint32_t enabled_count=0;
+#ifdef __linux__
+ unsigned export_ready=0;
+ if(surface&&extension(extensions,extension_count,VK_KHR_EXTERNAL_SEMAPHORE_FD_EXTENSION_NAME)){
+  VkPhysicalDeviceExternalSemaphoreInfo query={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_SEMAPHORE_INFO,.handleType=VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT};
+  VkExternalSemaphoreProperties props={.sType=VK_STRUCTURE_TYPE_EXTERNAL_SEMAPHORE_PROPERTIES};
+  vkGetPhysicalDeviceExternalSemaphoreProperties(c->physical,&query,&props);
+  if(props.externalSemaphoreFeatures&VK_EXTERNAL_SEMAPHORE_FEATURE_EXPORTABLE_BIT){
+   enabled[enabled_count++]=VK_KHR_EXTERNAL_SEMAPHORE_FD_EXTENSION_NAME;export_ready=1;
+  }
+ }
+#endif
  if(resolve_available&&!driver_core){enabled[enabled_count++]=VK_KHR_CREATE_RENDERPASS_2_EXTENSION_NAME;enabled[enabled_count++]=VK_KHR_DEPTH_STENCIL_RESOLVE_EXTENSION_NAME;}
  if(!driver_core)enabled[enabled_count++]=VK_KHR_DRIVER_PROPERTIES_EXTENSION_NAME;
  VkPhysicalDeviceSwapchainMaintenance1FeaturesEXT maintenance={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SWAPCHAIN_MAINTENANCE_1_FEATURES_EXT};
@@ -332,7 +348,21 @@ enum ssx3_vk_status ssx3_vk_device_open(struct ssx3_vk_context *c,VkSurfaceKHR s
  float priority=1.0f;VkDeviceQueueCreateInfo queue={.sType=VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,.queueFamilyIndex=c->queue_family,.queueCount=1,.pQueuePriorities=&priority};
  VkDeviceCreateInfo info={.sType=VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,.pNext=use_dynamic?(void *)&dynamic:surface?(void *)&maintenance:NULL,.queueCreateInfoCount=1,.pQueueCreateInfos=&queue,.enabledExtensionCount=enabled_count,.ppEnabledExtensionNames=enabled,.pEnabledFeatures=&c->enabled_features};
  VkDevice device=VK_NULL_HANDLE;r=vkCreateDevice(c->physical,&info,NULL,&device);if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkCreateDevice",NULL);
- c->device=device;
+ c->device=device;c->capture_fd=-1;
+#ifdef __linux__
+ c->draw_fd=-1;
+ if(export_ready){
+  PFN_vkGetSemaphoreFdKHR get_fd=(PFN_vkGetSemaphoreFdKHR)vkGetDeviceProcAddr(device,"vkGetSemaphoreFdKHR");
+  if(get_fd){
+   VkExportSemaphoreCreateInfo external={.sType=VK_STRUCTURE_TYPE_EXPORT_SEMAPHORE_CREATE_INFO,.handleTypes=VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT};
+   VkSemaphoreCreateInfo create={.sType=VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO,.pNext=&external};
+   VkSemaphore ready=VK_NULL_HANDLE;
+   r=vkCreateSemaphore(device,&create,NULL,&ready);
+   if(r==VK_ERROR_DEVICE_LOST)return ssx3_vk_native_error(c,r,"vkCreateSemaphore/draw-ready",NULL);
+   if(r==VK_SUCCESS){c->draw_ready=ready;c->export_ready=get_fd;}
+  }
+ }
+#endif
  c->dynamic_draw=(struct ssx3_vk_dynamic_draw){0};
  if(use_dynamic){
   struct ssx3_vk_dynamic_draw commands={
@@ -507,6 +537,25 @@ enum ssx3_vk_status ssx3_vk_command_submit(struct ssx3_vk_context *c,uint32_t wa
  }
  c->submitted++;c->command_state=SSX3_VK_PENDING;return SSX3_VK_OK;
 }
+enum ssx3_vk_status ssx3_vk_submit_draw_batch(struct ssx3_vk_context *c)
+{
+#ifdef __linux__
+ if(c->export_ready&&c->service_pending&&c->capture_fd>=0){
+  enum ssx3_vk_status status=ssx3_vk_command_submit(c,0,NULL,NULL,1,&c->draw_ready);
+  if(status)return status;
+  VkSemaphoreGetFdInfoKHR info={.sType=VK_STRUCTURE_TYPE_SEMAPHORE_GET_FD_INFO_KHR,.semaphore=c->draw_ready,.handleType=VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT};
+  int fd=-1;
+  VkResult result=c->export_ready(c->device,&info,&fd);
+  if(result==VK_SUCCESS)c->draw_fd=fd;
+  else{
+   c->export_ready=NULL;
+   if(result==VK_ERROR_DEVICE_LOST)return ssx3_vk_native_error(c,result,"vkGetSemaphoreFdKHR",NULL);
+  }
+  return SSX3_VK_OK;
+ }
+#endif
+ return ssx3_vk_command_submit(c,0,NULL,NULL,0,NULL);
+}
 VkResult ssx3_vk_wait_fence(struct ssx3_vk_context *c,VkFence fence,uint64_t timeout,unsigned stream)
 {
  const uint64_t slice=250000;
@@ -515,8 +564,31 @@ VkResult ssx3_vk_wait_fence(struct ssx3_vk_context *c,VkFence fence,uint64_t tim
  struct timespec start;
  if(ssx3_host_monotonic(&start))return vkWaitForFences(c->device,1,&fence,VK_TRUE,timeout);
  uint64_t begin=(uint64_t)start.tv_sec*1000000000u+start.tv_nsec,remaining=timeout;
- unsigned serviced=0,waits=0;
+ unsigned serviced=0,waits=0,wakes=0;
  VkResult result;
+#ifdef __linux__
+ if(!stream&&fence==c->fence&&c->draw_fd>=0&&c->capture_fd>=0){
+  struct pollfd events[2]={{c->draw_fd,POLLIN,0},{c->capture_fd,POLLIN,0}};
+  for(;;){
+   uint64_t budget=remaining<5000000?remaining:5000000;
+   struct timespec interval={0,(long)budget};
+   int n=ppoll(events,2,&interval,NULL);
+   if(n>0&&(events[1].revents&POLLIN)){
+    eventfd_t count;
+    if(eventfd_read(c->capture_fd,&count)==0){
+     ++waits;
+     if(c->service_pending(c->wait_context)){++serviced;++wakes;}
+    }else n=-1;
+   }
+   struct timespec now;
+   if(ssx3_host_monotonic(&now))break;
+   uint64_t end=(uint64_t)now.tv_sec*1000000000u+now.tv_nsec;
+   if(end<begin)break;
+   remaining=end-begin>=timeout?0:timeout-(end-begin);
+   if(!remaining||n<=0||events[0].revents||events[1].revents!=POLLIN)break;
+  }
+ }
+#endif
  for(;;){
   uint64_t span=waits<16?slice:2000000;
   if(span>remaining)span=remaining;
@@ -532,8 +604,8 @@ VkResult ssx3_vk_wait_fence(struct ssx3_vk_context *c,VkFence fence,uint64_t tim
  }
  if(waits&&c->profiling_enabled){
   uint64_t end=ssx3_frame_profile_clock(CLOCK_MONOTONIC);
-  ssx3_frame_profile_log("NATIVE_FENCE_SERVICE stream=%u start_ns=%llu monotonic_ns=%llu intervals=%u captures=%u result=%d\n",
-   stream,(unsigned long long)begin,(unsigned long long)end,waits,serviced,(int)result);
+  ssx3_frame_profile_log("NATIVE_FENCE_SERVICE stream=%u start_ns=%llu monotonic_ns=%llu intervals=%u captures=%u result=%d wake_captures=%u\n",
+   stream,(unsigned long long)begin,(unsigned long long)end,waits,serviced,(int)result,wakes);
  }
  return result;
 }
@@ -576,6 +648,9 @@ static enum ssx3_vk_status wait_attempt(struct ssx3_vk_context *c,uint64_t timeo
  ssx3_vk_timing_waited(&c->timing,timing_wait);
  c->retirement_result=r;c->has_retirement_result=1;
  if(r==VK_SUCCESS||r==VK_ERROR_DEVICE_LOST){
+#ifdef __linux__
+  if(c->draw_fd>=0){close(c->draw_fd);c->draw_fd=-1;}
+#endif
   c->submission_in_use=0;c->retired_attempt=c->attempted;
   enum ssx3_vk_status timing=ssx3_vk_timing_retire(c,&c->timing,r);
   if(r==VK_ERROR_DEVICE_LOST)(void)ssx3_vk_native_error(c,r,cleanup?"vkWaitForFences/cleanup":"vkWaitForFences/command","Attempt retired for disposal only; output undefined");
@@ -651,6 +726,9 @@ enum ssx3_vk_status ssx3_vk_device_close(struct ssx3_vk_context *c){
  s=ssx3_vk_retire_for_cleanup(c);if(s)return s;
  if(c->device){
   if(c->timing.pending)return SSX3_VK_BUSY;
+#ifdef __linux__
+  if(c->draw_ready){vkDestroySemaphore(c->device,c->draw_ready,NULL);c->draw_ready=VK_NULL_HANDLE;c->export_ready=NULL;}
+#endif
   if(c->fence){vkDestroyFence(c->device,c->fence,NULL);c->fence=VK_NULL_HANDLE;}
   if(c->command_pool){vkDestroyCommandPool(c->device,c->command_pool,NULL);c->command_pool=VK_NULL_HANDLE;c->command=VK_NULL_HANDLE;}
   s=ssx3_vk_timing_close(c,&c->timing);if(s)return s;

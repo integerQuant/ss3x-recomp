@@ -59,6 +59,8 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] SD32 — Service queued controller captures during frame clock waits. Check input delivery, full queues, retirement and [Linux capture times](presentation/Frame%20pacing.md#shadow-submission-and-input-scheduling). SD28 remains open.
 - [x] SD33 — Reuse [verified packet and upload data](presentation/Frame%20pacing.md#geometry-reuse-and-gpu-waits) with pinned pages. Check saturation, eviction, mutation and Linux SSAA copy volume.
 - [x] SD34 — Service captures during long Vulkan waits and queue direct immediate output with the GPU semaphore. Measure [Linux SSAA frame and capture times](presentation/Frame%20pacing.md#geometry-reuse-and-gpu-waits). SD28 remains open.
+- [x] SD35 — Overlap CPU sorting with the default clear and prepare compatible packets during the previous draw. Verify clear ownership and [Linux frame timing](presentation/Frame%20pacing.md#overlap-and-controller-wake-up).
+- [x] SD36 — Wake Linux draw waits for queued input. Check the controller queue and [SSAA request timing](presentation/Frame%20pacing.md#overlap-and-controller-wake-up). Deck measurements remain open in SD28.
 
 ## Native installation
 

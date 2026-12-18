@@ -1733,18 +1733,22 @@ enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx
           !!(request.aspects&SSX3_CLEAR_STENCIL),1);
         if(status){memset(&s->native_clear_effect,0,sizeof s->native_clear_effect);break;}
         uint64_t before=s->vk->attempted;
-        status=ssx3_native_image_clear_begin(s->vk,q->clear_work,color,
+        status=ssx3_native_image_clear_submit(s->vk,q->clear_work,color,
                  q->color_surface?ssx3_native_surface_level(q->color_surface):0,depth,&request);
         if (q->clear_work->active) s->native_clear=q->clear_work;
-        native_default_effect_settle(&s->native_clear_effect,status,s->vk->attempted!=before);
+        if(!status&&(!q->clear_overlap||s->capture_slot))status=ssx3_native_image_clear_finish(q->clear_work);
+        if(status||q->clear_work->complete)
+            native_default_effect_settle(&s->native_clear_effect,status,s->vk->attempted!=before);
         if(!s->native_clear)memset(&s->native_clear_effect,0,sizeof s->native_clear_effect);
         break;
     }
     case SSX3_IMAGE_CLEAR_FINISH:
         status=ssx3_native_image_clear_finish(q->clear_work);
-        native_default_effect_settle(&s->native_clear_effect,status,0);
+        native_default_effect_settle(&s->native_clear_effect,status,q->clear_work->submitted);
         break;
     case SSX3_IMAGE_CLEAR_CLOSE:
+        if(q->clear_work->submitted&&!q->clear_work->complete)
+            native_default_effect_settle(&s->native_clear_effect,SSX3_VK_NATIVE,1);
         status=ssx3_native_image_clear_close(q->clear_work);
         if (!q->clear_work->active && s->native_clear==q->clear_work) s->native_clear=NULL;
         if(!s->native_clear)memset(&s->native_clear_effect,0,sizeof s->native_clear_effect);
@@ -1768,7 +1772,7 @@ enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx
             if(!status){s->capture_pending=0;s->capture_count=0;}else s->capture_failed=1;
         }else if(relevant&&status&&status!=SSX3_VK_TIMEOUT)s->capture_failed=1;
     }
-    if(!status&&q->operation==SSX3_IMAGE_CLEAR_BEGIN&&q->close_completed_clear&&q->clear_work->complete){
+    if(!status&&(q->operation==SSX3_IMAGE_CLEAR_BEGIN||q->operation==SSX3_IMAGE_CLEAR_FINISH)&&q->close_completed_clear&&q->clear_work->complete){
         status=ssx3_native_image_clear_close(q->clear_work);
         if(!q->clear_work->active&&s->native_clear==q->clear_work)s->native_clear=NULL;
         if(!s->native_clear)memset(&s->native_clear_effect,0,sizeof s->native_clear_effect);

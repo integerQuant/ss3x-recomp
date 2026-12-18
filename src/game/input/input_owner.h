@@ -13,6 +13,7 @@ typedef ssx3_host_input_code (*ssx3_native_input_describe)(void *,const ssx3_hos
 typedef void (*ssx3_native_input_device_transition)(void *,const ssx3_host_input_selection *,uint64_t,int);
 typedef ssx3_host_input_code (*ssx3_native_input_resolve_port)(void *,unsigned,ssx3_host_input_selection *,int *);
 int ssx3_native_input_owner_open(struct ssx3_native_input_owner **,ssx3_host_input *,ssx3_native_input_wake,ssx3_native_input_background_allowed,ssx3_native_input_describe,ssx3_native_input_resolve_port,ssx3_native_input_device_transition,void *,int *native_error);
+int ssx3_native_input_owner_capture_fd(struct ssx3_native_input_owner *);
 int ssx3_native_input_owner_wait_capture(struct ssx3_native_input_owner *,uint64_t,int *);
 int ssx3_native_input_owner_dispatch(struct ssx3_native_input_owner *,int *native_error);
 /* MAIN may inspect after source actors are joined; it cannot itself wait for

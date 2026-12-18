@@ -3,7 +3,7 @@
 The Linux port now groups rider shadow passes and services controller
 captures during frame and GPU waits. See the
 [shadow measurements](../presentation/Frame%20pacing.md#shadow-submission-and-input-scheduling)
-and [geometry and fence measurements](../presentation/Frame%20pacing.md#geometry-reuse-and-gpu-waits)
+and [overlap and controller measurements](../presentation/Frame%20pacing.md#overlap-and-controller-wake-up)
 for the results and limits. The desktop traces below describe the original
 behavior. The storage and loading findings come from code and data review.
 
