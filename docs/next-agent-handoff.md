@@ -16,12 +16,14 @@ downloaded files against v0.3.4. Use a release tag when packaging.
 
 ## Rendering performance
 
-Linux [SSAA measurements](knowledge/presentation/Frame%20pacing.md#terrain-and-model-strip-counts)
-cover Snow Jam and Metro City. Base terrain counts match selected patches.
-Trace camera history invalidation near the occasional Snow Jam frame gap
-and distinguish intentional resets from missed publications. Preserve cuts
-and Replay timing. Profile GPU time by draw type during moving intros and
-check whether input service changes with the timing of fence waits. Check BC filtering
+Start with the [Snow Jam opening](knowledge/presentation/Frame%20pacing.md#snow-jam-opening-sequence).
+Trace the twelve late special material draws to objects and screen
+coverage. Check repeated shading at the gates. Keep the current batch
+boundary. A separate earlier submission caused a GPU memory fault and
+was withdrawn. For [uncapped gameplay](knowledge/presentation/Frame%20pacing.md#uncapped-gameplay)
+check the local and chase view targets during opponent recovery before
+changing camera history. Preserve cuts and Replay timing.
+Check whether input service changes with the timing of fence waits. Check BC filtering
 and fallback on more drivers. Windows needs native checks of [backup staging
 and allocation units](knowledge/behavior/Save%20and%20playback%20fixes.md#save-space-and-free-more-blocks).
 For SD28 repeat Snow Jam in Deck Gaming Mode at matched settings. Compare

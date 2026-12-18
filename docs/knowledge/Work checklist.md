@@ -68,6 +68,9 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] SD41 — Reduce backup copies and repeated text allocations. Check storage failures, menu layout and ownership.
 - [x] SD42 — [Overlap CPU preparation with the draws before rider shadows](presentation/Frame%20pacing.md#overlap-before-rider-shadows). Reuse shadow surfaces across frames. Check visibility, resource retirement, SSAA performance and input on Linux.
 - [x] SD43 — [Separate grid terrain, projections and model strips](presentation/Frame%20pacing.md#terrain-and-model-strip-counts). Check visibility and repetition, trim unused strip vertices and measure Snow Jam and Metro City under SSAA.
+- [x] SD44 — Provide [opt-in uncapped rendering](presentation/Frame%20pacing.md#uncapped-gameplay), measure CPU and GPU utilization with SSAA and trace camera discontinuities without changing physics.
+- [ ] SD45 — Qualify earlier scene submission. Keep the existing batch boundary until the GPU fault is understood.
+- [x] SD46 — Break down the [moving Snow Jam intro](presentation/Frame%20pacing.md#snow-jam-opening-sequence) by shot, GPU work and CPU preparation.
 
 ## Native installation
 

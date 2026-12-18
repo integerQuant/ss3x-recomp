@@ -767,7 +767,7 @@ int ssx3_player_presentation_anchor(struct ssx3_native_gameplay_state *g)
  const struct effect_row *row=find_effects(h,s->live_camera_ns);
  if(!row||row->generation!=domain->generation||row->epoch!=domain->epoch)return 0;
  uint64_t now;struct ssx3_native_present_time time;
- if(ssx3_native_fixed_clock_now(&now)||ssx3_native_fixed_clock_frame(&domain->clock,now,s->frame_limit,1,1,&time))return 0;
+ if(ssx3_native_fixed_clock_now(&now)||ssx3_native_fixed_clock_frame(&domain->clock,now,s->frame_limit,1,1,s->uncapped,&time))return 0;
  h->owner=domain->generation;h->epoch=domain->epoch;h->slot=time.slot;h->sample_ns=0;
  h->numerator=s->frame_limit;h->denominator=1;h->anchor_row=s->input_row;
  uint64_t deadline;
@@ -821,7 +821,7 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
     clock->completed!=s->committed||s->committed!=m->physics_steps)return ESTALE;
  uint64_t now;e=ssx3_native_fixed_clock_now(&now);if(e)return e;
  struct ssx3_native_present_time time;
- e=ssx3_native_fixed_clock_frame(clock,now,numerator,denominator,source,&time);
+ e=ssx3_native_fixed_clock_frame(clock,now,numerator,denominator,source,s->uncapped,&time);
  if(e==EAGAIN){*wake=deadline;return defer_sample(g,source,0,wake,"physics_due",-1);}
  if(e)return e;
  const struct ssx3_player_effect_history *last=s->effects;
@@ -831,7 +831,7 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
   if(time.step<=s->live_step){*wake=deadline;return defer_sample(g,source,deadline,wake,"anchor",-1);}
   if(time.step-s->live_step>2)return EAGAIN;
  }
- *wake=time.next_ns<deadline?time.next_ns:deadline;
+ *wake=time.next_ns&&time.next_ns<deadline?time.next_ns:deadline;
  if(time.step<2)return defer_sample(g,source,deadline,wake,"startup",-1);
  if(!time.slot)return defer_sample(g,source,0,wake,"slot",-1);
  if(!source&&last&&last->owner==generation&&last->epoch==epoch&&
@@ -843,7 +843,7 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
  if(!count)return ENODATA;
  for(int32_t i=0;i<count;i++)if(roster[i]->effect_owner_active)return defer_sample(g,source,deadline,wake,"script",i);
  struct ssx3_game_view_presentation_time sample;
- uint64_t sample_ns=rider_sample_time(last,&time,generation,epoch,s->physics_hz,numerator,denominator);
+ uint64_t sample_ns=s->uncapped?time.elapsed_ns:rider_sample_time(last,&time,generation,epoch,s->physics_hz,numerator,denominator);
  e=ssx3_game_view_history_frame_rate(&s->cameras,sample_ns,source,s->physics_hz,time.step,
   s->live_step,s->live_camera_ns,&sample);
  if(e==EAGAIN)return defer_sample(g,source,s->cameras.count<2?deadline:0,wake,"camera",-1);

@@ -153,7 +153,7 @@ int ssx3_native_fixed_clock_present_step(struct ssx3_native_fixed_clock *clock,u
  *clock=next;*restarted=!continuous;return 0;
 }
 int ssx3_native_fixed_clock_frame(const struct ssx3_native_fixed_clock *physics,uint64_t now,
- uint32_t numerator,uint32_t denominator,int source,struct ssx3_native_present_time *out)
+ uint32_t numerator,uint32_t denominator,int source,unsigned uncapped,struct ssx3_native_present_time *out)
 {
  if(!out||!valid(physics))return EINVAL;
  if(physics->paused)return EBUSY;
@@ -167,8 +167,12 @@ int ssx3_native_fixed_clock_frame(const struct ssx3_native_fixed_clock *physics,
   --sample;
  }
  e=ssx3_native_fixed_clock_start(&render,physics->origin_ns,numerator,denominator);if(e)return e;
- e=ssx3_native_fixed_clock_observe(&render,now,&slot);if(e)return e;
- uint64_t next;e=deadline_after(&render,slot,&next);if(e)return e;
+ uint64_t next=0;
+ if(uncapped)slot=now-physics->origin_ns;
+ else{
+  e=ssx3_native_fixed_clock_observe(&render,now,&slot);if(e)return e;
+  e=deadline_after(&render,slot,&next);if(e)return e;
+ }
  uint64_t period=SECOND*physics->denominator;
  uint64_t phase=(__uint128_t)(sample-physics->origin_ns)*physics->numerator%period;
  *out=(struct ssx3_native_present_time){.slot=slot,.next_ns=next,.step=physics->completed,.elapsed_ns=sample-physics->origin_ns,
@@ -178,7 +182,7 @@ int ssx3_native_fixed_clock_frame(const struct ssx3_native_fixed_clock *physics,
 int ssx3_native_fixed_clock_presentation(const struct ssx3_native_fixed_clock *physics,uint64_t now,
  uint32_t numerator,uint32_t denominator,struct ssx3_native_present_time *out)
 {
- return ssx3_native_fixed_clock_frame(physics,now,numerator,denominator,0,out);
+ return ssx3_native_fixed_clock_frame(physics,now,numerator,denominator,0,0,out);
 }
 
 uint64_t ssx3_native_present_after(const struct ssx3_native_present_window *window,const struct ssx3_native_fixed_clock *clock,

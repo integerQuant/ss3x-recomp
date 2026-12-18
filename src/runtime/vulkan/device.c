@@ -120,7 +120,7 @@ enum ssx3_vk_status ssx3_vk_timing_begin(struct ssx3_vk_context *c,
  }
  if(!t->valid_bits||t->valid_bits>64)return SSX3_VK_OK;
  if(!t->pool){
-  VkQueryPoolCreateInfo info={.sType=VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO,.queryType=VK_QUERY_TYPE_TIMESTAMP,.queryCount=2};
+  VkQueryPoolCreateInfo info={.sType=VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO,.queryType=VK_QUERY_TYPE_TIMESTAMP,.queryCount=2+(!stream&&c->profile_draw_groups?SSX3_VK_DRAW_STAMPS:0)};
   VkQueryPool made=VK_NULL_HANDLE;VkResult r=vkCreateQueryPool(c->device,&info,NULL,&made);
   if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkCreateQueryPool/timing",NULL);
   t->pool=made;
@@ -213,6 +213,8 @@ enum ssx3_vk_status ssx3_vk_instance_open(struct ssx3_vk_context *c,uint32_t n,c
  }
 #endif
  const char *profile=getenv("SSX3_PROFILE_FRAMES");c->profiling_enabled=profile&&!strcmp(profile,"1");
+ const char *groups=getenv("SSX3_PROFILE_DRAW_GROUPS");
+ c->profile_draw_groups=c->profiling_enabled&&groups&&!strcmp(groups,"1");
  c->original_self=c;c->creator=pthread_self();c->initialized=1;c->memory_budget_bytes=SSX3_VK_MEMORY_BUDGET;c->owner_cookie=(uintptr_t)cookie;
  uint32_t loader=0;VkResult r=vkEnumerateInstanceVersion(&loader);
  if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkEnumerateInstanceVersion",NULL);

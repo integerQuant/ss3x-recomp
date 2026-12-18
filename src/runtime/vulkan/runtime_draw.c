@@ -1,5 +1,6 @@
 #include "runtime/vulkan/runtime_draw.h"
 #include "platform/common/time.h"
+#include "platform/common/frame_profile.h"
 #include "runtime/render/image_version.h"
 #include "runtime/render/geometry_cache.h"
 #include "runtime/render/depth_logical_pack.h"
@@ -1890,6 +1891,7 @@ struct ssx3_vk_runtime_draw_batch {
  struct batch_samples *samples;
  unsigned count,registered,state,command_owned,texture_used,owns_batch_pool;
  unsigned clear_color,shadow_count,scene_first,tail_count,tail_ready,tail_active,tail_fault;
+ unsigned stamps,tail_stamps;
  struct shadow_pass shadows[SSX3_VK_SHADOW_PASS_LIMIT];
  VkClearColorValue clear_value;
  uint64_t attempt,submission;
@@ -2086,6 +2088,43 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_batch_clear_color(struct ssx3_vk_contex
  for(unsigned i=0;i<4;i++)b->clear_value.float32[i]=rgba[i]/255.0f;
  b->clear_color=1;return SSX3_VK_OK;
 }
+static unsigned draw_stamps_begin(struct ssx3_vk_context *c,unsigned count)
+{
+ return c->profile_draw_groups&&c->timing.pool&&count>=64&&++c->draw_group_sequence%13==0;
+}
+static int same_draw_group(const struct ssx3_vk_runtime_draw_batch *b,unsigned i,unsigned end)
+{
+ if(i+1>=end)return 0;
+ const struct ssx3_vk_runtime_draw_request *a=&b->draw[i]->request,*next=&b->draw[i+1]->request;
+ return a->vertex_layout==next->vertex_layout&&a->fragment_kind==next->fragment_kind;
+}
+static void draw_stamp(struct ssx3_vk_context *c,VkCommandBuffer command,
+ const struct ssx3_vk_runtime_draw_batch *b,unsigned i,unsigned end,unsigned *count)
+{
+ if(*count>=SSX3_VK_DRAW_STAMPS)return;
+ if(same_draw_group(b,i,end))return;
+ vkCmdWriteTimestamp(command,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,c->timing.pool,2+(*count)++);
+}
+static enum ssx3_vk_status report_draw_stamps(struct ssx3_vk_context *c,struct ssx3_vk_runtime_draw_batch *b)
+{
+ if(b->stamps<2)return SSX3_VK_OK;
+ uint64_t times[SSX3_VK_DRAW_STAMPS];
+ VkResult result=vkGetQueryPoolResults(c->device,c->timing.pool,2,b->stamps,sizeof times,times,sizeof *times,VK_QUERY_RESULT_64_BIT);
+ if(result==VK_NOT_READY)return SSX3_VK_OK;
+ if(result!=VK_SUCCESS)return native(c,result,"vkGetQueryPoolResults/draw groups");
+ uint64_t mask=UINT64_MAX>>(64-c->timing.valid_bits);
+ unsigned first=b->tail_active?b->scene_first:0,j=1;
+ uint64_t now=ssx3_vk_timing_clock(&c->timing);
+ for(unsigned i=first;i<b->count&&j<b->stamps;i++){
+  unsigned layout=b->draw[i]->request.vertex_layout;
+  if(same_draw_group(b,i,b->count))continue;
+  ssx3_frame_profile_write("NATIVE_GPU_GROUP monotonic_ns=%llu submission=%llu secondary=%u layout=%u fragment=%u first=%u draws=%u total=%u ticks=%llu period_f32_bits=%08x\n",
+   (unsigned long long)now,(unsigned long long)b->submission,b->tail_active,layout,(unsigned)b->draw[i]->request.fragment_kind,first,i-first+1,b->count,
+   (unsigned long long)((times[j]-times[j-1])&mask),c->timing.period_bits);
+  first=i+1;++j;
+ }
+ return SSX3_VK_OK;
+}
 static enum ssx3_vk_status record_tail(struct ssx3_vk_context *c,struct ssx3_vk_runtime_draw_batch *b)
 {
  struct ssx3_vk_runtime_pipeline_cache *cache=b->cache;
@@ -2106,8 +2145,11 @@ static enum ssx3_vk_status record_tail(struct ssx3_vk_context *c,struct ssx3_vk_
   .pInheritanceInfo=&inherit};
  VkResult v=vkBeginCommandBuffer(command,&begin);
  if(v!=VK_SUCCESS)return native(c,v,"vkBeginCommandBuffer/tail");
- for(unsigned i=b->count;i<b->count+b->tail_count;i++)
+ b->tail_stamps=draw_stamps_begin(c,b->tail_count);
+ for(unsigned i=b->count;i<b->count+b->tail_count;i++){
   record_draw_commands(c,command,b->draw[i],i>b->count?b->draw[i-1]:NULL);
+  if(b->tail_stamps)draw_stamp(c,command,b,i,b->count+b->tail_count,&b->tail_stamps);
+ }
  v=vkEndCommandBuffer(command);
  if(v!=VK_SUCCESS)return native(c,v,"vkEndCommandBuffer/tail");
  b->tail_ready=1;
@@ -2223,6 +2265,11 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_batch_submit(struct ssx3_vk_context*c,
   b->cache->batch_results_valid=0;
   if(b->cache->batch_query_count)vkCmdResetQueryPool(c->command,b->cache->batch_queries,0,b->cache->batch_query_count);
  }else for(unsigned i=0;i<b->count;i++)if(b->draw[i]->visibility_pool)vkCmdResetQueryPool(c->command,b->draw[i]->visibility_pool,0,1);
+ b->stamps=b->tail_active?b->tail_stamps:draw_stamps_begin(c,b->count);
+ if(b->stamps){
+  vkCmdResetQueryPool(c->command,c->timing.pool,2,SSX3_VK_DRAW_STAMPS);
+  vkCmdWriteTimestamp(c->command,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,c->timing.pool,2);
+ }
  for(unsigned pass=0;pass<passes;pass++){
   int shadow=pass<b->shadow_count;
   unsigned first=shadow?b->shadows[pass].first:b->scene_first;
@@ -2246,7 +2293,10 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_batch_submit(struct ssx3_vk_context*c,
   if(b->tail_active)vkCmdExecuteCommands(c->command,1,&b->cache->tail_commands);
   for(unsigned i=first;i<end;i++){
    b->draw[i]->active=1;
-   if(!b->tail_active)record_draw_commands(c,c->command,b->draw[i],i>first?b->draw[i-1]:NULL);
+   if(!b->tail_active){
+    record_draw_commands(c,c->command,b->draw[i],i>first?b->draw[i-1]:NULL);
+    if(b->stamps)draw_stamp(c,c->command,b,i,b->count,&b->stamps);
+   }
   }
   vkCmdEndRenderPass(c->command);
  }
@@ -2281,7 +2331,7 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_batch_wait(struct ssx3_vk_context*c,
  if(b->target.depth&&b->target.depth->resolve){b->target.depth->resolve->layout=VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;b->target.depth->resolve->layout_known=1;}
  batch_sampled_layouts(b,1);
  for(unsigned i=b->tail_active?b->scene_first:0;i<b->count;i++){b->draw[i]->active=0;b->draw[i]->complete=1;}
- b->command_owned=0;b->state=BATCH_COMPLETE;return SSX3_VK_OK;
+ b->command_owned=0;b->state=BATCH_COMPLETE;return report_draw_stamps(c,b);
 }
 enum ssx3_vk_status ssx3_vk_runtime_draw_batch_rearm(struct ssx3_vk_context*c,
  struct ssx3_vk_runtime_draw_batch*b){

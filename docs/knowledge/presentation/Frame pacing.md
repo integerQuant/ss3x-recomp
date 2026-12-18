@@ -550,6 +550,117 @@ around 42.2 seconds, after a Reset Path press at 41.82 seconds and a
 camera deferral with no history. The cause of the history loss remains
 open. This sample does not cover the rest of the course.
 
+## Uncapped gameplay
+
+For a throughput test, select 240 FPS, turn VSync off and launch with
+`SSX3_UNCAPPED=1`. The [host](../../../src/platform/common/frame_present.c)
+uses its uncapped clock. The menu and saved value still show 240.
+Other rates keep their existing limits. The [gameplay clock](../../../src/game/services/process/fixed_clock.c)
+takes the elapsed time for each new presentation sample. The source
+sample still stops before the next incomplete physics step. Extra frames
+wait for physics debt, camera history and pose data. Physics stays at 60
+or 90 Hz. Menu updates, display refresh and any compositor limit are separate.
+
+### What the limiter cost
+
+One Linux executable ran in headless Gamescope at 1280 × 800 with immediate
+presentation, 90 Hz race physics, Maximum terrain, 16× anisotropy and 1920 × 1200
+with 2× SSAA. The table uses a five-second moving intro sample beginning
+one second after entry and the first 30 seconds of racing. Each row is
+one run. GPU busy is the game's DRM graphics engine time. Clocks come
+from the device. Input measures software capture requests.
+
+| Course and application limit | Moving intro FPS | Race FPS | Race interval p95 | Race GPU busy | Race GPU MHz | Race input p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Snow Jam, 240 | 226.2 | 239.9 | 4.17 ms | 62.6% | 1,949 | 0.084 ms |
+| Snow Jam, uncapped | 223.8 | 358.0 | 3.35 ms | 71.6% | 3,141 | 0.207 ms |
+| Metro City, uncapped | 234.2 | 313.4 | 3.85 ms | 74.6% | 3,304 | 0.177 ms |
+
+On Snow Jam the race clock waited 0.981 ms per frame at 240 and under
+0.001 ms uncapped. The moving intro already spent only 0.072 ms waiting
+at 240. GPU clocks changed with load. These are accepted presentations.
+Physical scanout and button-to-display latency remain unmeasured.
+
+When frame tracing is enabled, `NATIVE_CAMERA_CLEAR` reports the reason
+a populated camera history was discarded. A player reset preceded the
+longest gap in each Snow Jam race. In the uncapped run, rider 4 moved
+331 units across that break while the local rider and camera moved about
+52 each. On Metro City a deliberate path reset cleared the controller
+and moved the camera 816 units. A later player reset coincided with rider 3
+moving 876 units and the camera moving 32. Check the selected target and
+the separate chase camera before narrowing the reset. Keep intentional
+cuts and Replay changes intact.
+
+## Snow Jam opening sequence
+
+The 1920 × 1080 comparison uses the same Linux machine with a 1920 × 1080
+headless output, 90 Hz race physics, uncapped presentation and Maximum terrain.
+2× SSAA shades a 3840 × 2160 image. The intervals are relative to the first
+intro marker. The first second includes entry. The camera moves for about
+seven seconds, followed by the briefing and the countdown.
+
+| Seconds | Shot | SSAA FPS | AA off FPS | Model strips | Base terrain |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1–3 | Camera low at the gates | 205.5 | 381.5 | 640 | 186 |
+| 3–6 | Camera crosses the lineup | 237.7 | 421.3 | 506 | 147 |
+| 7–11 | Briefing | 262.5 | 444.8 | 414 | 122 |
+| 12–14 | Countdown | 323.0 | 527.5 | 203 | 55 |
+
+Draw counts are SSAA means per frame. Each column uses one run.
+The moving shot from seconds 1–6 averaged 224.8 FPS with SSAA and 405.4
+with AA off. The corresponding controller request p95 was 0.215 and
+0.154 ms. The game used 69% and 38% of the graphics engine respectively.
+GPU draw time fell from 2.69 to 0.72 ms, output from 0.175 to 0.071 ms
+and CPU time waiting for draw fences from 1.69 to 0.10 ms per frame.
+Waits overlap GPU work. Graphics thread CPU time servicing batches was
+almost unchanged at 0.75 and 0.76 ms. In the low camera shot the earlier
+fence was still pending after recording late draws in nearly every case
+with SSAA, against about 2% with AA off. GPU clocks and the rider roster
+vary between runs. The remaining time includes scene preparation, command
+recording and thread handoffs. Turning off SSAA leaves more GPU idle time.
+
+A separate [draw profile](../../../src/runtime/vulkan/runtime_draw.c)
+uses `SSX3_PROFILE_FRAMES=1` and `SSX3_PROFILE_DRAW_GROUPS=1`. It samples
+every thirteenth batch with at least 64 draws. For each consecutive run
+of the same vertex layout and fragment program, `NATIVE_GPU_GROUP`
+records elapsed GPU ticks up to the bottom of the pipeline, draw count,
+submission and program identifiers. The [device](../../../src/runtime/vulkan/device.c)
+reserves 256 extra timestamp slots on the draw stream. The first marks
+the start, leaving room for 255 groups. Reject incomplete samples when
+the final group's first index plus count falls short of the batch total.
+The game reads the results after the original fence. The measurements
+include intervening pass work and can perturb pipeline overlap. Use
+ordinary frame traces for throughput.
+
+At seconds 1–3, 36 SSAA and 59 native samples covered complete batches
+of over 300 draws each. The GPU ran near 2.42 GHz in both profiles.
+Model strips occupied 72% of the timed SSAA spans. The table gives
+mean GPU time per sampled batch. It excludes separate command buffers,
+clears and presentation.
+
+| Draw group | SSAA | AA off | SSAA share |
+| --- | ---: | ---: | ---: |
+| Regular model surfaces | 0.923 ms | 0.304 ms | 45.5% |
+| Special model material, 12 draws | 0.388 ms | 0.103 ms | 19.1% |
+| Base terrain, about 186 draws | 0.182 ms | 0.062 ms | 9.0% |
+| Terrain projections, about 14 draws | 0.155 ms | 0.048 ms | 7.6% |
+| Blended detail material | 0.143 ms | 0.037 ms | 7.1% |
+| All timed groups | 2.029 ms | 0.672 ms | 100% |
+
+The [model producer](../../../src/game/scene/patches/producer.c) selects
+the [special fragment shader](../../../src/runtime/shaders/vulkan/patch_special.frag)
+for descriptors with flag 8. These twelve late draws took more GPU time
+than the base terrain and its projections combined. Their time increased
+3.77× for four times the pixels. Measure screen coverage and repeated
+shading by material and object before changing draw order. The trace
+identifies the shader but cannot identify the visible object by itself.
+
+An experiment that submitted the first 128 scene draws separately passed
+the small offscreen check but triggered a GPU memory fault during course
+entry. The change was withdrawn. The renderer retains the previous
+submission order. Review command and descriptor lifetimes for large
+secondary batches before trying that split again.
+
 ## Snow Jam at 1080p with SSAA
 
 Classic Single Event ran under headless Gamescope on Linux with the

@@ -19,6 +19,14 @@
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
+static ssx3_frame_clock_prepared presentation_clock(ssx3_frame_clock_prepared pace)
+{
+ if(pace.version==1&&pace.policy==SSX3_FRAME_CLOCK_MONOTONIC_ABSOLUTE_V1&&
+    pace.mode==SSX3_FRAME_CLOCK_RATE&&pace.rate_denominator==1&&ssx3_host_video_uncapped(pace.rate_numerator)){
+  pace.mode=SSX3_FRAME_CLOCK_UNCAPPED;pace.rate_numerator=pace.rate_denominator=0;
+ }
+ return pace;
+}
 struct device {SDL_Window *window;ssx3_vk_present *vulkan;uint32_t id;uint64_t diagnostic_epoch;};
 struct frame {
     struct ssx3_native_render_frame_version *render_version;
@@ -484,7 +492,8 @@ enum ssx3_frame_present_code ssx3_host_frame_present_create(ssx3_host_frame_pres
     do{if(gen==UINT64_MAX){free(p);return SSX3_FRAME_PRESENT_LIMIT;}}while(!atomic_compare_exchange_weak(&generations,&gen,gen+1));
     if(pthread_mutex_init(&p->lock,NULL)){free(p);return SSX3_FRAME_PRESENT_RESOURCES;}
     p->owner=out;p->thread=pthread_self();p->options=*o;p->generation=gen;p->next_lease=1;*out=p;
-    ssx3_frame_clock_outcome clock=ssx3_host_frame_clock_create(&p->clock,&o->pacing);
+    p->options.pacing=presentation_clock(o->pacing);
+    ssx3_frame_clock_outcome clock=ssx3_host_frame_clock_create(&p->clock,&p->options.pacing);
     enum ssx3_frame_present_code c=SSX3_FRAME_PRESENT_OK;
     if(clock.code)c=clock_error(p,clock,SSX3_FRAME_PRESENT_CREATE);
     else if(SDL_InitSubSystem(SDL_INIT_VIDEO))c=fail(p,SSX3_FRAME_PRESENT_SDL,SSX3_FRAME_PRESENT_CREATE);
@@ -566,7 +575,7 @@ static enum ssx3_frame_present_code attempt_image(ssx3_host_frame_present *p){
   ssx3_frame_clock_state state={0};
   ssx3_frame_clock_outcome status=ssx3_host_frame_clock_get_state(p->clock,&state);
   if(status.code)return clock_error(p,status,SSX3_FRAME_PRESENT_WAIT);
-  if(!state.pending&&!state.paused&&state.prepared.mode==SSX3_FRAME_CLOCK_RATE){
+  if(!state.pending&&!state.paused){
    enum ssx3_frame_present_code c=image_progress(p,f,vp,1,&effect);if(c)return c;
    early=1;
   }
@@ -579,8 +588,8 @@ static enum ssx3_frame_present_code attempt_image(ssx3_host_frame_present *p){
  {enum ssx3_frame_present_code c=image_progress(p,f,vp,0,&effect);if(c)return c;}
  if(profiling){
   uint64_t end=ssx3_frame_profile_clock(CLOCK_MONOTONIC);
-  ssx3_frame_profile_log("NATIVE_FRAME_PACING monotonic_ns=%llu limit=%u early=%u attempts=%u width=%u height=%u scale=%u prepare_ns=%llu wait_ns=%llu late_ns=%llu missed=%llu finish_ns=%llu\n",
-   (unsigned long long)end,p->frame_limit,early,f->receipt.attempts,f->image->width,f->image->height,f->source_scale,
+  ssx3_frame_profile_log("NATIVE_FRAME_PACING monotonic_ns=%llu limit=%u uncapped=%u early=%u attempts=%u width=%u height=%u scale=%u prepare_ns=%llu wait_ns=%llu late_ns=%llu missed=%llu finish_ns=%llu\n",
+   (unsigned long long)end,p->frame_limit,(unsigned)(p->options.pacing.mode==SSX3_FRAME_CLOCK_UNCAPPED),early,f->receipt.attempts,f->image->width,f->image->height,f->source_scale,
    (unsigned long long)ssx3_frame_profile_delta(start,prepared),
    (unsigned long long)f->clock.wait_duration_ns,(unsigned long long)f->clock.lateness_ns,
    (unsigned long long)f->clock.missed_deadlines,(unsigned long long)ssx3_frame_profile_delta(ready,end));
@@ -845,6 +854,7 @@ static enum ssx3_frame_present_code video_pacing(ssx3_host_frame_present *p)
 {
  if(p->frame_limit==p->video_target.frame_limit)return SSX3_FRAME_PRESENT_OK;
  ssx3_frame_clock_prepared next={1,SSX3_FRAME_CLOCK_MONOTONIC_ABSOLUTE_V1,SSX3_FRAME_CLOCK_RATE,p->video_target.frame_limit,1};
+ next=presentation_clock(next);
  ssx3_frame_clock_outcome r=ssx3_host_frame_clock_set_rate(p->clock,&next);
  if(r.code)return clock_error(p,r,SSX3_FRAME_PRESENT_WAIT);
  p->options.pacing=next;return SSX3_FRAME_PRESENT_OK;
@@ -1098,6 +1108,8 @@ enum ssx3_frame_present_code ssx3_host_frame_present_reset_clock(ssx3_host_frame
  if(p->resize_stage)return leave(p,SSX3_FRAME_PRESENT_BUSY);
     if(p->closing)return leave(p,SSX3_FRAME_PRESENT_CLOSING);
     if(pending(p)||p->display_phase||p->gamma_pending||p->gamma_applied)return leave(p,SSX3_FRAME_PRESENT_BUSY);
+    ssx3_frame_clock_prepared next;
+    if(prepared){next=presentation_clock(*prepared);prepared=&next;}
     ssx3_frame_clock_outcome r=ssx3_host_frame_clock_reset(p->clock,prepared);
     if(r.code)return leave(p,clock_error(p,r,SSX3_FRAME_PRESENT_WAIT));
     p->options.pacing=*prepared;p->paused=0;return leave(p,SSX3_FRAME_PRESENT_OK);

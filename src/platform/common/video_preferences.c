@@ -25,6 +25,14 @@ int ssx3_host_video_render_extent(const struct ssx3_host_video_preferences *p,ui
  *width=(uint32_t)w;*height=(uint32_t)h;return 0;
 }
 const uint32_t ssx3_host_video_frame_limits[SSX3_FRAME_LIMIT_COUNT]={60,90,120,144,165,180,SSX3_FRAME_LIMIT_MAX};
+int ssx3_host_video_uncapped(uint32_t fps)
+{
+ if(fps!=SSX3_FRAME_LIMIT_MAX)return 0;
+ int saved=errno;
+ const char *mode=getenv("SSX3_UNCAPPED");
+ int enabled=mode&&!strcmp(mode,"1");
+ errno=saved;return enabled;
+}
 int ssx3_host_video_frame_limit_valid(uint32_t fps)
 {
  for(unsigned i=0;i<SSX3_FRAME_LIMIT_COUNT;i++)if(fps==ssx3_host_video_frame_limits[i])return 1;

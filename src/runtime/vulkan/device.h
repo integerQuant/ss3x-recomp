@@ -34,6 +34,7 @@ struct ssx3_vk_error {enum ssx3_vk_status status;VkResult result;
  * API does not make arbitrary pointers safe or provide concurrent raw access. */
 struct ssx3_vk_context;
 struct ssx3_vk_runtime_pipeline_cache;
+enum { SSX3_VK_DRAW_STAMPS=256 };
 struct ssx3_vk_timing {
  struct ssx3_vk_context *owner;uintptr_t cookie;VkQueryPool pool;
  uint64_t record_start,record_end,submit_ns,wait_ns,serial,generation,samples,total_ticks,max_ticks;
@@ -64,7 +65,7 @@ struct ssx3_vk_context {
 #endif
  struct ssx3_vk_context *original_self;
  VkInstance instance;VkPhysicalDevice physical;VkDevice device;
- VkQueue queue;uint32_t queue_family,queue_timestamp_valid_bits;unsigned profiling_enabled;VkCommandPool command_pool;
+ VkQueue queue;uint32_t queue_family,queue_timestamp_valid_bits;unsigned profiling_enabled,profile_draw_groups,draw_group_sequence;VkCommandPool command_pool;
  VkCommandBuffer command;VkFence fence;
  VkPhysicalDeviceProperties properties;
  VkPhysicalDeviceMemoryProperties memory;
