@@ -44,6 +44,7 @@ struct ssx3_save_context_base {
  struct ssx3_ui_screen *screen;
  struct ssx3_autoload_popup *popup;
  uint32_t screen_phase,screen_error,dialog_phase,selected_index;
+ unsigned profile_page,profile_loading;
  uint32_t status_page,status_effect_phase,record_kind;
  uint32_t first_update_phase,admission_phase,close_phase;
  uint32_t popup_code,notify_phase,notify_event;
@@ -79,6 +80,10 @@ int ssx3_save_context_base_update(struct ssx3_save_context_base *,struct ssx3_na
 int ssx3_save_context_is_ready(struct ssx3_save_context_base *,int *ready,int *native_error);
 int ssx3_save_context_show_page(struct ssx3_save_context_base *,unsigned page,int *native_error);
 int ssx3_save_context_sync_selection(struct ssx3_save_context_base *,int *native_error);
+unsigned ssx3_profile_page_count(const struct ssx3_save_context_base *);
+unsigned ssx3_profile_slot(const struct ssx3_save_context_base *,unsigned row);
+int ssx3_profile_page_input(struct ssx3_save_context_base *,struct ssx3_native_ui_input *,int *,int *);
+int ssx3_profile_number(struct ssx3_save_context_base *,unsigned row,unsigned slot,int *);
 int ssx3_save_context_entry_display(struct ssx3_save_context_base *,unsigned index,uint16_t *,size_t,int *native_error);
 int ssx3_save_context_device_message(struct ssx3_save_context_base *,unsigned slot,uint16_t *,size_t,int *native_error);
 int ssx3_save_context_unmounted_page(struct ssx3_save_context_base *,int *native_error);

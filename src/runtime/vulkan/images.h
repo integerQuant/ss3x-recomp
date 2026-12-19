@@ -39,7 +39,17 @@ enum ssx3_vk_status ssx3_vk_image_close(struct ssx3_vk_context *,struct ssx3_vk_
  * submitted failure invalidates it. Explicit oldlayout/stages/access required. */
 enum ssx3_vk_status ssx3_vk_image_barrier(struct ssx3_vk_context *,const struct ssx3_vk_image *,
  VkImageLayout,VkImageLayout,VkPipelineStageFlags,VkPipelineStageFlags,VkAccessFlags,VkAccessFlags);
-struct ssx3_vk_image_level {const unsigned char *rgba;uint32_t width,height;size_t bytes,row_stride;};
+struct ssx3_vk_image_level {const unsigned char *rgba;uint32_t width,height;size_t bytes,row_stride;
+ const unsigned char *blocks;VkFormat block_format;
+};
+static inline unsigned ssx3_vk_block_bytes(VkFormat format)
+{
+ return format==VK_FORMAT_BC1_RGBA_UNORM_BLOCK?8u:
+  format==VK_FORMAT_BC2_UNORM_BLOCK||format==VK_FORMAT_BC3_UNORM_BLOCK?16u:0u;
+}
+struct ssx3_vk_transfer;
+enum ssx3_vk_status ssx3_vk_image_upload_sampled(struct ssx3_vk_context *,struct ssx3_vk_transfer *,
+ struct ssx3_vk_image *,uint32_t,uint32_t,const struct ssx3_vk_image_level *);
 struct ssx3_vk_msaa_broadcast;
 struct ssx3_vk_transfer {
  struct ssx3_vk_transfer *original_self;

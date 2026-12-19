@@ -124,7 +124,8 @@ static int notice(struct ssx3_ui_context *u,struct ssx3_ui_object *o,uint32_t co
  if(code!=5&&code!=7)return 1;if(!o||b->flag_46c||b->dialog_phase==6)return 1;
  if(!m->device||m->selected_device>=9||m->applied_device>=9){*error=EINVAL;return 0;}
  unsigned s=m->device_status[m->selected_device];if(s==1||s==4||s==7)return 1;if(o->command>=6){*error=ERANGE;return 0;}
- b->selected_index=o->command;m->selected=o->command;
+ b->selected_index=o->command;m->selected=ssx3_profile_slot(b,o->command);
+  if(m->selected>=SSX3_MANUAL_SLOTS)return 1;
  if(code==5){if(b->dialog_phase==1&&m->device_status[m->applied_device]!=7)return open_name(p,error);return 1;}
  if(b->dialog_phase==1&&m->entries[m->selected].name[0]){b->dialog_phase=4;b->flag_46c=1;int e=ssx3_native_save_manager_set_mode(m,0);
   if(!e)e=ssx3_native_save_manager_dispatch(m,0x18);if(e){*error=e;return 0;}}return 1;
@@ -134,6 +135,7 @@ static int pair(struct ssx3_ui_context *u,struct ssx3_ui_object *o,uint32_t code
 static int pre_screen_input(struct ssx3_native_ui_input *input,struct ssx3_ui_context *u,int *consumed,int *error)
 {
  struct ssx3_save_context_base *b=(void *)u;*error=0;*consumed=0;if(b->flag_46c==1)return 1;
+ if(b->manager&&ssx3_native_save_device_local(b->manager->device))return ssx3_profile_page_input(b,input,consumed,error);
  int pressed=0;const char *name;if(!ssx3_native_ui_input_action(input,0x74,&pressed)){*error=EIO;return 0;}
  if(pressed){b->flag_499=1;name="left arr";}else{if(!ssx3_native_ui_input_action(input,0x75,&pressed)){*error=EIO;return 0;}
   if(!pressed)return 1;b->flag_498=1;name="right arr";}*consumed=1;

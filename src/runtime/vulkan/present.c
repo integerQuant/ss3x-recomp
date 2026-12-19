@@ -158,7 +158,8 @@ static enum ssx3_vk_status command_retire(ssx3_vk_present *p,unsigned cleanup){
   if(p->command_state==SSX3_VK_POISONED&&!p->core->device_lost)
    return policy(p,SSX3_VK_NATIVE,SSX3_VK_PRESENT_RELEASE,"present command retirement","uncertain submission remains owned");
   uint64_t timing_wait=ssx3_vk_timing_clock(&p->timing);
-  VkResult r=vkWaitForFences(p->core->device,1,&p->command_fence,VK_TRUE,SSX3_VK_WAIT_NS);
+  VkResult r=cleanup?vkWaitForFences(p->core->device,1,&p->command_fence,VK_TRUE,SSX3_VK_WAIT_NS):
+   ssx3_vk_wait_fence(p->core,p->command_fence,SSX3_VK_WAIT_NS,1);
   ssx3_vk_timing_waited(&p->timing,timing_wait);
   if(r!=VK_SUCCESS&&r!=VK_ERROR_DEVICE_LOST)return native(p,r,SSX3_VK_PRESENT_RELEASE,"vkWaitForFences present command");
   p->command_in_use=0;
@@ -182,7 +183,7 @@ static enum ssx3_vk_status command_retire(ssx3_vk_present *p,unsigned cleanup){
  return SSX3_VK_OK;
 }
 static enum ssx3_vk_status fence_wait(ssx3_vk_present *p,VkFence f,enum ssx3_vk_present_stage stage,const char *op){
- VkResult r=vkWaitForFences(p->core->device,1,&f,VK_TRUE,SSX3_VK_WAIT_NS);
+ VkResult r=ssx3_vk_wait_fence(p->core,f,SSX3_VK_WAIT_NS,f==p->acquire?2:3);
  if(f==p->acquire){p->acquire_retirement_result=r;p->has_acquire_retirement_result=1;
   if(r==VK_SUCCESS||r==VK_ERROR_DEVICE_LOST)p->acquire_in_use=0;}
  else if(p->index<p->image_count&&f==p->retired[p->index]){p->present_retirement_result=r;p->has_present_retirement_result=1;
@@ -421,7 +422,13 @@ static enum ssx3_vk_status execute(ssx3_vk_present *p,const unsigned char *data,
   memset(&p->error,0,sizeof p->error);memset(&p->core->error,0,sizeof p->core->error);
   s=native(p,vkResetFences(p->core->device,1,&p->acquire),SSX3_VK_PRESENT_ACQUIRE,"vkResetFences acquire");if(s)goto done;
   p->acquire_in_use=1;p->has_acquire_retirement_result=0;
+  uint64_t acquire_start=p->core->profiling_enabled?ssx3_frame_profile_clock(CLOCK_MONOTONIC):0;
   uint32_t index=0;VkResult r=vkAcquireNextImageKHR(p->core->device,p->swapchain,SSX3_VK_WAIT_NS,VK_NULL_HANDLE,p->acquire,&index);
+  if(acquire_start){
+   uint64_t end=ssx3_frame_profile_clock(CLOCK_MONOTONIC);
+   if(end>acquire_start+250000)ssx3_frame_profile_log("NATIVE_ACQUIRE_WAIT start_ns=%llu monotonic_ns=%llu result=%d\n",
+    (unsigned long long)acquire_start,(unsigned long long)end,(int)r);
+  }
   p->effect.acquire_result=r;
   if(r!=VK_SUCCESS&&r!=VK_SUBOPTIMAL_KHR){
    if(r==VK_TIMEOUT||r==VK_NOT_READY||r==VK_ERROR_OUT_OF_HOST_MEMORY||r==VK_ERROR_OUT_OF_DEVICE_MEMORY||r==VK_ERROR_OUT_OF_DATE_KHR||r==VK_ERROR_SURFACE_LOST_KHR||r==VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT)p->acquire_in_use=0;
@@ -444,9 +451,7 @@ static enum ssx3_vk_status execute(ssx3_vk_present *p,const unsigned char *data,
   if(gpu){s=lower(p,ssx3_vk_present_draw_record(p->draw,p->command,image,p->images[p->index],p->layouts[p->index]?VK_IMAGE_LAYOUT_PRESENT_SRC_KHR:VK_IMAGE_LAYOUT_UNDEFINED,viewport,opaque,gamma!=NULL,gamma,scale),SSX3_VK_PRESENT_TRANSFER,"present draw record");if(s)goto done;}else record(p);
   s=command_submit(p,p->ready[p->index]);if(s)goto done;
   p->submitted=1;p->effect.submitted=1;p->effect.submission=p->command_submitted;
-#ifdef _WIN32
   p->queue_before_wait=submit_only&&loan&&p->mode==SSX3_HOST_VIDEO_PRESENT_IMMEDIATE;
-#endif
  }else if(!gpu){
   unsigned same=1;const unsigned char *stored=p->upload.mapped;
   for(size_t i=0;i<n;i+=4){if(p->format==VK_FORMAT_B8G8R8A8_UNORM){same&=stored[i]==data[i+2]&&stored[i+1]==data[i+1]&&stored[i+2]==data[i]&&stored[i+3]==data[i+3];}else same&=!memcmp(stored+i,data+i,4);}

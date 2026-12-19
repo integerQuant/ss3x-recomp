@@ -35,7 +35,7 @@ int ssx3_native_save_creation_update(struct ssx3_native_save_creation *owner,int
   else {
    int created=0,error=ssx3_native_save_device_create_profile(owner->device,owner->name,&created);
    owner->created=created!=0;remember(owner,error);
-   owner->phase=error?CREATION_DONE:START_IMAGE;
+   owner->phase=error||ssx3_native_save_device_local(owner->device)?CREATION_DONE:START_IMAGE;
   }
  }else if(owner->phase==START_IMAGE){
   if(owner->cancel_requested){owner->result.consumer_cancelled=1;owner->phase=CREATION_DONE;}

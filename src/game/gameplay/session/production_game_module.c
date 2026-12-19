@@ -481,7 +481,8 @@ static struct ssx3_native_game_state_result start(struct ssx3_native_game_state 
     m->physics_request=video.confirmed.physics_hz;
     m->gameplay.schedule.frame_limit=video.confirmed.frame_limit;
    }
-   if(ssx3_frame_profile_enabled())ssx3_frame_profile_log("NATIVE_COURSE_TIMING requested=%u limit=%u\n",m->physics_request,m->gameplay.schedule.frame_limit);
+   m->gameplay.schedule.uncapped=ssx3_host_video_uncapped(m->gameplay.schedule.frame_limit);
+   if(ssx3_frame_profile_enabled())ssx3_frame_profile_log("NATIVE_COURSE_TIMING requested=%u limit=%u uncapped=%u\n",m->physics_request,m->gameplay.schedule.frame_limit,m->gameplay.schedule.uncapped);
    return r;
   }
   if(e&&!(e==EBUSY&&m->gameplay.activation.stage&&!m->gameplay.activation.error))break;

@@ -9,6 +9,7 @@ enum ssx3_gameplay_finish {SSX3_FINISH_NONE,SSX3_FINISH_ROW,SSX3_FINISH_EMPTY};
 struct ssx3_gameplay_schedule {
  unsigned active,starting,stage,legacy,aborting,retire_stage,boundary_known,running,input_failure,row_active,suspended;
  uint32_t physics_hz,frame_limit;
+ unsigned uncapped;
  unsigned presentation_active;
  struct ssx3_native_fixed_clock presentation_clock;
  struct ssx3_native_present_window present_window;
@@ -34,6 +35,7 @@ struct ssx3_gameplay_schedule {
  int error;
  struct ssx3_sound_cancel_outcome retirement;
 };
+void ssx3_gameplay_camera_history_clear(struct ssx3_gameplay_schedule *,const char *);
 void ssx3_gameplay_presentation_reset(struct ssx3_gameplay_schedule *);
 void ssx3_gameplay_presentation_update(struct ssx3_native_gameplay_state *,uint64_t,uint64_t,uint64_t);
 int ssx3_gameplay_schedule_direct_start(const struct ssx3_native_gameplay_state *);

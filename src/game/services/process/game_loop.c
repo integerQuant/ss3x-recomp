@@ -1,3 +1,4 @@
+#include "services/saves/autosave.h"
 #include "services/process/game_loop.h"
 #include "platform/common/frame_profile.h"
 #include "services/process/actor.h"
@@ -192,6 +193,7 @@ static int loop_frame_run(struct ssx3_native_game_loop *g,int *running,int *erro
 {
  if(!g||!running||!error||!g->current||!g->input||!g->execution||!g->callbacks||!ssx3_process_callbacks_is_actor(g->callbacks))return 0;
  *error=0;*running=1;
+ if(g->frontend)ssx3_autosave_update(g->frontend);
   uint32_t iterations=0;uint64_t retried=0;
   for(;;){
    if(!dispatch(g,error))return 0;

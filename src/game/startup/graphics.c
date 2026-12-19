@@ -1647,6 +1647,7 @@ static ssx3_native_graphics_outcome image_call_profiled(
 {
  if(!producer_owner(p)||!q)return result(SSX3_NATIVE_GRAPHICS_ARGUMENT);
  if(q->operation>SSX3_IMAGE_TARGETS ||
+    (q->shadow_count&&(q->operation!=SSX3_IMAGE_BATCH_DRAW||!q->shadows||q->shadow_count>SSX3_VK_SHADOW_PASS_LIMIT||q->shadow_released)) ||
     (q->operation==SSX3_IMAGE_TARGETS&&(!q->targets||q->targets->acquired||q->targets->released||q->targets->switched)) ||
     (q->operation==SSX3_IMAGE_AA_BEGIN&&(!q->color_surface||q->aa_index>=2||(q->aa_mode!=1&&q->aa_mode!=2))) ||
     ((q->operation==SSX3_IMAGE_COPY_COLOR)&&(!q->readback_transfer||!q->color_surface||!q->depth_surface)) ||
@@ -1674,7 +1675,7 @@ static ssx3_native_graphics_outcome image_call_profiled(
  }
  if(c->host_closed&&!cleanup){pthread_mutex_unlock(&c->mutex);return host_closed();}
  pthread_mutex_unlock(&c->mutex);
- if(p->frame_owner&&q->operation!=SSX3_IMAGE_BATCH_DRAW&&q->operation!=SSX3_IMAGE_BATCH_CLOSE&&
+ if(p->frame_owner&&q->operation!=SSX3_IMAGE_BATCH_DRAW&&q->operation!=SSX3_IMAGE_BATCH_CLOSE&&q->operation!=SSX3_IMAGE_TARGETS&&
     (p->frame_batch_pending||(q->operation!=SSX3_IMAGE_RETAIN&&q->operation!=SSX3_IMAGE_SURFACE_RETAIN&&q->operation!=SSX3_IMAGE_SURFACE_INFO))){ssx3_native_graphics_outcome flush=p->frame_flush(p->frame_owner,cleanup);if(flush.code)return flush;}
  e=pthread_mutex_lock(&c->mutex);if(e)return posix_error(e);
  if(!c->runtime_mode||!c->window||(p->op.active||p->draw_active)||c->display_query.pending||
@@ -1682,6 +1683,7 @@ static ssx3_native_graphics_outcome image_call_profiled(
   pthread_mutex_unlock(&c->mutex);return result(SSX3_NATIVE_GRAPHICS_BUSY);
  }
  if(c->host_closed&&!cleanup){pthread_mutex_unlock(&c->mutex);return host_closed();}
+ if(q->shadow_count>c->native_image_refs){pthread_mutex_unlock(&c->mutex);return result(SSX3_NATIVE_GRAPHICS_STATE);}
  if(q->operation==SSX3_IMAGE_TARGETS&&(c->native_image_refs>UINT64_MAX-2||
     c->native_image_refs<(uint64_t)!!q->targets->previous_color+!!q->targets->previous_depth)){
   pthread_mutex_unlock(&c->mutex);return result(SSX3_NATIVE_GRAPHICS_STATE);
@@ -1709,6 +1711,7 @@ static ssx3_native_graphics_outcome image_call_profiled(
  if ((q->operation==SSX3_IMAGE_CREATE||q->operation==SSX3_IMAGE_ADOPT_DEFAULT) &&
      !had_texture && q->texture_slot && *q->texture_slot) ++c->native_image_refs;
  if ((q->operation==SSX3_IMAGE_RETAIN||q->operation==SSX3_IMAGE_SURFACE_RETAIN) && !q->status) ++c->native_image_refs;
+ if(q->shadow_count)c->native_image_refs-=q->shadow_released;
  if(q->operation==SSX3_IMAGE_TARGETS)c->native_image_refs+=q->targets->acquired;
  if(q->operation==SSX3_IMAGE_TARGETS)c->native_image_refs-=q->targets->released;
  if (q->operation==SSX3_IMAGE_LEVEL && !had_surface && q->surface_slot && *q->surface_slot) ++c->native_image_refs;

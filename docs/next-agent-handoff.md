@@ -16,12 +16,22 @@ downloaded files against v0.3.4. Use a release tag when packaging.
 
 ## Rendering performance
 
-The [Snow Jam profile](knowledge/presentation/Frame%20pacing.md#snow-jam-at-1080p-with-ssaa)
-covers one minute per setting on desktop Linux. The next step is to
-separate scene rendering from draw fence waits on Deck. Keep visibility
-results, ownership and submission order intact. Check SSAA resize and
-brightness repaint separately. For authorized automated runs on a Steam
-host use an in-process SDL controller. System-wide virtual input can
+The [lighting proposal](knowledge/presentation/Lighting%20modernization.md)
+is a design only. The first proposed checkpoint measures fragment work by
+material and depth state, with separate sky, scenery and beam counts.
+Preserve the reference path and current batch boundary. A separate earlier
+submission caused a GPU memory fault and was withdrawn. For [uncapped gameplay](knowledge/presentation/Frame%20pacing.md#uncapped-gameplay)
+check the local and chase view targets during opponent recovery before
+changing camera history. Preserve cuts and Replay timing.
+Check whether input service changes with the timing of fence waits. Check BC filtering
+and fallback on more drivers. Windows needs native checks of [backup staging
+and allocation units](knowledge/behavior/Save%20and%20playback%20fixes.md#save-space-and-free-more-blocks).
+For SD28 repeat Snow Jam in Deck Gaming Mode at matched settings. Compare
+draw and clear waits, capture wake-ups, input queue times and compositor
+delivery. Native Windows uses the timed waits and needs separate qualification.
+
+Check SSAA resize and brightness repaint separately. For authorized
+automated runs on a Steam host use an in-process SDL controller. System-wide virtual input can
 activate other applications even with a separate headless display.
 
 ## Steam Deck reliability
@@ -178,8 +188,15 @@ repairs need owner observation.
 
 ## Next checkpoint
 
-Verify podium rewards and unlocks after reloading a disposable Career
-save. Check remaining event gates and investigate the [dotted line on
+Check [automatic port save conversion](knowledge/behavior/Save%20and%20playback%20fixes.md#local-save-conversion)
+on Windows and SteamOS with disposable originals. Include failed publication,
+restart and a new gameplay checkpoint. Linux verified menu conversion and
+new manual saves. Keep signed Xbox files separate.
+
+Verify podium rewards and unlocks after reloading a disposable
+[career autosave](knowledge/behavior/Save%20and%20playback%20fixes.md#career-autosave-and-manual-slots).
+Linux covered both Crow’s Nest qualifier heats. Check Windows and SteamOS
+with existing profiles and manual slot 32. Check remaining event gates and investigate the [dotted line on
 Snow Jam](knowledge/presentation/Terrain%20rendering.md#evidence-and-remaining-work).
 Check motion with delayed input, pause and resume, repeated shadow views,
 character speech retries and World audio teardown. Check Replay overwrite

@@ -31,6 +31,11 @@ static inline int ssx3_native_image_operation_is_cleanup(enum ssx3_native_image_
         operation==SSX3_IMAGE_READBACK_FINISH || operation==SSX3_IMAGE_READBACK_CLOSE ||
         operation==SSX3_IMAGE_AA_FINISH || operation==SSX3_IMAGE_AA_CLOSE;
 }
+struct ssx3_native_shadow_pass {
+ struct ssx3_native_surface *surface;
+ unsigned end;
+ uint8_t rgba[4];
+};
 struct ssx3_native_batch_visibility {uint64_t samples;unsigned available;};
 struct ssx3_native_image_clear;
 struct ssx3_native_render_frame_version;
@@ -47,10 +52,15 @@ struct ssx3_native_image_call {
     struct ssx3_native_texture *const (*batch_textures)[3];
     unsigned batch_count, batch_active, batch_overlap, batch_pending;
     struct ssx3_native_batch_visibility *batch_visibility;
+    struct ssx3_native_shadow_pass *shadows;
+    const struct ssx3_vk_runtime_draw_request *const *shadow_requests;
+    unsigned shadow_count,shadow_released,shadow_draws,keep_shadow_targets;
+    const struct ssx3_native_image_call *previous;
+    unsigned recorded_tail,tail_fence_pending;
     unsigned draw_active;
     unsigned visibility_available;
     uint64_t visibility_samples;
-    unsigned clear_active, clear_complete,close_completed_clear;
+    unsigned clear_active, clear_complete,clear_overlap,close_completed_clear;
     struct ssx3_native_target_change *targets;
     unsigned aa_mode,aa_index,aa_active,aa_cached;
     uint32_t aa_viewport[4];

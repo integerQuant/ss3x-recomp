@@ -1,11 +1,48 @@
 #include "scene/patches/geometry.h"
+#include "scene/patches/model_asset.h"
+#include "rendering/textures/texture_table.h"
 #include "scene/spatial/patch.h"
 #include "scene/patches/shader.h"
 #include "rendering/startup/graphics_owner.h"
+#include "platform/common/frame_profile.h"
 #include <string.h>
 
+static unsigned profile_strip(struct ssx3_renderer *r,const struct ssx3_patch_command *c,
+ const struct ssx3_vk_runtime_draw_request *q,int outside)
+{
+ static _Thread_local unsigned sequence;
+ static _Thread_local int enabled=-1;
+ if(enabled<0){
+  int saved=errno;const char *mode=getenv("SSX3_PROFILE_SCENERY");
+  enabled=mode&&!strcmp(mode,"1");errno=saved;
+ }
+ if(!enabled||r->frame_sequence%61||!c->binding_captured)return 0;
+ if(!++sequence)++sequence;
+ int slot=c->captured_binding.texture[0];
+ if(slot>2048)slot=0;
+ const struct ssx3_game_texture *texture=slot>=0&&slot<2048?r->textures.entry[slot]:NULL;
+ ssx3_frame_profile_write("NATIVE_SCENERY_SOURCE id=%u cycle=%u object=%08x model=%08x group=%u part=%u first=%u binding=%d material=%08x texture=%d width=%u height=%u sort=%08x outside=%d origin=%.9g,%.9g,%.9g\n",
+  sequence,r->frame_sequence,c->object_key,c->model_owner?c->model_owner->source_key:0,
+  c->group_index,c->part,c->first_vertex,c->captured_index,c->captured_binding.flags,slot,
+  texture?texture->width:0,texture?texture->height:0,c->sort_mode,outside,
+  c->world_rows[0][3],c->world_rows[1][3],c->world_rows[2][3]);
+ if(q->fragment_kind!=SSX3_VK_FRAGMENT_PATCH_SPECIAL)return sequence;
+ for(unsigned i=0;i<4;i++){
+  const float *row=q->patch_uniforms->clip_rows[i];
+  ssx3_frame_profile_write("NATIVE_SCENERY_CLIP id=%u row=%u values=%.9g,%.9g,%.9g,%.9g scale=%.9g bias=%.9g\n",
+   sequence,i,row[0],row[1],row[2],row[3],q->shader_viewport->scale[i],q->shader_viewport->bias[i]);
+ }
+ const struct ssx3_vk_patch_vertex *vertices=q->vertices;
+ for(unsigned i=0;i<q->index_count&&i<1024;i++){
+  unsigned j=q->indices[i];if(j>=q->vertex_count)break;
+  const struct ssx3_vk_patch_vertex *v=vertices+j;
+  ssx3_frame_profile_write("NATIVE_SCENERY_VERTEX id=%u i=%u vertex=%u xyz=%.9g,%.9g,%.9g uv=%.9g,%.9g alpha=%.9g\n",
+   sequence,i,j,v->position[0],v->position[1],v->position[2],v->uv[0],v->uv[1],v->color[3]);
+ }
+ return sequence;
+}
+
 /* Source 1CC140 issues a real indexed strip for each selected scene part.
- * The temporary decoded vertices are consumed by draw_begin's owned copy.
  * Lighting comes from the last actual mesh/terrain upload. An unestablished
  * initial upload remains unsupported. */
 int ssx3_renderer_submit_patch(struct ssx3_renderer *r,
@@ -16,7 +53,6 @@ int ssx3_renderer_submit_patch(struct ssx3_renderer *r,
  if(!r || !r->graphics || !command || !blend)return 0;
  /* The common material uses the actual stage bindings, including the
   * disabled base and any active detail stage during the prepass. */
- (void)prepass;
  struct ssx3_vk_runtime_draw_request q={0};
  struct ssx3_vk_patch_uniforms u={0};
  struct ssx3_vk_shader_viewport viewport;
@@ -66,13 +102,26 @@ int ssx3_renderer_submit_patch(struct ssx3_renderer *r,
  u.blend[0]=r->material_environment[1][3];
  memcpy(viewport.scale,r->uploaded_viewport_scale,sizeof viewport.scale);
  memcpy(viewport.bias,r->uploaded_viewport_bias,sizeof viewport.bias);
- if(!ssx3_native_patch_geometry_copy_scratch(&geometry,&r->patch_scratch,&r->patch_scratch_cap,command,strip,selected))return 0;
+ if(!ssx3_native_patch_geometry_prepare(&geometry,&r->graphics->packet_arena,&r->patch_scratch,&r->patch_scratch_cap,command,strip,selected))return 0;
  if(!ssx3_renderer_draw_request(r,&q))goto failed;
  q.vertices=geometry.vertices;q.vertex_count=geometry.vertex_count;
- q.indices=strip->indices;q.index_count=strip->index_count;
+ q.indices=geometry.indices;q.index_count=strip->index_count;
  q.vertex_layout=SSX3_VK_VERTEX_PATCH;q.patch_uniforms=&u;q.shader_viewport=&viewport;
  q.topology=VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
+ int outside=!r->graphics->frame_candidate&&r->graphics->color_target==r->default_color_target&&
+  ssx3_patch_outside_view(geometry.bounds,&q);
+ if(ssx3_frame_profile_enabled())q.scenery_id=profile_strip(r,command,&q,outside);
+ if(outside&&!q.scenery_id){
+  ssx3_native_patch_geometry_close(&geometry);
+  return 1;
+ }
  if(!ssx3_graphics_queue_draw(r->graphics,&q,&inputs))goto failed;
+ if(ssx3_frame_profile_enabled()){
+  if(prepass)++r->graphics->frame_geometry.patch_prepasses;
+  else if(command->vertex_material==SSX3_PATCH_SHADOW)++r->graphics->frame_geometry.patch_shadows;
+  r->graphics->frame_geometry.patch_vertices+=geometry.vertex_count;
+  r->graphics->frame_geometry.patch_skipped+=geometry.skipped_vertices;
+ }
  ssx3_native_patch_geometry_close(&geometry);
  return 1;
 failed:

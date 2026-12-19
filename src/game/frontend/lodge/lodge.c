@@ -1,4 +1,6 @@
 #include "frontend/lodge/lodge.h"
+#include "services/saves/autosave.h"
+#include "platform/common/install.h"
 #include "frontend/menus/profile_context.h"
 #include "frontend/ui/first_state_context.h"
 #include "frontend/ui/delegate.h"
@@ -71,6 +73,10 @@ static int open_confirm(struct ssx3_fe_lodge *o,const char *key,int *error)
 {struct ssx3_autoload_popup **slot=&o->confirm[o->dialog==17];if(!*slot&&!ssx3_autoload_popup_construct(slot,o->frontend,&o->context.base,error))return 0;
  const uint16_t *body=NULL;struct ssx3_ui_locale *locale=o->context.base.engine->locale;if(!locale||!ssx3_ui_locale_lookup(locale,ssx3_ui_name_id(key),&body,error)||!body){if(!*error)*error=ENODATA;return 0;}
  struct ssx3_autoload_popup_layout layout={.body={.kind=1,.value.wide=body},.choices={{.kind=3,.value.locale_key=ssx3_ui_name_id("kT_CMNYes")},{.kind=3,.value.locale_key=ssx3_ui_name_id("kT_CMNNo")}},.choice_count=2,.selected=1,.input_limit=63,.right_align_text=1,.background_style=*o->frontend->process->startup_flag?2u:1u};
+ const struct ssx3_host_install *host=ssx3_host_install_current();
+ if(host&&host->autosave&&!host->language&&(o->dialog==16||o->dialog==17)){
+  layout.body.kind=2;layout.body.value.narrow="Create a manual save?";
+ }
  if(!ssx3_autoload_popup_set_layout(*slot,&layout,error))return 0;return ssx3_autoload_popup_register(*slot,error);}
 static int notice(struct ssx3_ui_context *b,struct ssx3_ui_object *v,uint32_t code,int *error)
 {
@@ -92,6 +98,7 @@ static int parent(struct ssx3_ui_context *b,struct ssx3_ui_context *child,uint32
  if(!error)return 0;*error=0;struct ssx3_fe_lodge *o=(void *)b;
  if(code==15||code==16){o->accepted=code==15;if(o->dialog==6||o->dialog==16||o->dialog==17){enum ssx3_ui_engine_status st=ssx3_ui_engine_request_close_primary(b->engine,1);
    if(st!=SSX3_UI_ENGINE_OK){*error=b->engine->native_error?b->engine->native_error:EINVAL;return 0;}}
+  if(o->dialog==16||o->dialog==17)ssx3_autosave_request(o->frontend->process);
   if(code==16&&o->dialog==16){struct ssx3_ui_object *v=o->screen?ssx3_ui_graph_find(&o->screen->graph,ssx3_ui_name_id("option_0")):NULL;o->saved=1;return notice(b,v,5,error);}
   if(code==16&&o->dialog==17){o->saved=1;if(!action(o,"TransitionOut",error))return 0;
    if(!o->successor&&!ssx3_fe_delegate_create_next(o->frontend,b,6,&o->successor,error))return 0;if(o->successor){enum ssx3_ui_engine_status st=ssx3_ui_engine_replace_primary(b->engine,o->successor);

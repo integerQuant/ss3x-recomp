@@ -22,7 +22,7 @@ int ssx3_game_view_select_controller(struct ssx3_game_view *o,int32_t selection)
 {
  if(!o||!o->constructed)return EINVAL;
  if(selection>=1&&selection<=3&&o->selected_controller!=selection){
-  if(o->game)o->game->schedule.cameras.count=0;
+  if(o->game)ssx3_gameplay_camera_history_clear(&o->game->schedule,"controller_change");
   o->selected_controller=selection;
  }
  return 0;

@@ -1,3 +1,4 @@
+#include <stdatomic.h>
 #include "scene/patches/tile_asset.h"
 #include "rendering/renderer/grid_scene.h"
 #include <stdlib.h>
@@ -82,6 +83,13 @@ enum ssx3_patch_tile_decode_result ssx3_patch_tile_decode(
  c.tile.positions=c.positions;c.tile.position_count=np;
  c.tile.normal_colors=c.normal_colors;c.tile.normal_color_count=nn;
  c.tile.texcoords=c.texcoords;c.tile.texcoord_count=nt;
+ static atomic_uint_fast64_t generations;
+ uint_fast64_t current=atomic_load_explicit(&generations,memory_order_relaxed);
+ while(current<UINT64_MAX){
+  if(atomic_compare_exchange_weak_explicit(&generations,&current,current+1,memory_order_relaxed,memory_order_relaxed)){
+   c.tile.generation=current+1;break;
+  }
+ }
  *out=c;return SSX3_PATCH_TILE_OK;
 nomem:ssx3_patch_tile_close(&c);return SSX3_PATCH_TILE_NOMEM;
 }

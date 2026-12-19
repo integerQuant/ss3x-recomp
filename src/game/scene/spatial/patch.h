@@ -18,6 +18,7 @@ struct ssx3_patch_tile {
  const struct ssx3_patch_normal_color *normal_colors;
  const struct ssx3_patch_texcoord *texcoords;
  size_t position_count,normal_color_count,texcoord_count;
+ uint64_t generation;
 };
 struct ssx3_patch_stream_selection {
  const struct ssx3_patch_tile *primary,*normal_color;
@@ -27,6 +28,8 @@ struct ssx3_patch_strip {
  uint16_t index_count;
  const uint16_t *indices;
  size_t admitted_index_count;
+ const uint16_t *render_indices;
+ uint16_t min_index,max_index;
 };
 struct ssx3_patch_group {
  struct ssx3_patch_strip **strips;
@@ -51,6 +54,7 @@ struct ssx3_patch_command {
  const struct ssx3_patch_tile_key *tile,*secondary_tile;
  int32_t variant;
  uint32_t first_vertex,part;
+ uint32_t object_key,group_index,sort_mode;
  float blend;
  struct ssx3_patch_group *group;
  struct ssx3_patch_binding **bindings;

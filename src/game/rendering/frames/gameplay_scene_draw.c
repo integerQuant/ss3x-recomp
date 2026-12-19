@@ -137,6 +137,11 @@ int ssx3_native_gameplay_scene_views(struct ssx3_native_gameplay_state *g)
  r->command_layer=layer;return e;
 }
 static int scene_overlay_setup(struct ssx3_renderer_process *);
+static int interval_slot(const struct ssx3_gameplay_schedule *s,uint64_t *slot,uint64_t *wake)
+{
+ if(!s->uncapped)return ssx3_native_present_slot(s->frame_limit,slot,wake);
+ *wake=0;return ssx3_native_fixed_clock_now(slot);
+}
 int ssx3_native_gameplay_scene_sample(struct ssx3_native_gameplay_state *g,uint32_t numerator,uint32_t denominator,uint64_t *wake)
 {
  if(!g||!g->process||!g->process->startup||!g->views||!wake)return EINVAL;
@@ -148,7 +153,7 @@ int ssx3_native_gameplay_scene_sample(struct ssx3_native_gameplay_state *g,uint3
  if(interval){
   if(g->pause_restart_inflight)return EBUSY;
   if(!g->scene_frame.event_state&&(!g->pause_frame.stack_owned||!(g->process->camera.frame_flags&1u)))return EBUSY;
-  int clock_error=ssx3_native_present_slot(g->schedule.frame_limit,&present_slot,wake);
+  int clock_error=interval_slot(&g->schedule,&present_slot,wake);
   if(clock_error)return clock_error;
   if(present_slot<=g->scene_frame.interval_slot)return EAGAIN;
  }else if(g->schedule.presentation_error||(!g->schedule.aligned&&!g->schedule.live_step))return EAGAIN;
@@ -340,7 +345,7 @@ static int scene_submit_visuals(struct ssx3_native_gameplay_state *g)
  if(paused||event){
   overlay=&g->scene_frame.interval_overlay;
   uint64_t wake=0;
-  interval_error=ssx3_native_present_slot(g->schedule.frame_limit,&g->scene_frame.interval_slot,&wake);
+  interval_error=interval_slot(&g->schedule,&g->scene_frame.interval_slot,&wake);
  }
  unsigned bank=(unsigned)(r->frame_number%2);
  int capture=g->schedule.frame_limit>60&&(paused||event||((g->schedule.active||g->schedule.presentation_active)&&!g->schedule.suspended))&&overlay&&!g->scene_frame.transition&&

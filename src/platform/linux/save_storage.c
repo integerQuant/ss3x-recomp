@@ -8,6 +8,8 @@
 #include <errno.h>
 #include <dirent.h>
 #include <fcntl.h>
+#include <linux/fs.h>
+#include <sys/ioctl.h>
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
@@ -248,6 +250,22 @@ int ssx3_native_save_file_flush(struct ssx3_native_save_file *file)
  while(fsync(file->fd))if(errno!=EINTR)return errno;
  return 0;
 }
+int ssx3_save_copy(struct ssx3_native_save_file *old,struct ssx3_native_save_file *copy,uint64_t length)
+{
+ if(length>INT64_MAX)return EOVERFLOW;
+ if(!ioctl(copy->fd,FICLONE,old->fd))return 0;
+ off64_t source=0,destination=0;
+ while((uint64_t)source<length){
+  uint64_t remaining=length-source;
+  ssize_t n=copy_file_range(old->fd,&source,copy->fd,&destination,remaining>1048576?1048576:(size_t)remaining,0);
+  if(n>0)continue;
+  if(n==0)return EIO;
+  if(errno==EINTR)continue;
+  if(errno!=EXDEV&&errno!=EOPNOTSUPP&&errno!=ENOSYS&&errno!=EINVAL&&errno!=EPERM)return errno;
+  return ssx3_save_copy_buffered(old,copy,source,length);
+ }
+ return 0;
+}
 int ssx3_save_rotate(struct ssx3_native_save_directory *d,const char *src,const char *dst)
 {
  if(renameat(d->fd,src,d->fd,dst))return errno;
@@ -257,7 +275,10 @@ int ssx3_save_finish(struct ssx3_native_save_file **slot,const char *temp,const 
 {
  struct ssx3_native_save_directory *d=(*slot)->directory;
  int e=ssx3_native_save_file_close(slot);
- if(!e&&publish&&renameat(d->fd,temp,d->fd,name))e=errno;
+ if(!e&&publish){
+  int result=publish==SSX3_SAVE_PUBLISH_NEW?renameat2(d->fd,temp,d->fd,name,RENAME_NOREPLACE):renameat(d->fd,temp,d->fd,name);
+  if(result)e=errno;
+ }
  if(e||!publish){if(unlinkat(d->fd,temp,0)&&!e)e=errno;}
  else {*published=1;if(fsync(d->fd))e=errno;}
  return e;

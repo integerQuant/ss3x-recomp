@@ -1,6 +1,5 @@
 #include "rendering/textures/texture_decode.h"
 #include "runtime/render/texture.h"
-#include "runtime/render/texture_decode.h"
 #include "scene/assets/refpack.h"
 #include <stdlib.h>
 #include <string.h>
@@ -105,6 +104,7 @@ enum ssx3_image_decode_result ssx3_native_texture_decode(struct ssx3_decoded_ima
   if(raw_code && !(flags&0x2000u))
    sample_swizzle(dst,src,w,h,format==ARGB8?4u:2u);
   else memcpy(dst,src,source_sizes[i]);
+  if(image.levels[i].blocks)image.levels[i].blocks=dst;
   w>>=1;h>>=1;
  }
  *out=image;return SSX3_IMAGE_DECODED;
@@ -121,14 +121,21 @@ enum ssx3_image_decode_result ssx3_native_texture_decode_level(enum ssx3_game_te
  if(!out || !data || !width || !height || (size_t)width>SIZE_MAX/height/4u)
   return SSX3_IMAGE_DECODE_ARGUMENT;
  size_t pixels=(size_t)width*height,size=pixels*4u;
+ VkFormat format=kind==SSX3_GAME_TEXTURE_BC1?VK_FORMAT_BC1_RGBA_UNORM_BLOCK:
+  kind==SSX3_GAME_TEXTURE_BC2?VK_FORMAT_BC2_UNORM_BLOCK:kind==SSX3_GAME_TEXTURE_BC3?VK_FORMAT_BC3_UNORM_BLOCK:VK_FORMAT_UNDEFINED;
+ if(format){
+  size_t stride=(((size_t)width+3)/4)*ssx3_vk_block_bytes(format);
+  size_t rows=((size_t)height+3)/4;
+  if(stride>bytes/rows)return SSX3_IMAGE_DECODE_BOUNDS;
+  *out=(struct ssx3_vk_image_level){.blocks=data,.block_format=format,.width=width,.height=height,
+   .bytes=stride*rows,.row_stride=stride};
+  return SSX3_IMAGE_DECODED;
+ }
  unsigned char *rgba=malloc(size);
  if(!rgba)return SSX3_IMAGE_DECODE_ALLOCATION;
  enum ssx3_image_decode_result result=SSX3_IMAGE_DECODE_FORMAT;
  const unsigned char *source=data;
- if(kind==SSX3_GAME_TEXTURE_BC1 || kind==SSX3_GAME_TEXTURE_BC2 || kind==SSX3_GAME_TEXTURE_BC3) {
-  unsigned dxt=kind==SSX3_GAME_TEXTURE_BC1?SSX3_GPU_DXT1:kind==SSX3_GAME_TEXTURE_BC2?SSX3_GPU_DXT3:SSX3_GPU_DXT5;
-  if(ssx3_gpu_texture_decode_2d_edges(dxt,width,height,source,bytes,rgba,size,(size_t)width*4)!=SSX3_GPU_DECODE_OK)goto fail;
- } else if(kind==SSX3_GAME_TEXTURE_YUY2) {
+ if(kind==SSX3_GAME_TEXTURE_YUY2) {
   if(ssx3_gpu_texture_yuy2_rgba(width,height,(size_t)width*2,source,bytes,rgba,size)!=SSX3_GPU_TEXTURE_OK)goto fail;
  } else {
   unsigned texel_bytes=kind==SSX3_GAME_TEXTURE_RGBA8?4:

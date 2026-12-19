@@ -39,6 +39,7 @@ int ssx3_native_game_transition_update(struct ssx3_native_game_transition *,_Ato
 void ssx3_native_game_transition_begin(struct ssx3_native_game_transition *,float duration);
 void ssx3_native_game_transition_set_target(struct ssx3_native_game_transition *,float,_Atomic uint32_t *);
 struct ssx3_native_game_loop {
+ struct ssx3_native_first_state_process *frontend;
  struct ssx3_native_process_input *input;
  struct ssx3_native_execution_manager *execution;
  struct ssx3_process_callbacks *callbacks;

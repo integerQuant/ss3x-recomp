@@ -19,7 +19,7 @@ struct ssx3_native_file {
  struct ssx3_native_file_provider *provider;
  struct ssx3_native_file_worker *worker;
 };
-struct bigf_member { char *name; uint32_t offset, size; };
+struct bigf_member { const char *name; uint32_t offset,size,head,next; };
 struct ssx3_native_file_provider {
  struct ssx3_native_file_provider *next;
  struct ssx3_native_file_worker *worker;
@@ -90,6 +90,12 @@ static int channel_wait(struct ssx3_native_file_channel *c,struct ssx3_native_fi
 static uint32_t be32(const unsigned char *p)
 { return (uint32_t)p[0]<<24|(uint32_t)p[1]<<16|(uint32_t)p[2]<<8|p[3]; }
 static int ascii_lower(int c) { return c>='A'&&c<='Z'?c+('a'-'A'):c; }
+static uint32_t member_hash(const char *name)
+{
+ uint32_t hash=2166136261u;
+ while(*name)hash=(hash^(uint32_t)ascii_lower((unsigned char)*name++))*16777619u;
+ return hash;
+}
 static int name_equal(const char *a,const char *b)
 {
  while (*a && *b && ascii_lower((unsigned char)*a)==ascii_lower((unsigned char)*b)) {++a;++b;}
@@ -100,7 +106,6 @@ static char *copy_string(const char *s,size_t n)
 static void provider_free(struct ssx3_native_file_provider *p)
 {
  if (!p) return;
- for (size_t i=0;i<p->count;i++) free(p->members[i].name);
  free(p->members);free(p->prefix);free(p->directory);free(p->backing);free(p);
 }
 /* 177010 recognizes the optional eight-byte version footer before walking
@@ -147,9 +152,12 @@ static struct ssx3_native_file_provider *add_bigf(struct ssx3_native_file_channe
   const unsigned char *nul=memchr(data+pos,0,end-pos);if (!nul) goto fail;
   size_t n=(size_t)(nul-(data+pos));
   if ((uint64_t)off+len>backing->size) goto fail;
-  p->members[i].name=copy_string((const char *)data+pos,n);
-  if (!p->members[i].name) {result->status=SSX3_NATIVE_FILE_RESOURCE;result->native_error=errno;goto fail;}
+  p->members[i].name=(const char *)data+pos;
   p->members[i].offset=off;p->members[i].size=len;pos+=n+1;
+ }
+ for(size_t i=count;i-->0;){
+  struct bigf_member *m=&p->members[i],*bucket=&p->members[member_hash(m->name)%count];
+  m->next=bucket->head;bucket->head=(uint32_t)i+1;
  }
  p->directory=directory;p->backing=(struct ssx3_native_file *)backing;
  return p;
@@ -190,6 +198,7 @@ static void do_open(struct ssx3_native_file_channel *c,struct ssx3_native_file_r
  }
  /* Registration and destruction are serialized by channel lock; lookup is
   * also locked so providers can be registered by the owning actor. */
+ uint32_t hash=member_hash(member);
  pthread_mutex_lock(&c->lock);
  for (struct ssx3_native_file_provider *p=c->providers;p;p=p->next) {
   if(p->worker!=q->worker)continue;
@@ -198,7 +207,10 @@ static void do_open(struct ssx3_native_file_channel *c,struct ssx3_native_file_r
   if (bar && bar!=path && (strlen(p->prefix)!=(size_t)(bar-path) || memcmp(p->prefix,path,(size_t)(bar-path)))) continue;
   /* With no delimiter, 178B20 leaves the selector empty after the
    * direct-file attempt. 178980 therefore searches every provider. */
-  for (size_t i=0;i<p->count;i++) if (name_equal(p->members[i].name,member)) {
+  if(!p->count)continue;
+  for(uint32_t link=p->members[hash%p->count].head;link;link=p->members[link-1].next){
+   size_t i=link-1;
+   if(!name_equal(p->members[i].name,member))continue;
    /* A zero member offset has source-specific close semantics. */
    if (!p->members[i].offset) {q->result.status=SSX3_NATIVE_FILE_UNSUPPORTED;pthread_mutex_unlock(&c->lock);return;}
    q->result.file=file_new(p->entry,p->base+p->members[i].offset,p->members[i].size);

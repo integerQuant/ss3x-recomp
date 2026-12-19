@@ -160,7 +160,7 @@ static int timeline_finish(struct ssx3_native_replay *r)
  struct ssx3_native_replay_timeline *o=r->timeline;
  if(o->scope.views_only){
   struct ssx3_gameplay_schedule *s=&o->game->schedule;
-  s->cameras.count=0;s->camera_mask=0;s->aligned=0;s->presentation_error=0;
+  ssx3_gameplay_camera_history_clear(s,"replay_finish");s->camera_mask=0;s->aligned=0;s->presentation_error=0;
  }
  if(o->owns_scope){int e=ssx3_replay_restore_scope_end(&o->scope);if(e)return e;}
  r->timeline=NULL;free(o);return 0;

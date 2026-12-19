@@ -1,3 +1,4 @@
+#include "services/saves/save_container.h"
 #include "services/saves/autoload_restore.h"
 #include "frontend/startup/owner.h"
 #include "services/game/game_services.h"
@@ -19,7 +20,7 @@ int ssx3_autoload_restore_begin(struct ssx3_autoload_restore *op,
  if(result->native_error){*error=result->native_error;return 0;}
  if(result->progress_error){*error=result->progress_error;return 0;}
  if(result->consumer_cancelled){*error=ECANCELED;return 0;}
- if(result->short_io||result->payload_bytes!=bytes||result->header_bytes!=20||!result->signature_checked){*error=EIO;return 0;}
+ if(result->short_io||result->payload_bytes!=bytes||(result->header_bytes!=20&&result->header_bytes!=SSX3_SAVE_TRAILER_BYTES)||!result->signature_checked){*error=EIO;return 0;}
  *op=(struct ssx3_autoload_restore){.process=process,.payload=payload,.bytes=bytes,.kind=kind,.profile=profile};
  if(!result->signature_valid){op->result=SSX3_AUTOLOAD_RESTORE_SIGNATURE_DECLINED;op->phase=4;}
  return 1;

@@ -25,6 +25,8 @@ static char *trim(char *p) {
 static int settings(struct ssx3_host_install *c) {
   c->rumble = 1;
   c->backups = 5;
+  c->autosave = 1;
+  c->manual_slots = 32;
   SDL_Locale *locale = SDL_GetPreferredLocales();
   static const char *const langs[] = {"en", "fr", "de", "es"};
   if (locale)
@@ -44,7 +46,7 @@ static int settings(struct ssx3_host_install *c) {
   if (e == ENOENT) {
     static const char defaults[] =
                    "[system]\nlanguage = \"auto\"\n\n[audio]\noutput = \"stereo\"\n\n[input]\nrumble = "
-                   "true\n\n[storage]\nbackup_count = 5\n";
+                   "true\n\n[storage]\nbackup_count = 5\nautosave = true\nmanual_slots = 32\n";
     unsigned committed;
     return ssx3_host_user_write(c->root, "settings.toml", defaults, sizeof defaults - 1, NULL, &committed);
   }
@@ -115,6 +117,22 @@ static int settings(struct ssx3_host_install *c) {
         break;
       }
       c->backups = (unsigned)n;
+    } else if (!strcmp(section, "[storage]") && !strcmp(key, "autosave")) {
+      bit = 32;
+      c->autosave = !strcmp(value, "true");
+      if (!c->autosave && strcmp(value, "false")) {
+        e = EINVAL;
+        break;
+      }
+    } else if (!strcmp(section, "[storage]") && !strcmp(key, "manual_slots")) {
+      bit = 64;
+      char *end;
+      long n = strtol(value, &end, 10);
+      if (!*value || *end || n < 1 || n > 32) {
+        e = EINVAL;
+        break;
+      }
+      c->manual_slots = (unsigned)n;
     } else if (!strcmp(section, "[video]") && !strcmp(key, "interface_style")) {
       bit = 16;
       if (!strcmp(value, "\"classic\"")) c->art_style = SSX3_ART_CLASSIC;

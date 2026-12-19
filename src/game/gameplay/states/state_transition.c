@@ -161,7 +161,7 @@ static int select_four_from_three(struct ssx3_native_gameplay_state *g)
      (g->state_service.current==14&&!g->state_fourteen.active)||g->state_service.pending!=4||g->state_service.phase_present||g->state_service.phase_pending)return ENOTSUP;
   if(g->schedule.active&&g->state_service.current==3){
    int e=ssx3_gameplay_schedule_race_admit(g);if(e)return e;
-   g->schedule.cameras.count=g->schedule.camera_mask=g->schedule.aligned=0;
+   ssx3_gameplay_camera_history_clear(&g->schedule,"race_start");g->schedule.camera_mask=g->schedule.aligned=0;
   }
   g->state_service.state_four_argument=g->state_service.pending_argument;
   g->state_service.state_four_stage=100;

@@ -8,9 +8,13 @@ struct ssx3_native_frame_packet_slab;
 struct ssx3_native_frame_packet_arena {
  struct ssx3_native_frame_packet_slab *head;
  struct ssx3_native_frame_packet_slab *current;
+ struct ssx3_geometry_cache *geometry;
+ uint64_t geometry_bytes,reused_bytes,patch_bytes,patch_reused;
+ unsigned geometry_initialized;
 };
 int ssx3_native_frame_packet_create(struct ssx3_native_frame_packet **,const struct ssx3_vk_runtime_draw_request *);
 int ssx3_native_frame_packet_create_arena(struct ssx3_native_frame_packet_arena *,struct ssx3_native_frame_packet **,const struct ssx3_vk_runtime_draw_request *);
+int ssx3_native_frame_packet_append_glyph(struct ssx3_native_frame_packet_arena *,struct ssx3_native_frame_packet *,const struct ssx3_vk_runtime_draw_request *);
 void ssx3_native_frame_packet_arena_reset(struct ssx3_native_frame_packet_arena *);
 void ssx3_native_frame_packet_arena_close(struct ssx3_native_frame_packet_arena *);
 const struct ssx3_vk_runtime_draw_request *ssx3_native_frame_packet_request(const struct ssx3_native_frame_packet *);

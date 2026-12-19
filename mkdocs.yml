@@ -35,6 +35,7 @@ nav:
   - Installation and host:
       - Native installation: knowledge/host/Native installation.md
       - Runtime and startup: knowledge/host/Runtime and startup.md
+      - Xbox dependencies and performance: knowledge/host/Xbox dependencies and performance.md
       - Windows deployment: knowledge/host/Windows deployment.md
       - Windows host services: knowledge/host/Windows host services.md
   - Game systems:
@@ -76,6 +77,7 @@ nav:
           - Rendering performance and budgets: knowledge/presentation/Rendering performance and budgets.md
           - Render snapshots and scene costs: knowledge/presentation/Render snapshots and scene costs.md
           - Frame pacing: knowledge/presentation/Frame pacing.md
+          - Lighting modernization: knowledge/presentation/Lighting modernization.md
           - Frame time analysis: knowledge/presentation/Frame time analysis.md
       - Terrain rendering: knowledge/presentation/Terrain rendering.md
       - UI lifetime: knowledge/presentation/UI lifetime.md

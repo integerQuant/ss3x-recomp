@@ -1,3 +1,4 @@
+#include "runtime/vulkan/device.h"
 #include "platform/common/graphics_service.h"
 #include "platform/common/gpu_window.h"
 #include "platform/common/video_settings.h"
@@ -102,6 +103,16 @@ static struct ssx3_native_gpu_window_outcome states(ssx3_host_native_gpu_window 
  if(p->window){struct ssx3_native_gpu_window_outcome r=window_result(ssx3_host_native_window_get_state(p->window,&s.window));if(r.code)return r;}
  *out=s;return result(SSX3_NATIVE_GPU_WINDOW_OK);
 }
+static int service_pending(void *context){
+ ssx3_host_native_gpu_window *p=context;
+ if(!p->input||p->closing||!p->lifecycle.ready)return 0;
+ return ssx3_native_main_input_service_pending(p->input);
+}
+static int service_input(void *context,uint64_t until){
+ ssx3_host_native_gpu_window *p=context;
+ if(!p->input||p->closing||!p->lifecycle.ready)return 0;
+ return ssx3_native_main_input_service_until(p->input,until);
+}
 struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_create(ssx3_host_native_gpu_window **out,
  const struct ssx3_native_gpu_window_options *o){
  if(!out||*out||!o||o->version!=1||(o->close_mode!=SSX3_GRAPHICS_STOP_DRAIN&&o->close_mode!=SSX3_GRAPHICS_STOP_CANCEL_PENDING))
@@ -118,7 +129,9 @@ struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_create(ssx3_ho
      state/stop APIs: its exact original member slot must survive direct retry. */
   p->closing=1;p->lifecycle.cleanup_only=1;p->lifecycle.construction_cause=r;return r;
  }
- r=window_result(ssx3_host_native_window_create(&p->window,&o->window,NULL));
+ struct ssx3_native_window_options window=o->window;
+ window.wait_service=(struct ssx3_frame_wait_service){p,service_input};
+ r=window_result(ssx3_host_native_window_create(&p->window,&window,NULL));
  if(r.code){
   (void)ssx3_host_native_window_last_error(p->window,&p->cached_window_error);
   p->closing=1;p->lifecycle.cleanup_only=1;p->lifecycle.construction_cause=r;
@@ -166,13 +179,17 @@ struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_input_open(ssx
  if(e)return leave(p,window_result(e));SDL_Window *window=SDL_GetWindowFromID(state.frame.window_id);
  if(!window)return leave(p,result(SSX3_NATIVE_GPU_WINDOW_STATE));
  struct ssx3_native_controller_result input={0};
+ struct ssx3_vk_context *vk=ssx3_host_native_window_shared_context(p->window);
  if(!ssx3_native_main_input_open(&p->input,host,sdl,window,menu,signal,refresh,duration,&input))return leave(p,input_result(input));
+ if(vk){vk->capture_fd=ssx3_native_main_input_capture_fd(p->input);vk->wait_context=p;vk->service_pending=service_pending;}
  return leave(p,result(SSX3_NATIVE_GPU_WINDOW_OK));
 }
 struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_input_close(ssx3_host_native_gpu_window *p){
  enum ssx3_native_gpu_window_code c=enter_owner(p);if(c)return result(c);
  if(!p->input)return leave(p,result(SSX3_NATIVE_GPU_WINDOW_STATE));struct ssx3_native_controller_result input={0};
  if(!ssx3_native_main_input_close(&p->input,&input))return leave(p,input_result(input));
+ struct ssx3_vk_context *vk=ssx3_host_native_window_shared_context(p->window);
+ if(vk){vk->capture_fd=-1;vk->service_pending=NULL;vk->wait_context=NULL;}
  return leave(p,result(SSX3_NATIVE_GPU_WINDOW_OK));
 }
 struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_input_dispatch(ssx3_host_native_gpu_window *p){

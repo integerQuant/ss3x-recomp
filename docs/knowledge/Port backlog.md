@@ -32,7 +32,36 @@ full event loop. Follow the complete native contract when that happens.
 Concrete defects stay in the relevant system note. Keep raw source analysis,
 receipt filenames and machine paths in ignored local context.
 
+## Native performance
+
+- [x] PF1 — Separate repeated target binds from genuine shadow passes and measure input queue time during [presentation on Linux](presentation/Frame%20pacing.md#shadow-submission-and-input-scheduling). See SD31 and SD32.
+- [x] PF1a — Reuse [packet geometry and replace cold pages](presentation/Frame%20pacing.md#geometry-reuse-and-gpu-waits) and measure Linux SSAA behavior.
+- [x] PF1b — Trace [input waits during SSAA rendering](presentation/Frame%20pacing.md#geometry-reuse-and-gpu-waits) and service queued captures during fence waits on Linux.
+- [ ] PF1c — Repeat SD33 through SD37 on Deck in SD28. Compare draw waits, input, memory use and compositor timing at matching scene loads.
+- [x] PF1d — Trace slow captures through the previous batch and measure [Linux input wake-up during draw waits](presentation/Frame%20pacing.md#overlap-and-controller-wake-up).
+- [x] PF1e — [Combine shadow and scene submission and record late draws during earlier GPU work](presentation/Frame%20pacing.md#independent-recording-and-shadow-submission). Compare CPU and GPU timing, frame deadlines and controller requests on Linux.
+- [x] PF1f — [Batch adjacent draws after sorting](host/Xbox%20dependencies%20and%20performance.md#4-batch-adjacent-text-draws) and check pixels and packet counts on Linux.
+- [x] PF1g — Reduce graphics service work per packet and [compare SSAA CPU time, frame pacing and input on Linux](presentation/Frame%20pacing.md#compressed-textures-and-draw-preparation).
+- [x] PF1h — [Reuse shadow targets and prepare packets while earlier draws run](presentation/Frame%20pacing.md#overlap-before-rider-shadows). Compare Linux SSAA timings at similar draw loads.
+- [ ] PF1i — Measure GPU time for [model strips, terrain](presentation/Frame%20pacing.md#terrain-and-model-strip-counts), shadows and HUD during moving intros. Compare runs on Deck. Check controller request timing against the phase of the graphics fence wait.
+- [ ] PF1j — Check whether [opponent recovery](presentation/Frame%20pacing.md#what-the-limiter-cost) can preserve local camera history. Trace active and chase targets and keep intentional cuts and Replay discontinuities intact.
+- [ ] PF1k — Audit lifetime of descriptors, uniform and geometry ranges for large secondary command buffers. Keep the early scene split out after the [GPU memory fault](presentation/Frame%20pacing.md#snow-jam-opening-sequence).
+- [x] PF1l — Trace [gate lighting](presentation/Frame%20pacing.md#snow-jam-gate-lighting-and-scenery-clipping) and verify scenery clipping against passing samples.
+- [ ] PF1m — [Measure fragment work](presentation/Lighting%20modernization.md#1-measure-work-by-material-and-state) on sky, scenery, projections and beams. Isolate alpha and depth costs before changing shading.
+- [ ] PF1n — Compare [specialized forward shading](presentation/Lighting%20modernization.md#2-specialize-the-existing-forward-renderer) and optional SSAA beam shading rates against the reference. Keep approximate paths experimental pending image and timing review.
+- [ ] PF1o — Profile [lighting uploads and projected surfaces](presentation/Lighting%20modernization.md#4-reduce-repeated-scenery-work-where-measurements-justify-it) before changing uniform storage or receiver bounds.
+- [x] PF2 — [Remove local preview work and artificial save delays](host/Xbox%20dependencies%20and%20performance.md#storage-and-loading). Check duplicate detection, cancellation, recovery and slot navigation.
+- [x] PF2a — Use host allocation units for [local space estimates](behavior/Save%20and%20playback%20fixes.md#save-space-and-free-more-blocks) and stage backups with fast copies and a buffered fallback.
+- [ ] PF2b — Time full profiles, large Replay copies and directory scans on different filesystems. Check actual low-space recovery and Windows cluster reporting.
+- [x] PF3 — Index BIGF records in first-match order and batch local Replay reads with validation before restore.
+- [x] PF3a — Sample block textures directly and compare fallback decoding, alpha, mip tails and updates on Linux.
+- [ ] PF3b — Measure archive lookup, Replay waits and texture streaming during course loading. Check native and fallback sampling on more GPUs.
+- [x] PF4a — Reuse text storage and calendar conversions. Check multiline labels and the Linux title and event screens.
+- [ ] PF4 — Review [remaining console prompts](host/Xbox%20dependencies%20and%20performance.md#visible-remnants-and-compatibility) and profile text updates with both controller presets and supported languages.
+
 ## Native installation
+
+- **Open** — Check [career saves](behavior/Save%20and%20playback%20fixes.md#career-autosave-and-manual-slots) on Windows and SteamOS, including slow removable storage, shutdown during a write, a full volume and backup recovery. Check the new storage labels in each menu language.
 
 Follow the [installation checklist](Work%20checklist.md#native-installation). Keep private data outside the build sources. Track signed save migration, package upgrades, multi-machine saves, controller editing, platform packaging and device qualification.
 
@@ -125,7 +154,7 @@ The [implementation gap audit](Implementation%20gaps.md) distinguishes native co
 - [ ] L2a — Verify [Setup updates](host/Native%20installation.md#update-setup) on native Windows and SteamOS Desktop Mode. Check reopening, read-only folders, interrupted downloads and Windows file locks.
 - [ ] L2 — **Partial.** [Portable updates](host/Native%20installation.md#update-an-existing-game) preserve player files and artwork under the instance lock. Check interrupted upgrades on native Windows and SteamOS. Plan separate media repair, removal of obsolete runtime files and optional artwork changes.
 - [ ] L3 — **Open.** Review signing and supported configurations. Keep public downloads Classic only and retain dependency notices. Resolve which artwork must be generated locally from player media.
-- [ ] L6 — Verify [course entry and pacing](Work%20checklist.md#steam-deck-reliability) on Steam Deck after local fixes. Compare the same camera, course and display settings. Include the countdown handoff, short Career transition and connected routes with an earned profile.
+- [ ] L6 — **Partial.** [Snow Jam on Deck](presentation/Frame%20pacing.md#steam-deck-snow-jam) misses refresh deadlines at the start with power headroom. The [local comparison](presentation/Frame%20pacing.md#local-gamescope-comparison) held 90 FPS. Follow SD28 on Deck with the Gamescope Vulkan layer on and off at matched settings. Check [course entry and pacing](Work%20checklist.md#steam-deck-reliability) across the countdown handoff, short Career transition and connected routes with an earned profile.
 - [ ] L6a — Check [Lodge returns](behavior/Course%20entry%20and%20rider%20timing.md#career-profiles-in-the-lodge) and keyboard focus on Deck with an existing Career save. If the radio drops out, compare the course audio profile with the audible output.
 - [x] L7 — Keep [Launch Time results](behavior/Course%20entry%20and%20rider%20timing.md#launch-time-results) active across Replay wraps and finish cleanup on window close.
 - [ ] L8 — Check [spin recovery](behavior/Racing%20and%20Replay%20fixes.md#spin-recovery-and-rider-stutter) and [switch landings](behavior/Racing%20and%20Replay%20fixes.md#sideways-slide-at-touchdown) on Deck at both rates and compare [chained Über tricks](behavior/Racing%20and%20Replay%20fixes.md#chained-uber-tricks) on Pro and on a physical controller. Capture the inputs if a rider reverses abruptly.

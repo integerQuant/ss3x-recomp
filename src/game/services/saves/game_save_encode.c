@@ -86,6 +86,24 @@ static void encode_mode(unsigned char *p,const struct ssx3_character_settings *s
  for(unsigned i=0;i<20;i++)put32(p+0xf30+4*i,s->detail[i]);
  put32(p+0xf80,s->detail_count);
 }
+static void profile_bytes(const struct ssx3_character_process *characters,unsigned profile,unsigned char *base)
+{
+ unsigned copying=1;for(unsigned i=0;i<12;i++){
+  unsigned char c=copying?(unsigned char)characters->selections[profile].name[i]:0;
+  base[i]=c;if(!c)copying=0;
+ }
+ for(unsigned mode=0;mode<10;mode++)encode_mode(base+12+(size_t)mode*0xf88,&characters->profiles[profile][mode]);
+ memcpy(base+12+0x9b50,&characters->selections[profile].character,1);
+}
+int ssx3_game_save_snapshot_profile(const struct ssx3_character_process *characters,unsigned profile,unsigned char *base)
+{
+ if(!characters||profile>=3||!base)return EINVAL;
+ for(unsigned i=0;i<10;i++)if(!mode_admitted(&characters->profiles[profile][i]))return ENOTSUP;
+ memset(base,0,SSX3_GAME_SAVE_PROFILE_BYTES);
+ profile_bytes(characters,profile,base);
+ put32(base+SSX3_GAME_SAVE_PROFILE_BYTES-4,ssx3_game_save_checksum(base,SSX3_GAME_SAVE_PROFILE_BYTES-4));
+ return 0;
+}
 int ssx3_game_save_encode_profile(struct ssx3_character_process *characters,
  struct ssx3_game_services_data *data,unsigned profile,const void **out,size_t *length,int *error)
 {
@@ -93,12 +111,7 @@ int ssx3_game_save_encode_profile(struct ssx3_character_process *characters,
  if(!characters||!data||profile>=3){*error=EINVAL;return 0;}
  for(unsigned mode=0;mode<10;mode++)if(!mode_admitted(&characters->profiles[profile][mode])){*error=ENOTSUP;return 0;}
  unsigned char *base=new_snapshot(data,SSX3_GAME_SAVE_PROFILE_BYTES,error);if(!base)return 0;
- unsigned copying=1;for(unsigned i=0;i<12;i++){
-  unsigned char c=copying?(unsigned char)characters->selections[profile].name[i]:0;
-  base[i]=c;if(!c)copying=0;
- }
- for(unsigned mode=0;mode<10;mode++)encode_mode(base+12+(size_t)mode*0xf88,&characters->profiles[profile][mode]);
- memcpy(base+12+0x9b50,&characters->selections[profile].character,1);
+ profile_bytes(characters,profile,base);
  /*55100 copies the payload before its live snapshot/result refresh calls. */
  memcpy(data->current_selections,characters->selections,sizeof data->current_selections);
  ssx3_game_services_options_construct(data,characters);

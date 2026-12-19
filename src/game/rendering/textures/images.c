@@ -42,6 +42,27 @@ static enum ssx3_vk_status remember(struct ssx3_native_texture *t,
     return status;
 }
 
+static VkFormat texture_format(struct ssx3_vk_context *c,const struct ssx3_vk_image_level *levels,
+ uint32_t width,uint32_t height,uint32_t count,VkImageUsageFlags usage)
+{
+ if(!levels||levels->rgba||!levels->blocks)return VK_FORMAT_R8G8B8A8_UNORM;
+ VkFormat format=levels->block_format;
+ if(c->enabled_features.textureCompressionBC&&ssx3_vk_block_bytes(format)&&
+    !(usage&(VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT|VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT))){
+  VkFormatProperties properties;
+  vkGetPhysicalDeviceFormatProperties(c->physical,format,&properties);
+  VkFormatFeatureFlags required=VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT|VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT|
+   VK_FORMAT_FEATURE_TRANSFER_SRC_BIT|VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
+  VkImageFormatProperties limits;
+  if((properties.optimalTilingFeatures&required)==required&&
+     vkGetPhysicalDeviceImageFormatProperties(c->physical,format,VK_IMAGE_TYPE_2D,VK_IMAGE_TILING_OPTIMAL,
+       usage,0,&limits)==VK_SUCCESS&&width<=limits.maxExtent.width&&height<=limits.maxExtent.height&&
+     count<=limits.maxMipLevels&&(limits.sampleCounts&VK_SAMPLE_COUNT_1_BIT))return format;
+ }
+ if(c->profiling_enabled)++c->bc_fallbacks;
+ return VK_FORMAT_R8G8B8A8_UNORM;
+}
+
 enum ssx3_vk_status ssx3_native_texture_create(struct ssx3_vk_context *context,
     struct ssx3_native_texture **out, uint32_t width, uint32_t height,
     uint32_t count, VkImageUsageFlags usage,
@@ -60,13 +81,16 @@ enum ssx3_vk_status ssx3_native_texture_create(struct ssx3_vk_context *context,
     *out = t;
     usage |= VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT |
              VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+    VkFormat format=texture_format(context,levels,width,height,count,usage);
     enum ssx3_vk_status status = ssx3_vk_image_open(context, t->image,
-        width, height, count, VK_FORMAT_R8G8B8A8_UNORM, usage,
+        width, height, count, format, usage,
         VK_IMAGE_ASPECT_COLOR_BIT, SSX3_VK_DEPTH_NONE);
     if (status) return remember(t, status);
     t->image_created = 1;
     if (!levels) return SSX3_VK_OK;
-    status = ssx3_vk_image_upload_rgba(context, &t->upload, t->image, count, levels);
+    status = ssx3_vk_image_upload_sampled(context, &t->upload, t->image, 0, count, levels);
+    if (!status && context->profiling_enabled && ssx3_vk_block_bytes(format))
+        ++context->bc_images[format==VK_FORMAT_BC1_RGBA_UNORM_BLOCK?0:format==VK_FORMAT_BC2_UNORM_BLOCK?1:2];
     if (status) {
         t->upload_pending = status == SSX3_VK_TIMEOUT && t->upload.submitted;
         t->upload_failed = !t->upload_pending;
@@ -155,7 +179,7 @@ enum ssx3_vk_status ssx3_native_texture_update_level(struct ssx3_native_texture 
  if(t->release_parent||level>=t->level_count||!pixels)return SSX3_VK_ARGUMENT;
  if(t->upload_failed)return t->upload_failure_status;
  if(ssx3_native_texture_has_upload_work(t))return SSX3_VK_BUSY;
- status=ssx3_vk_image_upload_rgba_level(t->context,&t->upload,t->image,level,pixels);
+ status=ssx3_vk_image_upload_sampled(t->context,&t->upload,t->image,level,1,pixels);
  if(status){
   t->upload_pending=status==SSX3_VK_TIMEOUT&&t->upload.submitted;
   t->upload_failed=!t->upload_pending;t->upload_failure_status=status;
@@ -320,6 +344,7 @@ enum ssx3_vk_status ssx3_native_targets_change(struct ssx3_vk_context *context,s
   if(!image||image->owner!=context||level>=image->levels||level>=32)return SSX3_VK_ARGUMENT;
   q->width=image->width>>level;q->height=image->height>>level;q->samples=(uint32_t)image->samples;
   q->batch_clear=q->texture&&ssx3_native_surface_batch_clear(q->next_color);
+  q->shadow_target=q->batch_clear&&q->next_color->view==image->view;
   if(!q->width)q->width=1;
   if(!q->height)q->height=1;
  }

@@ -134,6 +134,8 @@ passed. No game/window/test execution or visible sequence acceptance is claimed.
 
 Settings → Performance offers 60 or 90 Hz physics and frame limits of 60, 90,
 120, 144, 165, 180 or 240 FPS at every resolution. Version 11 stores both choices.
+The [uncapped test mode](../presentation/Frame%20pacing.md#uncapped-gameplay)
+uses the highest setting and leaves the saved rate intact.
 Existing version 11 limits of 300 and 400 load at 240 FPS. The next settings save
 persists the change. New and pre-version 11 profiles default to 60 for each. [GameModule](../../../src/game/gameplay/session/production_game_module.c)
 reads the confirmed pair at course activation. The original pair bypasses

@@ -51,12 +51,35 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] SD24 — Correct [Replay skip targets](replay/Seek%20and%20recovery.md#skipping-between-checkpoints) at exact checkpoints, including adjacent and final frames. Check LT and RT with a saved timed run.
 - [x] SD25 — Check a fresh 60 Hz Launch Time recording through manual Replay, save, reload, finish, rewind and [exit](replay/Replay%20UI.md#exiting-at-the-finish) on desktop Linux.
 - [x] SD26 — Correct shutdown at the final Replay checkpoint and fit the [Replay Menu shade](replay/Replay%20UI.md#replay-menu-backdrop) to widescreen. Check Exit Replay and window close.
+- [x] SD27 — Measure [Snow Jam on Deck](presentation/Frame%20pacing.md#steam-deck-snow-jam) with Gamescope and hardware counters. The opening dropped to 55.8 FPS before a sustained 90 FPS interval.
+- [ ] SD28 — Trace the same opening in Gaming Mode with internal timing. Separate render target changes, game thread waits and presentation at matched settings.
+- [x] SD29 — Compare [local Gamescope and Sway](presentation/Frame%20pacing.md#local-gamescope-comparison) with matching game settings. Isolate Gamescope’s limiter and Vulkan layer. All four runs held 90 FPS.
+- [x] SD30 — Audit [Xbox dependencies and performance](host/Xbox%20dependencies%20and%20performance.md) against source, disc directories, locale data and saved desktop traces. SD28 remains open for Gaming Mode.
+- [x] SD31 — Group [rider shadow passes](presentation/Frame%20pacing.md#shadow-submission-and-input-scheduling) per Vulkan submission. Compare pixels against separate passes and measure Snow Jam on Linux.
+- [x] SD32 — Service queued controller captures during frame clock waits. Check input delivery, full queues, retirement and [Linux capture times](presentation/Frame%20pacing.md#shadow-submission-and-input-scheduling). SD28 remains open.
+- [x] SD33 — Reuse [verified packet and upload data](presentation/Frame%20pacing.md#geometry-reuse-and-gpu-waits) with pinned pages. Check saturation, eviction, mutation and Linux SSAA copy volume.
+- [x] SD34 — Service captures during long Vulkan waits and queue direct immediate output with the GPU semaphore. Measure [Linux SSAA frame and capture times](presentation/Frame%20pacing.md#geometry-reuse-and-gpu-waits). SD28 remains open.
+- [x] SD35 — Overlap CPU sorting with the default clear and prepare compatible packets during the previous draw. Verify clear ownership and [Linux frame timing](presentation/Frame%20pacing.md#overlap-and-controller-wake-up).
+- [x] SD36 — Wake Linux draw waits for queued input. Check the controller queue and [SSAA request timing](presentation/Frame%20pacing.md#overlap-and-controller-wake-up). Deck measurements remain open in SD28.
+- [x] SD37 — [Record late draws independently and submit shadows with the scene](presentation/Frame%20pacing.md#independent-recording-and-shadow-submission). Check SSAA deadlines, controller capture during draw preparation, pixels and visibility on Linux.
+- [x] SD38 — [Index mounted archives and batch sorted text](host/Xbox%20dependencies%20and%20performance.md#4-batch-adjacent-text-draws). Linux verified remounts, overlapping glyph pixels and menu draw counts. Checked first-match order against original archive directories.
+- [x] SD39 — Sample BC1, BC2 and BC3 directly where supported, preserve CPU access and fallback. Check mip tails, alpha, updates and visual fidelity.
+- [x] SD40 — [Reduce preparation before GPU submission](presentation/Frame%20pacing.md#compressed-textures-and-draw-preparation). Check SSAA frame budgets and controller latency on Linux.
+- [x] SD41 — Reduce backup copies and repeated text allocations. Check storage failures, menu layout and ownership.
+- [x] SD42 — [Overlap CPU preparation with the draws before rider shadows](presentation/Frame%20pacing.md#overlap-before-rider-shadows). Reuse shadow surfaces across frames. Check visibility, resource retirement, SSAA performance and input on Linux.
+- [x] SD43 — [Separate grid terrain, projections and model strips](presentation/Frame%20pacing.md#terrain-and-model-strip-counts). Check visibility and repetition, trim unused strip vertices and measure Snow Jam and Metro City under SSAA.
+- [x] SD44 — Provide [opt-in uncapped rendering](presentation/Frame%20pacing.md#uncapped-gameplay), measure CPU and GPU utilization with SSAA and trace camera discontinuities without changing physics.
+- [ ] SD45 — Qualify earlier scene submission. Keep the existing batch boundary until the GPU fault is understood.
+- [x] SD46 — Break down the [moving Snow Jam intro](presentation/Frame%20pacing.md#snow-jam-opening-sequence) by shot, GPU work and CPU preparation.
+- [x] SD47 — Identify [Snow Jam lighting and overdraw](presentation/Frame%20pacing.md#snow-jam-gate-lighting-and-scenery-clipping), clip offscreen scenery and measure uncapped SSAA.
+- [x] SD48 — Scope the [lighting rewrite](presentation/Lighting%20modernization.md) and define performance and image checks.
 
 ## Native installation
 
 - [x] N1 — Import the USA disc once and load a private game package without console files. Both import paths passed offline verification.
 - [x] N2 — Implement host time, language, audio, display selection, controller mappings and portable settings in native startup. Support independent startup and font overrides.
-- [ ] N3 — **Partial.** Native storage and signed Replay checks passed separately. Explicit migration between save formats remains open.
+- [ ] N3 — **Partial.** Signed storage retains its original contract. Explicit import of authentic signed saves into local storage remains open.
+- [x] N3a — [Default to a single local file and convert accepted port loads](behavior/Save%20and%20playback%20fixes.md#local-save-conversion). Linux checked startup, manual creation, slot 32, options, both Replay sizes, restart and retained originals. Component checks covered cancellation, backups and all 32 slots.
 - [ ] N4 — **Open.** Qualify desktop and Deck startup, presentation, remastered artwork, settings, saves, Replay and input in game.
 - [x] N4a — [Remix v0](host/Native%20installation.md#remix-v0) launch selection and prebuilt UI, font and sky pack compiled. Source mappings and PNG fallback passed offline checks. In-game acceptance stays under N4.
 - [x] N4b — Captured [Remix frontend](host/Native%20installation.md#remix-v0) through event selection at 1280 × 960.
@@ -78,6 +101,7 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] N5g — Add [in-place updates](host/Native%20installation.md#update-an-existing-game) under the instance lock. Linux and Wine preserved existing data and settings. Automated interruption checks passed.
 - [x] N5h — Add opt-in [Setup updates](host/Native%20installation.md#update-setup) from stable releases. Verified the Linux wizard and Windows CLI under Wine against public release bytes. Component checks cover version selection, integrity and cancellation.
 - [x] N5i — Prepare the [v0.3.5 release notes](../release-notes.md#v035), installer version and Classic download links for both platforms.
+- [x] N5j — Prepare the [v0.3.6 release notes](../release-notes.md#v036), installer version and Classic download links for both platforms.
 - [ ] N5a — **Open.** Qualify desktop dialogs, cancellation, Play and offline relocation on Windows and SteamOS. Check updates and repair separately under [L2](Port%20backlog.md#release-preparation).
 
 See [native installation](host/Native%20installation.md) for usage and evidence limits.
@@ -199,7 +223,7 @@ Details: [Replay](replay/Replay.md), [contract](replay/Replay%20contract.md), [a
 - [ ] R5 — **Partial:** timeline/highlights, controls/music, cameras, save/playback UI, native file loading, Original conversion, module snapshots, actor/Roller/Rails backing and cache lifetimes. Whole-service runtime acceptance remains open.
 - [ ] R6 — **Partial:** two recorded 92-actor lifetimes retain scoped restore evidence; full UI/file, signed save/load, gameplay and host-close variants remain unqualified.
 - [x] R6a — Bind [numbered Replay saves](behavior/Save%20and%20playback%20fixes.md#numbered-replay-saves) to the same folder through signed transfer. Both builds and isolated storage checks passed.
-- [ ] R6b — Qualify the real menu, icon, overwrite, cancellation and reload with disposable saves. Preserve genuine saves and investigate interrupted replacement.
+- [ ] R6b — Qualify the real menu, signed preview, overwrite, cancellation and reload with disposable saves. Preserve genuine saves and investigate interrupted replacement.
 - [ ] R6c — **Partial.** [Replay replacement and backup space](behavior/Save%20and%20playback%20fixes.md#save-space-and-free-more-blocks) checked before writing. Qualify low-space refusal and recovery with backups enabled and disabled.
 - [ ] R6d — **Partial.** [Extended Replay validation](behavior/Save%20and%20playback%20fixes.md#extended-replay-validation) passed isolated storage checks. Verify a rejected file leaves live state untouched and the next load succeeds. Check Save Failed and retry after [capture rejection](behavior/Save%20and%20playback%20fixes.md#timed-replay-loading).
 
@@ -371,6 +395,8 @@ Static findings are labeled separately; neither establishes runtime restart or f
 - [ ] E6a — **Partial:** Autoload uses the original shared save-context draw and real disconnect overlay, preserving foreign-game guards. Source-reviewed and production-title compiled; runtime acceptance open.
 - [x] E6a1 — Autoload delegates its inherited draw to the existing owned save-context callback; original draw contract reviewed and production-title compiled. No gameplay Autoload constructor or runtime acceptance is added.
 - [ ] E6b — **Partial.** Large free-space counts and [Free More Blocks](behavior/Save%20and%20playback%20fixes.md#save-space-and-free-more-blocks) are integrated. Check desktop handoff, failure, Retry and Continue Without Saving in the running menu.
+- [x] E6c — Verify [career autosave and manual slots](behavior/Save%20and%20playback%20fixes.md#career-autosave-and-manual-slots) on Linux with an existing profile, purchase, denied write, retry, restart, event finish and reduced slot count.
+- [ ] E6d — Check autosave after podium rewards and unlocks. Repeat storage and paging checks on Steam Deck and native Windows.
 - [ ] E7 — **Deferred:** physical-controller delivery; software-input evidence remains separately scoped.
 - [ ] E8 — **Open:** full event/results/save/load/return loop, failures, cancellation and reentry.
 

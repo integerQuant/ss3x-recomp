@@ -38,6 +38,8 @@ typedef struct {uint64_t owner_generation,epoch,origin_ns,next_schedule_index,ac
  */
 ssx3_frame_clock_outcome ssx3_host_frame_clock_create(ssx3_host_frame_clock **,const ssx3_frame_clock_prepared *);
 ssx3_frame_clock_outcome ssx3_host_frame_clock_get_state(ssx3_host_frame_clock *,ssx3_frame_clock_state *);
+struct ssx3_frame_wait_service {void *context;int (*run)(void *,uint64_t);};
+ssx3_frame_clock_outcome ssx3_host_frame_clock_wait_servicing(ssx3_host_frame_clock *,ssx3_frame_clock_frame *,const struct ssx3_frame_wait_service *);
 ssx3_frame_clock_outcome ssx3_host_frame_clock_wait(ssx3_host_frame_clock *,ssx3_frame_clock_frame *);
 /* Cooperative native presentation: early RATE poll returns BUSY without a
  * receipt, sleep or clock-state mutation. A due poll samples real time and

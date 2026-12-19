@@ -49,7 +49,7 @@ int ssx3_gameplay_hud_ui_open(struct ssx3_gameplay_hud_ui *o,struct ssx3_native_
  struct ssx3_native_first_state_process *p=game->process->frontend;
  if(!p||!p->renderer||!p->renderer_owner||!p->renderer_owner->world||!p->files||!p->file_priority||!p->actions||!p->fonts||!p->locale||!p->services)return EINVAL;
  struct ssx3_ui_engine *engine=calloc(1,sizeof *engine);if(!engine)return ENOMEM;
- ssx3_ui_engine_construct(engine);game->ui=engine;o->game=game;engine->locale=p->locale;engine->text_globals=p->text_globals;
+ ssx3_ui_engine_construct(engine);engine->autosave_notice=&p->autosave_notice;game->ui=engine;o->game=game;engine->locale=p->locale;engine->text_globals=p->text_globals;
  if(!ssx3_ui_assets_load(&o->textures,engine,p->renderer,p->files,"data/ui/ov",p->file_priority))return EIO;
  o->input=calloc(1,sizeof *o->input);if(!o->input)return ENOMEM;
  o->input->controllers=p->actions->controller_slots;engine->input=o->input;

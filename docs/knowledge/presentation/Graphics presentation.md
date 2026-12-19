@@ -15,6 +15,7 @@ progress; this note owns the presentation responsibility.
 - [Rendering performance and budgets](Rendering%20performance%20and%20budgets.md)
 - [Render snapshots and scene costs](Render%20snapshots%20and%20scene%20costs.md)
 - [Frame pacing](Frame%20pacing.md)
+- [Lighting modernization proposal](Lighting%20modernization.md)
 - [Frame time analysis](Frame%20time%20analysis.md)
 
 ## Ownership

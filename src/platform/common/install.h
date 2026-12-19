@@ -9,7 +9,7 @@ struct ssx3_host_install {
   enum ssx3_art_style art_style;
   char *home, *base, *media;
   ssx3_host_directory lock, root, saves;
-  unsigned language, explicit_language, mono, rumble, backups, portable;
+  unsigned language, explicit_language, mono, rumble, backups, portable, autosave, manual_slots;
 };
 const struct ssx3_host_install *ssx3_host_install_current(void);
 int ssx3_host_install_open(struct ssx3_host_install *, const char *, int, int);

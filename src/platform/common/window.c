@@ -87,7 +87,7 @@ enum ssx3_native_window_code ssx3_host_native_window_create(ssx3_host_native_win
     p->owner=out;p->thread=pthread_self();p->generation=gen;*out=p;
     const struct ssx3_frame_present_options po={SSX3_FRAME_PRESENT_VULKAN_V1,SSX3_FRAME_PRESENT_WINDOWED|
         (o->flags==SSX3_NATIVE_WINDOW_FIT_LINEAR_OPAQUE?SSX3_FRAME_PRESENT_FIT_LINEAR_OPAQUE:o->flags==SSX3_NATIVE_WINDOW_FIT_NEAREST_OPAQUE?SSX3_FRAME_PRESENT_FIT_NEAREST_OPAQUE:0),
-        o->width,o->height,o->maximum_readback_bytes,o->pacing,o->source_width,o->source_height,o->maximum_source_bytes,o->maximum_staging_bytes,o->startup_fallback_width,o->startup_fallback_height};
+        o->width,o->height,o->maximum_readback_bytes,o->pacing,o->source_width,o->source_height,o->maximum_source_bytes,o->maximum_staging_bytes,o->startup_fallback_width,o->startup_fallback_height,o->wait_service};
     enum ssx3_native_window_code c=frame_error(p,ssx3_host_frame_present_create(&p->session,&po,&p->error.inner));
     if(!c){const struct ssx3_window_events_options eo={1,0,o->event_capacity};
         c=event_error(p,ssx3_host_window_events_create(&p->events,&p->session,&eo));}

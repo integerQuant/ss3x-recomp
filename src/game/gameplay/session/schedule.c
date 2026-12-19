@@ -1,4 +1,5 @@
 #include "gameplay/session/schedule.h"
+#include "platform/common/frame_profile.h"
 #include "replay/replay_timed_state.h"
 #include "replay/player_causal_replay.h"
 #include "grid/actors/actor_timing.h"
@@ -38,8 +39,16 @@ static int source(struct ssx3_native_gameplay_state *g)
 }
 static void reset_schedule(struct ssx3_gameplay_schedule *s)
 {
- uint32_t limit=s->frame_limit;
- memset(s,0,sizeof *s);s->physics_hz=60;s->frame_limit=limit;
+ uint32_t limit=s->frame_limit;unsigned uncapped=s->uncapped;
+ memset(s,0,sizeof *s);s->physics_hz=60;s->frame_limit=limit;s->uncapped=uncapped;
+}
+void ssx3_gameplay_camera_history_clear(struct ssx3_gameplay_schedule *s,const char *reason)
+{
+ if(s->cameras.count&&ssx3_frame_profile_enabled())
+  ssx3_frame_profile_log("NATIVE_CAMERA_CLEAR monotonic_ns=%llu cause=%s step=%llu row=%llu history=%u mask=%u physics=%u\n",
+   (unsigned long long)ssx3_frame_profile_clock(CLOCK_MONOTONIC),reason,(unsigned long long)s->committed,
+   (unsigned long long)s->input_row,s->cameras.count,s->camera_mask,s->physics_hz);
+ s->cameras.count=0;
 }
 void ssx3_gameplay_presentation_reset(struct ssx3_gameplay_schedule *s)
 {
@@ -47,7 +56,7 @@ void ssx3_gameplay_presentation_reset(struct ssx3_gameplay_schedule *s)
  ssx3_player_effect_history_release(&s->effects);
  s->presentation_clock=(struct ssx3_native_fixed_clock){0};
  s->presentation_active=s->aligned=s->camera_mask=s->row_active=0;
- s->presentation_error=0;s->cameras.count=0;s->committed=s->live_step=s->live_camera_ns=0;
+ s->presentation_error=0;ssx3_gameplay_camera_history_clear(s,"presentation_reset");s->committed=s->live_step=s->live_camera_ns=0;
  s->presentation_generation=s->presentation_epoch=s->input_end=s->input_row=s->presented_step=0;
 }
 static void publish_views(struct ssx3_native_gameplay_state *g,const struct ssx3_native_fixed_clock *clock,uint64_t at)
@@ -57,10 +66,10 @@ static void publish_views(struct ssx3_native_gameplay_state *g,const struct ssx3
  int e=ssx3_game_view_snapshot_capture(g->views,&views);
  if(!e&&g->world&&g->world->render&&views.count&&s->camera_mask==((1u<<views.count)-1u)&&at>=clock->origin_ns)
   e=ssx3_game_view_history_publish_step(&s->cameras,&views,clock->completed,s->physics_hz,g->world->render->game_camera_basis);
- else s->cameras.count=0;
+ else ssx3_gameplay_camera_history_clear(s,e?"snapshot_error":"incomplete_view");
  if(!e&&s->cameras.count)e=ssx3_player_effect_history_publish(g);
  s->presentation_error=e;
- if(e)s->cameras.count=0;
+ if(e)ssx3_gameplay_camera_history_clear(s,"publish_error");
 }
 void ssx3_gameplay_presentation_update(struct ssx3_native_gameplay_state *g,uint64_t end,uint64_t row,uint64_t deadline)
 {
@@ -79,7 +88,7 @@ void ssx3_gameplay_presentation_update(struct ssx3_native_gameplay_state *g,uint
  }
  if(restarted){
   ssx3_player_effect_history_release(&s->effects);
-  s->cameras.count=0;s->live_step=s->live_camera_ns=0;
+  ssx3_gameplay_camera_history_clear(s,"clock_restart");s->live_step=s->live_camera_ns=0;
  }
  s->presentation_generation=m->physics_generation;s->presentation_epoch=m->physics_epoch;
  s->input_end=end;s->input_row=row;s->committed=m->physics_steps;
@@ -427,7 +436,7 @@ int ssx3_gameplay_schedule_input_end(struct ssx3_native_gameplay_state *g,int al
  if(allow){e=ssx3_player_domain_timing_resume(g->players,s,resume_at);if(e)return failed(g,e);
   if(o){o->resume=0;o->suspended_at=0;o->boundary=SSX3_REPLAY_MORE;}}
  if(allow&&s->camera_mask)publish_views(g,&g->players->domain_timing.clock,resume_at);
- else {s->presentation_error=0;s->cameras.count=0;}
+ else {s->presentation_error=0;ssx3_gameplay_camera_history_clear(s,allow?"no_camera_update":"suspend");}
  s->camera_mask=0;s->suspended=!allow;s->row_active=0;return 0;
 }
 static int stop_course_change_recording(struct ssx3_native_gameplay_state *g)

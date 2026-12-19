@@ -1,3 +1,7 @@
+#include "frontend/ui/fonts.h"
+#include "rendering/fonts/font_measure.h"
+#include <stdatomic.h>
+#include <SDL.h>
 #include "frontend/ui/render.h"
 #include "frontend/ui/engine.h"
 #include "rendering/renderer/owner.h"
@@ -37,6 +41,24 @@ static int draw_contexts(struct ssx3_ui_context *context,struct ssx3_renderer *r
  return 1;
 }
 
+static void autosave_notice(struct ssx3_ui_engine *engine,struct ssx3_renderer *r,struct ssx3_command_banks *banks)
+{
+ if(!engine->autosave_notice||!engine->fonts||!engine->fonts->count)return;
+ uint64_t status=atomic_load(engine->autosave_notice);
+ if(!status||(status!=1&&SDL_GetTicks64()>=(status>>2)))return;
+ struct ssx3_native_font_resource *font=engine->fonts->entries[0].font;
+ if(!font)return;
+ int failed=(status&3)==3;
+ const char *label=failed?"Autosave failed":status==1?"Saving...":"Autosaved";
+ struct ssx3_native_font_instance style=font->style;
+ style.scale_x=style.base_scale_x*0.53f;style.scale_y=style.base_scale_y*0.53f;
+ style.shadow_x=style.shadow_y=1.5f;
+ style.color[0]=style.color[1]=1.0f;style.color[2]=style.color[3]=failed?0.4f:1.0f;
+ *r->current_draw_state=r->globals->default_state;
+ r->current_draw_state->sort_mode=(r->current_draw_state->sort_mode&0x03ffffffu)|0x80000000u;
+ ssx3_native_font_draw8(r,banks,&style,460.0f,12.0f,(const uint8_t *)label);
+}
+
 int ssx3_ui_engine_draw(struct ssx3_ui_engine *engine,struct ssx3_renderer *r,
                         struct ssx3_command_banks *banks,struct ssx3_native_view_matrix_stack *view)
 {
@@ -68,6 +90,7 @@ int ssx3_ui_engine_draw(struct ssx3_ui_engine *engine,struct ssx3_renderer *r,
  current->flags|=3u;
  ok=ok&&!ssx3_renderer_has_error(r)&&draw_contexts(engine->first_primary_context,r,banks);
  if(ok)ok=draw_contexts(engine->first_context,r,banks);
+ if(ok){autosave_notice(engine,r,banks);ok=!ssx3_renderer_has_error(r);}
 
  /* The native failure path still restores every real owner already pushed. */
  ssx3_renderer_pop_camera(r);

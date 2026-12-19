@@ -1,4 +1,10 @@
+#include "scene/patches/geometry.h"
+#include "scene/patches/group_asset.h"
+#include "scene/patches/tile_asset.h"
+#include "runtime/render/geometry_cache.h"
 #include "runtime/render/frame_version.h"
+#include "scene/mesh/shader.h"
+#include "scene/mesh/secondary_shader.h"
 #include "rendering/frames/gameplay_scene_draw.h"
 #include "rendering/renderer/renderer.h"
 #include "runtime/vulkan/surface.h"
@@ -6,6 +12,7 @@
 #include "platform/common/render_limits.h"
 #include "platform/common/graphics_factory.h"
 #include "rendering/textures/images.h"
+#include "rendering/textures/texture_decode.h"
 #include "rendering/renderer/clear.h"
 #include "runtime/render/frame_replay.h"
 #include <assert.h>
@@ -62,20 +69,308 @@ static void check_target_changes(struct ssx3_vk_context *context)
  assert(!ssx3_native_texture_release(&color)&&!color);
  assert(!ssx3_native_texture_release(&shadow)&&!shadow);
 }
+static void check_geometry_pages(void)
+{
+ struct ssx3_geometry_cache *cache=calloc(1,sizeof *cache);
+ unsigned char *source=calloc(1,SSX3_GEOMETRY_PAGE_BYTES);
+ assert(cache&&source);
+ int hit=0;
+ for(unsigned i=0;i<SSX3_GEOMETRY_PAGES;i++){
+  source[0]=(unsigned char)(i+1);
+  assert(!ssx3_geometry_lookup(cache,source,SSX3_GEOMETRY_PAGE_BYTES,16,&hit)&&!hit);
+  struct ssx3_geometry_entry *e=ssx3_geometry_lookup(cache,source,SSX3_GEOMETRY_PAGE_BYTES,16,&hit);
+  assert(e&&!hit&&e->offset==i*SSX3_GEOMETRY_PAGE_BYTES);
+ }
+ source[42]=1;
+ assert(!ssx3_geometry_lookup(cache,source,SSX3_GEOMETRY_PAGE_BYTES,16,&hit)&&!hit);
+ source[42]=0;source[0]=99;
+ for(unsigned i=0;i<2;i++)assert(!ssx3_geometry_lookup(cache,source,SSX3_GEOMETRY_PAGE_BYTES,16,&hit));
+ assert(!cache->evictions);
+ ssx3_geometry_retire(cache);
+ source[0]=1;
+ assert(ssx3_geometry_lookup(cache,source,SSX3_GEOMETRY_PAGE_BYTES,16,&hit)&&hit);
+ source[0]=99;
+ assert(!ssx3_geometry_lookup(cache,source,SSX3_GEOMETRY_PAGE_BYTES,16,&hit));
+ struct ssx3_geometry_entry *e=ssx3_geometry_lookup(cache,source,SSX3_GEOMETRY_PAGE_BYTES,16,&hit);
+ assert(e&&!hit&&e->offset==SSX3_GEOMETRY_PAGE_BYTES&&cache->evictions==1);
+ assert(cache->data[0]==1&&cache->data[e->offset]==99);
+ source[0]=2;
+ assert(!ssx3_geometry_lookup(cache,source,SSX3_GEOMETRY_PAGE_BYTES,16,&hit)&&!hit);
+ free(source);free(cache);
+}
+static void check_model_strip_range(void)
+{
+ const unsigned char model[64]={[28]=1,[32]=36,[36]=40,[44]=8,[50]=6,
+  [52]=2,[54]=4,[56]=3,[58]=3,[60]=5,[62]=2};
+ struct ssx3_patch_group_asset group={0};
+ assert(ssx3_patch_group_decode(&group,model,sizeof model,0,1)==SSX3_PATCH_GROUP_OK);
+ const struct ssx3_patch_strip *strip=group.source.draw.strips[0];
+ struct ssx3_patch_position positions[7]={0};
+ struct ssx3_patch_texcoord uv[7]={0};
+ struct ssx3_patch_normal_color colors[8]={0};
+ for(unsigned i=0;i<7;i++){positions[i].xyz[0]=(float)i;uv[i].uv[1]=(float)(10+i);}
+ for(unsigned i=0;i<8;i++){colors[i].normal[2]=(float)(20+i);colors[i].rgba[3]=(float)(30+i);}
+ struct ssx3_patch_tile primary={.positions=positions,.position_count=7,.texcoords=uv,.texcoord_count=7,
+  .normal_colors=colors,.normal_color_count=7,.generation=1};
+ struct ssx3_patch_tile secondary={.normal_colors=colors,.normal_color_count=8,.generation=2};
+ struct ssx3_patch_stream_selection streams={&primary,&secondary};
+ struct ssx3_native_frame_packet_arena arena={0};
+ struct ssx3_patch_command command={.first_vertex=1,.variant=2};
+ struct ssx3_native_patch_geometry original={0},packed={0};
+ for(unsigned i=0;i<6;i++){
+  command.vertex_material=i<2?SSX3_PATCH_COLOR_REFLECTED:i<4?SSX3_PATCH_LIT_DETAIL:SSX3_PATCH_SHADOW;
+  if(i==4){command.variant=-1;streams.normal_color=&primary;}
+  if(i==5)primary.generation=0;
+  assert(ssx3_native_patch_geometry_copy(&original,&command,strip,&streams));
+  assert(ssx3_native_patch_geometry_prepare(&packed,&arena,NULL,NULL,&command,strip,&streams));
+  assert(original.vertex_count==6&&packed.vertex_count==4&&packed.skipped_vertices==2);
+  for(unsigned j=0;j<strip->index_count;j++){
+   assert(original.indices[j]==model[52+j*2]&&packed.indices[j]+2==original.indices[j]);
+   assert(!memcmp(&packed.vertices[packed.indices[j]],&original.vertices[original.indices[j]],sizeof *packed.vertices));
+  }
+  ssx3_native_patch_geometry_close(&original);ssx3_native_patch_geometry_close(&packed);
+ }
+ assert(arena.patch_reused==8*sizeof *packed.vertices);
+ primary.position_count=6;
+ assert(!ssx3_native_patch_geometry_prepare(&packed,&arena,NULL,NULL,&command,strip,&streams));
+ primary.position_count=7;primary.normal_color_count=6;
+ assert(!ssx3_native_patch_geometry_prepare(&packed,&arena,NULL,NULL,&command,strip,&streams));
+ ssx3_native_frame_packet_arena_close(&arena);
+ ssx3_patch_group_close(&group);
+}
+static void check_patch_clipping(void)
+{
+ const struct ssx3_patch_bounds box={{-1,-1,-1,1},{1,1,1,1}};
+ struct ssx3_vk_patch_uniforms u={.clip_rows={{1,0,0,0},{0,1,0,0},{0,0,1,0},{0,0,0,1}}};
+ struct ssx3_vk_shader_viewport viewport={{320,-180,1,0},{320,240,0,0}};
+ struct ssx3_vk_runtime_draw_request q={.logical_width=640,.logical_height=480,.width=3840,.height=2160,
+  .viewport={0,0,3840,2160,0,1},.scissor_width=3840,.scissor_y=270,.scissor_height=1620,
+  .shader_viewport=&viewport,.patch_uniforms=&u};
+ assert(!ssx3_patch_outside_view(&box,&q));
+ u.clip_rows[0][3]=2.0f;assert(!ssx3_patch_outside_view(&box,&q));
+ u.clip_rows[0][3]=2.1f;assert(ssx3_patch_outside_view(&box,&q));
+ q.projection_x_scale=.75f;assert(!ssx3_patch_outside_view(&box,&q));
+ u.clip_rows[0][3]=-3.0f;assert(ssx3_patch_outside_view(&box,&q));
+ u.clip_rows[3][2]=2.0f;assert(!ssx3_patch_outside_view(&box,&q));
+ u.clip_rows[3][2]=0;u.clip_rows[0][3]=0;
+ u.clip_rows[1][3]=2.1f;assert(ssx3_patch_outside_view(&box,&q));
+ q.scissor_y=0;q.scissor_height=2160;assert(!ssx3_patch_outside_view(&box,&q));
+ u.clip_rows[3][3]=-1;assert(ssx3_patch_outside_view(&box,&q));
+ assert(!ssx3_patch_outside_view(NULL,&q));
+}
+static void check_packet_reuse(void)
+{
+ check_patch_clipping();
+ struct ssx3_native_frame_packet_arena arena={0};
+ struct ssx3_patch_tile_asset tile={0};
+ unsigned char positions[24]={0},normal[16]={0},uv[16]={0};
+ uint16_t indices[3]={0,1,2};
+ struct ssx3_patch_strip strip={.indices=indices,.index_count=3,.admitted_index_count=3};
+ struct ssx3_patch_command command={.variant=-1,.vertex_material=SSX3_PATCH_COLOR};
+ struct ssx3_patch_stream_selection streams={&tile.tile,&tile.tile};
+ struct ssx3_vk_patch_vertex *scratch=NULL;
+ uint32_t capacity=0;
+ struct ssx3_vk_patch_uniforms uniforms={0};
+ struct ssx3_vk_shader_viewport viewport={0};
+ struct ssx3_vk_runtime_draw_request q={.indices=indices,.index_count=3,.vertex_layout=SSX3_VK_VERTEX_PATCH,
+  .patch_uniforms=&uniforms,.shader_viewport=&viewport};
+ struct ssx3_native_frame_packet *packets[6]={0};
+ const struct ssx3_vk_runtime_draw_request *copy[6];
+ for(unsigned i=0;i<6;i++){
+  if(i==0||i==2){
+   if(i){assert(ssx3_patch_tile_close(&tile));positions[0]=127;}
+   assert(ssx3_patch_tile_decode(&tile,positions,sizeof positions,normal,sizeof normal,uv,sizeof uv)==SSX3_PATCH_TILE_OK);
+  }
+  if(i==3)command.variant=1;
+  if(i==4)command.vertex_material=SSX3_PATCH_LIT_DETAIL;
+  if(i==5)command.first_vertex=1;
+  struct ssx3_native_patch_geometry owned={0},cached={0};
+  assert(ssx3_native_patch_geometry_copy(&owned,&command,&strip,&streams));
+  assert(ssx3_native_patch_geometry_prepare(&cached,&arena,&scratch,&capacity,&command,&strip,&streams));
+  assert(cached.bounds&&cached.bounds->low[3]==1.0f);
+  assert((cached.bounds->high[0]>0)==(i>=2&&i<5));
+  q.vertices=cached.vertices;q.vertex_count=cached.vertex_count;
+  assert(!ssx3_native_frame_packet_create_arena(&arena,&packets[i],&q));
+  copy[i]=ssx3_native_frame_packet_request(packets[i]);
+  assert(copy[i]->vertices==cached.vertices&&owned.vertex_count==cached.vertex_count);
+  assert(!memcmp(copy[i]->vertices,owned.vertices,owned.vertex_count*sizeof *owned.vertices));
+  ssx3_native_patch_geometry_close(&owned);ssx3_native_patch_geometry_close(&cached);
+ }
+ assert(ssx3_patch_tile_close(&tile));
+ assert(copy[0]->vertices==copy[1]->vertices);
+ for(unsigned i=2;i<6;i++)assert(copy[i]->vertices!=copy[i-1]->vertices);
+ assert(((const struct ssx3_vk_patch_vertex *)copy[0]->vertices)[0].position[0]==0);
+ assert(((const struct ssx3_vk_patch_vertex *)copy[2]->vertices)[0].position[0]>0);
+ assert(arena.patch_reused==3*sizeof *scratch&&arena.reused_bytes==arena.patch_bytes);
+ indices[0]=1;
+ for(unsigned i=0;i<6;i++){
+  assert(!copy[i]->indices[0]);
+  ssx3_native_frame_packet_destroy(&packets[i]);
+ }
+ ssx3_native_frame_packet_arena_reset(&arena);
+ ssx3_native_frame_packet_arena_close(&arena);
+ assert(!arena.geometry&&!arena.head&&!arena.geometry_initialized);
+ free(scratch);
+}
+static enum ssx3_vk_status close_test_depth(void *parent)
+{
+ struct ssx3_vk_image *image=parent;
+ return ssx3_vk_image_close(image->owner,image);
+}
+static void check_shadow_passes(struct ssx3_vk_context *context,ssx3_gpu_gl_surface *surface,
+ const struct ssx3_vk_runtime_draw_request *plain,const struct ssx3_vk_runtime_draw_request *query)
+{
+ struct ssx3_native_texture *textures[3]={0};
+ struct ssx3_native_surface *targets[3]={0};
+ struct ssx3_native_shadow_pass passes[3]={0};
+ struct ssx3_vk_mesh_vertex vertices[3]={
+  {.position={-1,-1,0}},{.position={10,-1,0}},{.position={-1,10,0}}};
+ struct ssx3_vk_mesh_secondary_uniforms uniforms={.viewport_scale={1,1,1,1},.color_rgba={1,0,0,1}};
+ for(unsigned i=0;i<4;i++)uniforms.palette_rows[i][i]=uniforms.final_transform[i][i]=1;
+ struct ssx3_vk_runtime_draw_request mesh=*plain;
+ mesh.vertex_layout=SSX3_VK_VERTEX_MESH_SECONDARY;mesh.fragment_kind=SSX3_VK_FRAGMENT_MESH_SECONDARY;
+ mesh.mesh_secondary_uniforms=&uniforms;mesh.vertices=vertices;mesh.scissor_width=2;
+ const struct ssx3_vk_runtime_draw_request *requests[]={&mesh,&mesh,&mesh,&mesh};
+ unsigned char expected[3][64];
+ for(unsigned i=0;i<3;i++){
+  assert(!ssx3_native_texture_create(context,&textures[i],4,4,1,VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,NULL));
+  assert(!ssx3_native_texture_level_acquire(textures[i],0,&targets[i]));
+  struct ssx3_native_image_clear work={0};
+  ssx3_native_graphics_clear clear={.aspects=SSX3_CLEAR_COLOR};
+  assert(!ssx3_native_image_clear_begin(context,&work,ssx3_native_surface_image(targets[i]),0,NULL,&clear));
+  assert(!ssx3_native_image_clear_finish(&work)&&!ssx3_native_image_clear_close(&work));
+  passes[i].surface=targets[i];passes[i].end=i+2;passes[i].rgba[1]=40+i*60;
+  struct ssx3_native_image_call draw={.operation=SSX3_IMAGE_BATCH_DRAW,.color_surface=targets[i],
+   .batch_requests=requests,.batch_count=i?1:2,.clear.aspects=SSX3_CLEAR_COLOR};
+  memcpy(draw.clear.rgba,passes[i].rgba,4);
+  assert(!ssx3_gpu_gl_surface_native_image(surface,NULL,&draw)&&!draw.batch_active);
+  struct ssx3_vk_transfer transfer={0};
+  assert(!ssx3_vk_images_readback(context,&transfer,ssx3_native_surface_image(targets[i]),NULL,expected[i],64,NULL,0));
+  assert(!ssx3_vk_transfer_close(context,&transfer));
+  assert(expected[i][0]==255&&expected[i][13]==passes[i].rgba[1]);
+ }
+ for(unsigned run=0;run<2;run++){
+  for(unsigned i=0;i<3;i++){
+   assert(!ssx3_native_surface_retain(targets[i]));passes[i].surface=targets[i];
+   struct ssx3_native_image_clear work={0};
+   ssx3_native_graphics_clear clear={.aspects=SSX3_CLEAR_COLOR};
+   assert(!ssx3_native_image_clear_begin(context,&work,ssx3_native_surface_image(targets[i]),0,NULL,&clear));
+   assert(!ssx3_native_image_clear_finish(&work)&&!ssx3_native_image_clear_close(&work));
+  }
+  uint64_t before=context->submitted;
+  struct ssx3_native_image_call draw={.operation=SSX3_IMAGE_BATCH_DRAW,.batch_requests=requests,
+   .batch_count=4,.shadow_count=3,.shadows=passes};
+  passes[1].surface=targets[0];
+  assert(ssx3_gpu_gl_surface_native_image(surface,NULL,&draw)==SSX3_VK_ARGUMENT);
+  assert(!draw.batch_active&&!draw.shadow_released&&context->submitted==before);
+  passes[1].surface=targets[1];
+  if(!run){
+   requests[2]=plain;
+   assert(ssx3_gpu_gl_surface_native_image(surface,NULL,&draw)==SSX3_VK_ARGUMENT);
+   assert(!draw.batch_active&&!draw.shadow_released&&context->completed==before+2);
+   version_pixels(context,ssx3_native_surface_image(targets[1]),passes[1].rgba);
+   before=context->submitted;requests[2]=&mesh;
+  }
+  assert(!ssx3_gpu_gl_surface_native_image(surface,NULL,&draw));
+  assert(!draw.batch_active&&!draw.batch_pending&&draw.shadow_released==3&&context->completed==before+1);
+  for(unsigned i=0;i<3;i++){
+   assert(!passes[i].surface&&ssx3_native_texture_references(textures[i])==2);
+   struct ssx3_vk_transfer transfer={0};unsigned char pixels[64];
+   assert(!ssx3_vk_images_readback(context,&transfer,ssx3_native_surface_image(targets[i]),NULL,pixels,64,NULL,0));
+   assert(!ssx3_vk_transfer_close(context,&transfer)&&!memcmp(expected[i],pixels,64));
+  }
+ }
+ struct ssx3_vk_image depth={0};
+ struct ssx3_native_texture *z=NULL,*color=NULL;
+ struct ssx3_native_surface *zs=NULL,*front=NULL;
+ assert(!ssx3_vk_image_open(context,&depth,4,4,1,VK_FORMAT_D32_SFLOAT_S8_UINT,
+  VK_IMAGE_USAGE_TRANSFER_DST_BIT|VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
+  VK_IMAGE_ASPECT_DEPTH_BIT|VK_IMAGE_ASPECT_STENCIL_BIT,SSX3_VK_DEPTH_LOGICAL_D24S8_FROM_F32));
+ assert(!ssx3_native_texture_adopt_image(context,&z,&depth,&depth,close_test_depth));
+ assert(!ssx3_native_texture_level_acquire(z,0,&zs));
+ assert(!ssx3_native_texture_create(context,&color,4,4,1,VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,NULL));
+ assert(!ssx3_native_texture_level_acquire(color,0,&front));
+ struct ssx3_native_image_clear work={0};
+ ssx3_native_graphics_clear clear={.aspects=SSX3_CLEAR_COLOR|SSX3_CLEAR_DEPTH|SSX3_CLEAR_STENCIL,.depth=1.0f};
+ assert(!ssx3_native_image_clear_begin(context,&work,ssx3_native_surface_image(front),0,&depth,&clear));
+ assert(!ssx3_native_image_clear_close(&work));
+ struct ssx3_vk_blit_vertex quad[]={{{0,0},{0,0}},{{4,0},{4,0}},{{0,4},{0,4}},{{4,4},{4,4}}};
+ struct ssx3_vk_runtime_draw_request sample=*plain;
+ sample.vertex_layout=SSX3_VK_VERTEX_BLIT;sample.fragment_kind=SSX3_VK_FRAGMENT_TEXTURE_OPAQUE;
+ sample.vertices=quad;sample.vertex_count=4;sample.topology=VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
+ const struct ssx3_vk_runtime_draw_request *scene[]={query,&sample};
+ struct ssx3_native_texture *inputs[2][3]={{NULL},{textures[0]}};
+ struct ssx3_native_batch_visibility results[2]={0};
+ for(unsigned run=0;run<3;run++){
+  for(unsigned i=0;i<3;i++){
+   assert(!ssx3_native_surface_retain(targets[i]));passes[i].surface=targets[i];
+   passes[i].rgba[1]=(uint8_t)(77+run+i);
+  }
+  uint64_t before=context->submitted;
+  struct ssx3_native_image_call draw={.operation=SSX3_IMAGE_BATCH_DRAW,.color_surface=front,.depth_surface=zs,
+   .batch_count=2,.batch_requests=scene,.batch_visibility=results,.batch_textures=inputs,
+   .shadows=passes,.shadow_count=3,.shadow_draws=4,.shadow_requests=requests,.batch_overlap=1,.keep_shadow_targets=run==2};
+  assert(!ssx3_gpu_gl_surface_native_image(surface,NULL,&draw));
+  assert(draw.shadow_released==(run==2?0:3)&&draw.batch_pending&&draw.batch_active&&!results[0].available);
+  assert(context->submitted==before+1&&context->completed==before);
+  if(run==2){
+   assert(ssx3_native_texture_references(textures[0])==5);
+   for(unsigned i=0;i<3;i++){
+    assert(passes[i].surface==targets[i]);
+    assert(!ssx3_native_surface_release(&passes[i].surface));
+   }
+  }
+  assert(!passes[0].surface&&ssx3_native_texture_references(textures[0])==4);
+  struct ssx3_native_image_call previous={.operation=SSX3_IMAGE_BATCH_CLOSE,.batch_requests=scene,
+   .batch_count=2,.batch_visibility=results};
+  if(!run){
+   assert(!ssx3_gpu_gl_surface_native_image(surface,NULL,&previous));
+   assert(context->completed==before+1);
+  }else{
+   struct ssx3_native_image_call next={.operation=SSX3_IMAGE_BATCH_DRAW,.color_surface=front,.depth_surface=zs,
+    .batch_count=1,.batch_requests=scene+1,.draw_texture=textures[0],.previous=&previous};
+   assert(!ssx3_gpu_gl_surface_native_image(surface,NULL,&next));
+   assert(next.recorded_tail&&!next.batch_active&&!next.batch_pending&&context->completed==before+2);
+  }
+  assert(results[0].available&&results[0].samples==16&&!results[1].available);
+  assert(!context->submission_in_use&&ssx3_native_texture_references(textures[0])==2);
+  assert(ssx3_native_surface_image(targets[0])->layout==VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+  struct ssx3_vk_transfer transfer={0};unsigned char pixels[64];
+  assert(!ssx3_vk_images_readback(context,&transfer,ssx3_native_surface_image(front),NULL,pixels,64,NULL,0));
+  assert(!ssx3_vk_transfer_close(context,&transfer));
+  for(unsigned i=0;i<16;i++){
+   unsigned char expected_pixel[4]={i%4<2?255:0,i%4<2?0:passes[0].rgba[1],0,255};
+   assert(!memcmp(pixels+i*4,expected_pixel,4));
+  }
+ }
+ assert(!ssx3_native_surface_release(&front)&&!ssx3_native_texture_release(&color));
+ assert(!ssx3_native_surface_release(&zs)&&!ssx3_native_texture_release(&z));
+ for(unsigned i=0;i<3;i++)assert(!ssx3_native_surface_release(&targets[i])&&!ssx3_native_texture_release(&textures[i]));
+}
 static void check_early_overlap(struct ssx3_vk_context *context,
  const struct ssx3_vk_runtime_draw_request *plain,const struct ssx3_vk_runtime_draw_request *query)
 {
  ssx3_gpu_gl_surface *surface=NULL;
  struct ssx3_gpu_gl_options opts={.profile=SSX3_GPU_VULKAN_NATIVE_V1,.adapter=SSX3_GPU_GL_AMD,.width=4,.height=4,.maximum_readback_bytes=64};
  assert(!ssx3_gpu_gl_surface_create(&surface,context,&opts,NULL));
+ check_geometry_pages();check_model_strip_range();check_packet_reuse();
+ check_shadow_passes(context,surface,plain,query);
  struct ssx3_native_texture *color=NULL;struct ssx3_native_surface *front=NULL;
  assert(!ssx3_native_texture_create(context,&color,4,4,1,VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,NULL));
  assert(!ssx3_native_texture_level_acquire(color,0,&front));
  assert(!ssx3_native_surface_batch_clear(front));
  ssx3_native_graphics_clear clear={.aspects=SSX3_CLEAR_COLOR};
  struct ssx3_native_image_clear work={0};
- assert(!ssx3_native_image_clear_begin(context,&work,ssx3_native_surface_image(front),0,NULL,&clear));
- assert(!ssx3_native_image_clear_finish(&work)&&!ssx3_native_image_clear_close(&work));
+ struct ssx3_native_image_call start={.operation=SSX3_IMAGE_CLEAR_BEGIN,.color_surface=front,.clear_work=&work,
+  .clear_overlap=1,.close_completed_clear=1,.clear={.aspects=clear.aspects}};
+ assert(!ssx3_gpu_gl_surface_native_image(surface,NULL,&start));
+ assert(start.clear_active&&work.submitted&&!work.complete&&context->submission_in_use);
+ assert(!ssx3_native_surface_image(front)->layout_known);
+ struct ssx3_native_image_call busy={.operation=SSX3_IMAGE_SURFACE_INFO,.surface_slot=&front};
+ assert(ssx3_gpu_gl_surface_native_image(surface,NULL,&busy)==SSX3_VK_BUSY);
+ start.operation=SSX3_IMAGE_CLEAR_FINISH;
+ assert(!ssx3_gpu_gl_surface_native_image(surface,NULL,&start));
+ assert(!start.clear_active&&!work.active&&!context->submission_in_use);
  assert(ssx3_native_surface_batch_clear(front));
  struct ssx3_native_target_change target={.texture=color};
  assert(!ssx3_native_targets_change(context,&target)&&target.batch_clear&&target.next_color==front);
@@ -353,6 +648,158 @@ static void check_point_batch(struct ssx3_vk_context *context,struct ssx3_vk_run
  u.point_size_denominator[3]=-1;assert(!effect_samples(context,cache,target,&q));
  u.point_size_denominator[3]=1;u.final_transform[3][3]=0;assert(!effect_samples(context,cache,target,&q));
 }
+static void check_text_buffers(void)
+{
+ struct ssx3_ui_text text={0};int e=0;
+ const uint16_t first[]={'A','|','|','B',13,'C',0},second[]={'D',13,'E',0},single[]={'F',0},separator='|';
+ assert(ssx3_ui_text_set_wide(&text,first,6,&separator,&e)&&text.line_count==3);
+ uint16_t *buffer=text.text_buffer,**lines=text.line_starts;
+ assert(lines[0]==buffer&&lines[1]==buffer+3&&lines[2]==buffer+5&&!buffer[1]);
+ assert(ssx3_ui_text_set_wide(&text,single,1,&separator,&e)&&text.line_count==1&&text.text_buffer==buffer);
+ assert(ssx3_ui_text_set_wide(&text,second,3,&separator,&e)&&text.line_count==2);
+ assert(text.text_buffer==buffer&&text.line_starts==lines&&lines[1]==buffer+2&&lines[1][0]=='E');
+ assert(ssx3_ui_text_set_wide(&text,lines[1],1,&separator,&e)&&text.line_count==1&&buffer[0]=='E');
+ uint16_t large[801]={0};
+ assert(ssx3_ui_text_set_wide(&text,large,800,&separator,&e)&&text.text_capacity==801);
+ ssx3_ui_text_clear(&text);
+ assert(!text.text_buffer&&!text.line_starts&&!text.line_count&&!text.text_capacity&&!text.line_capacity);
+}
+static void check_block_sampling(struct ssx3_vk_context *c,struct ssx3_vk_runtime_pipeline_cache **cache,
+ struct ssx3_vk_runtime_draw_target target,struct ssx3_vk_runtime_draw_request q)
+{
+ struct ssx3_vk_glyph_uniforms transform={.viewport_scale={1,1,16777215}};
+ struct ssx3_vk_glyph_vertex vertices[4]={0};
+ for(unsigned i=0;i<4;i++){
+  transform.final_transform[i][i]=1;
+  vertices[i].position[0]=i&1?4:0;vertices[i].position[1]=i&2?4:0;
+  vertices[i].position[2]=0.25f;vertices[i].color_argb=0xffffffffu;
+  vertices[i].uv[0]=i&1?1:0;vertices[i].uv[1]=i&2?1:0;
+ }
+ q.vertex_layout=SSX3_VK_VERTEX_GLYPH;q.fragment_kind=SSX3_VK_FRAGMENT_TEXTURE_MODULATE;
+ q.topology=VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;q.measure_visibility=0;
+ q.glyph_uniforms=&transform;q.vertex_count=4;q.vertices=vertices;
+ struct ssx3_vk_transfer transfer={0};
+ for(unsigned kind=0;kind<3;kind++){
+  unsigned size=kind?16:8;
+  unsigned char src[64]={0};
+  src[0]=0x60+kind;src[4]=src[6]=4;src[15]=0x20;
+  for(unsigned j=0;j<3;j++){
+   unsigned char *block=src+16+j*size;
+   if(kind)memcpy(block,(unsigned char[]){246,17,136,198,250,136,198,250},8);
+   if(kind==2&&j==1){block[0]=17;block[1]=246;}
+   unsigned char *color=block+size-8;
+   memcpy(color,(unsigned char[]){0x85,0x11,0x67,0xe4,0xe4,0xe4,0xe4,0xe4},8);
+   if(j){color[0]=j==1?0xe0:0x1f;color[1]=j==1?7:0;}
+  }
+  struct ssx3_decoded_image decoded={0};
+  assert(ssx3_native_texture_decode(&decoded,src,15+3*size)==SSX3_IMAGE_DECODE_BOUNDS);
+  assert(ssx3_native_texture_decode(&decoded,src,16+3*size)==SSX3_IMAGE_DECODED);
+  assert(decoded.sample_bytes==3*size&&!memcmp(decoded.sample_pixels,src+16,3*size));
+  struct ssx3_native_texture *textures[2]={0};
+  for(unsigned k=0;k<2;k++)
+   assert(!ssx3_native_texture_create(c,&textures[k],4,4,3,k?VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT:VK_IMAGE_USAGE_SAMPLED_BIT,decoded.levels));
+  VkFormat actual=ssx3_native_texture_image(textures[0])->format;
+  assert(actual==decoded.levels[0].block_format||actual==VK_FORMAT_R8G8B8A8_UNORM);
+  assert(ssx3_native_texture_image(textures[1])->format==VK_FORMAT_R8G8B8A8_UNORM);
+  unsigned max_rgb=0,max_alpha=0;
+  for(unsigned j=0;j<4;j++){
+   unsigned char pixels[2][64];
+   q.min_lod=q.max_lod=j==3?0:(float)j;
+   for(unsigned k=0;k<2;k++){
+    if(j==3)assert(!ssx3_native_texture_update_level(textures[k],0,
+     &(struct ssx3_vk_image_level){.blocks=decoded.levels[1].blocks,.block_format=decoded.levels[1].block_format,
+       .width=4,.height=4,.bytes=size,.row_stride=size}));
+    target.texture=ssx3_native_texture_image(textures[k]);
+    struct ssx3_vk_runtime_draw_batch *batch=NULL;
+    assert(!ssx3_vk_runtime_draw_batch_open(c,cache,&batch,&target));
+    for(unsigned n=0;n<2;n++)assert(!ssx3_vk_runtime_draw_batch_append(c,batch,&q));
+    assert(!ssx3_vk_runtime_draw_batch_submit(c,batch));
+    assert(!ssx3_vk_runtime_draw_batch_wait(c,batch));
+    assert(!ssx3_vk_runtime_draw_batch_close(c,&batch));
+    assert(!ssx3_vk_images_readback(c,&transfer,target.color,NULL,pixels[k],64,NULL,0));
+    assert(!ssx3_vk_transfer_close(c,&transfer));
+   }
+   if(j==0)assert(memcmp(pixels[1],pixels[1]+4,4));
+   if(j==2)assert(pixels[1][2]==255&&pixels[1][1]==0);
+   if(j==3)assert(pixels[1][1]==255&&pixels[1][2]==0);
+   if(kind==2&&(j==0||j==3)){
+    const unsigned char reference[2][8]={{246,17,213,180,147,115,82,49},{17,246,62,108,154,200,0,255}};
+    for(unsigned p=0;p<16;p++){
+     unsigned index=p%8;
+     assert(pixels[1][4*p+3]==reference[j==3][index]);
+     if(index<2||(j==3&&index>=6))assert(pixels[0][4*p+3]==pixels[1][4*p+3]);
+    }
+   }
+   for(unsigned i=0;i<64;i++){
+    unsigned delta=(unsigned)abs((int)pixels[0][i]-(int)pixels[1][i]);
+    unsigned *peak=i%4==3?&max_alpha:&max_rgb;
+    if(delta>*peak)*peak=delta;
+    if(i%4==3&&(kind!=2||!pixels[1][i]||pixels[1][i]==255))assert(!delta);
+   }
+  }
+  fprintf(stderr,"NATIVE_BC_COMPARE bc=%u native=%u rgb_max=%u alpha_max=%u\n",kind+1,actual!=VK_FORMAT_R8G8B8A8_UNORM,max_rgb,max_alpha);
+  assert(max_rgb<=2&&max_alpha<=2);
+  for(unsigned k=0;k<2;k++)assert(!ssx3_native_texture_release(&textures[k]));
+  ssx3_native_decoded_image_close(&decoded);
+ }
+ const unsigned char blue[]={0,0,255,255};
+ assert(!ssx3_vk_images_clear(c,&transfer,target.color,NULL,blue,0,0));
+ assert(!ssx3_vk_transfer_close(c,&transfer));
+}
+static void check_text_run(struct ssx3_vk_context *context,struct ssx3_vk_runtime_pipeline_cache **cache,
+ const struct ssx3_vk_runtime_draw_target *target,struct ssx3_vk_runtime_draw_request q)
+{
+ struct ssx3_vk_glyph_uniforms transform={.viewport_scale={1,1,16777215}};
+ struct ssx3_vk_glyph_vertex vertices[8]={0};
+ struct ssx3_native_frame_packet_arena arena={0};
+ struct ssx3_native_frame_packet *packet=NULL;
+ for(unsigned i=0;i<4;i++){
+  transform.final_transform[i][i]=1;
+  for(unsigned k=0;k<2;k++){
+   struct ssx3_vk_glyph_vertex *v=&vertices[4*k+i];
+   v->position[0]=(i&1?3:0)+k;v->position[1]=i&2?4:0;v->position[2]=0.25f;
+   v->color_argb=k?0x8000ff00u:0x80ff0000u;
+  }
+ }
+ q.vertex_layout=SSX3_VK_VERTEX_GLYPH;q.fragment_kind=SSX3_VK_FRAGMENT_TEXTURE_MODULATE;
+ q.topology=VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;q.measure_visibility=0;
+ q.blend_enable=1;q.blend_src=VK_BLEND_FACTOR_SRC_ALPHA;q.blend_dst=VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+ q.glyph_uniforms=&transform;q.vertex_count=4;q.vertices=vertices;
+ assert(!ssx3_native_frame_packet_create_arena(&arena,&packet,&q));
+ q.vertices=vertices+4;q.scissor_width=2;
+ assert(!ssx3_native_frame_packet_append_glyph(&arena,packet,&q));
+ q.scissor_width=4;transform.viewport_bias[1]=1;
+ assert(!ssx3_native_frame_packet_append_glyph(&arena,packet,&q));
+ transform.viewport_bias[1]=0;q.measure_visibility=1;
+ assert(!ssx3_native_frame_packet_append_glyph(&arena,packet,&q));
+ q.measure_visibility=0;
+ assert(ssx3_native_frame_packet_append_glyph(&arena,packet,&q));
+ const struct ssx3_vk_runtime_draw_request *group=ssx3_native_frame_packet_request(packet);
+ assert(group->vertex_count==8&&group->index_count==12);
+ struct ssx3_vk_transfer transfer={0};
+ const unsigned char blue[]={0,0,255,255};
+ unsigned char pixels[2][64];
+ for(unsigned i=0;i<2;i++){
+  struct ssx3_vk_runtime_draw_batch *batch=NULL;
+  assert(!ssx3_vk_runtime_draw_batch_open(context,cache,&batch,target));
+  if(i)assert(!ssx3_vk_runtime_draw_batch_append(context,batch,group));
+  else for(unsigned k=0;k<2;k++){
+   q.vertices=vertices+4*k;
+   assert(!ssx3_vk_runtime_draw_batch_append(context,batch,&q));
+  }
+  assert(!ssx3_vk_runtime_draw_batch_submit(context,batch));
+  assert(!ssx3_vk_runtime_draw_batch_wait(context,batch));
+  assert(!ssx3_vk_runtime_draw_batch_close(context,&batch));
+  assert(!ssx3_vk_images_readback(context,&transfer,target->color,NULL,pixels[i],64,NULL,0));
+  assert(!ssx3_vk_transfer_close(context,&transfer));
+  assert(!ssx3_vk_images_clear(context,&transfer,target->color,NULL,blue,0,0));
+  assert(!ssx3_vk_transfer_close(context,&transfer));
+ }
+ assert(memcmp(pixels[0],pixels[0]+4,4)&&memcmp(pixels[0]+4,pixels[0]+12,4));
+ assert(!memcmp(pixels[0],pixels[1],64));
+ ssx3_native_frame_packet_destroy(&packet);
+ ssx3_native_frame_packet_arena_close(&arena);
+}
 static void check_world_effects(struct ssx3_vk_context *context)
 {
  struct ssx3_vk_image color={0},texture={0},depth={0};
@@ -377,6 +824,9 @@ static void check_world_effects(struct ssx3_vk_context *context)
   .defer_submit=1,.measure_visibility=1};
  assert(!ssx3_vk_runtime_programs_prepare(context,&cache));
  assert(!ssx3_vk_runtime_programs_prepare(context,&cache));
+ check_text_buffers();
+ check_block_sampling(context,&cache,target,q);
+ check_text_run(context,&cache,&target,q);
  struct ssx3_vk_animated_point_vertex seed={.color_seed={1,1,1,1},.velocity_seed={1.5f,2,1},
   .position_seed={1,2},.sequence=1};
  struct ssx3_vk_animated_point_uniforms point={

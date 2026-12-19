@@ -60,6 +60,7 @@ set(process
 )
 
 set(saves
+  "${SSX3_NATIVE_GAME_DIR}/services/saves/autosave.c"
   "${SSX3_NATIVE_GAME_DIR}/services/saves/save_manager.c"
   "${SSX3_NATIVE_GAME_DIR}/services/saves/save_settings_context.c"
 )

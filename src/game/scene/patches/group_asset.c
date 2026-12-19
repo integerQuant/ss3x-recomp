@@ -65,11 +65,22 @@ enum ssx3_patch_group_decode_result ssx3_patch_group_decode(
   size_t n=u16(p+index+2);
   if(!span(size,index+4,n*2))goto invalid;
   s->metric_count=(int16_t)n;
-  uint16_t *indices=malloc((n?n:1)*sizeof *indices);
+  uint16_t low=UINT16_MAX,high=0;
+  for(size_t j=0;j<n;j++){
+   uint16_t value=u16(p+index+4+2*j);
+   if(value<low)low=value;
+   if(value>high)high=value;
+  }
+  uint16_t *indices=malloc((n?n*(low?2u:1u):1u)*sizeof *indices);
   if(!indices)goto nomem;
-  for(size_t j=0;j<n;j++)indices[j]=u16(p+index+4+2*j);
+  for(size_t j=0;j<n;j++){
+   indices[j]=u16(p+index+4+2*j);
+   if(low)indices[n+j]=(uint16_t)(indices[j]-low);
+  }
   s->draw.indices=indices;s->draw.index_count=(uint16_t)n;
   s->draw.admitted_index_count=n;
+  s->draw.render_indices=low?indices+n:indices;
+  s->draw.min_index=n?low:0;s->draw.max_index=high;
   candidate.source.draw.strips[i]=&s->draw;
  }
  *out=candidate;return SSX3_PATCH_GROUP_OK;

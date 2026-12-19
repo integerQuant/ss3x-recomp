@@ -143,6 +143,7 @@ struct ssx3_vk_runtime_draw_request {
  float fog_bias,fog_slope;uint32_t fog_enabled;enum ssx3_vk_fog_curve fog_curve;
  unsigned source_readback;
  unsigned measure_visibility; /* Actual precise samples-passed query around this draw. */
+ unsigned scenery_id;
  unsigned defer_submit; /* accepted/prepared only; explicit batch flush required */
 };
 #define SSX3_SDK_PACKET_LIMIT 8u
@@ -160,15 +161,24 @@ struct ssx3_vk_runtime_draw_target {
  * image owners and serialize all their mutations until close. Successful
  * append means prepared, not GPU submitted or completed. */
 #define SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT 2048u
+#define SSX3_VK_SHADOW_PASS_LIMIT 8u
 struct ssx3_vk_runtime_draw_batch;
+enum ssx3_vk_status ssx3_vk_runtime_draw_batch_append_shadow(struct ssx3_vk_context *,
+ struct ssx3_vk_runtime_draw_batch *,const struct ssx3_vk_runtime_draw_target *,const struct ssx3_vk_runtime_draw_request *,const uint8_t [4]);
 enum ssx3_vk_status ssx3_vk_runtime_draw_batch_open(struct ssx3_vk_context *,
  struct ssx3_vk_runtime_pipeline_cache **,struct ssx3_vk_runtime_draw_batch **,const struct ssx3_vk_runtime_draw_target *);
 enum ssx3_vk_status ssx3_vk_runtime_draw_batch_append(struct ssx3_vk_context *,
  struct ssx3_vk_runtime_draw_batch *,const struct ssx3_vk_runtime_draw_request *);
+enum ssx3_vk_status ssx3_vk_runtime_draw_batch_append_scene(struct ssx3_vk_context *,
+ struct ssx3_vk_runtime_draw_batch *,const struct ssx3_vk_runtime_draw_target *,const struct ssx3_vk_runtime_draw_request *);
 enum ssx3_vk_status ssx3_vk_runtime_draw_batch_append_target(struct ssx3_vk_context *,
  struct ssx3_vk_runtime_draw_batch *,const struct ssx3_vk_runtime_draw_target *,const struct ssx3_vk_runtime_draw_request *);
 enum ssx3_vk_status ssx3_vk_runtime_draw_batch_clear_color(struct ssx3_vk_context *,
  struct ssx3_vk_runtime_draw_batch *,const uint8_t [4]);
+enum ssx3_vk_status ssx3_vk_runtime_draw_batch_stage_tail(struct ssx3_vk_context *,
+ struct ssx3_vk_runtime_draw_batch *,const struct ssx3_vk_runtime_draw_target *,const struct ssx3_vk_runtime_draw_request *,unsigned last);
+enum ssx3_vk_status ssx3_vk_runtime_draw_batch_select_tail(struct ssx3_vk_context *,
+ struct ssx3_vk_runtime_draw_batch *);
 enum ssx3_vk_status ssx3_vk_runtime_draw_batch_submit(struct ssx3_vk_context *,
  struct ssx3_vk_runtime_draw_batch *);
 enum ssx3_vk_status ssx3_vk_runtime_draw_batch_wait(struct ssx3_vk_context *,

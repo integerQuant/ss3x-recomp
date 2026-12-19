@@ -1,6 +1,7 @@
 #include "gameplay/session/owner.h"
 #include "rendering/startup/graphics_owner.h"
 #include "platform/common/video_quality.h"
+#include "platform/common/frame_profile.h"
 #include "rendering/scene/terrain_lod.h"
 #include "gameplay/world/world_draw.h"
 #include "grid/objects/object.h"
@@ -190,6 +191,7 @@ int ssx3_native_gameplay_world_draw_begin_camera(struct ssx3_native_gameplay_sta
   e=collect_group(&groups,root->node,&root->cell,g->occlusion->mask,0);if(e){fprintf(stderr,"WORLD_DRAW_BEGIN_FAILURE stage=collect view=%u root=%u error=%d complete=%u partial=%u\n",view,i,e,groups.complete_count,groups.partial_count);return e;}
  }
  const struct ssx3_native_grid_actor *actor=&g->world->parent.grid;
+ struct ssx3_graphics *profile=ssx3_frame_profile_enabled()?r->graphics:NULL;
  for(unsigned partial=0;partial<2;partial++){
   const struct lens_group *nodes=partial?groups.partial:groups.complete;
   unsigned n=partial?groups.partial_count:groups.complete_count;
@@ -197,8 +199,14 @@ int ssx3_native_gameplay_world_draw_begin_camera(struct ssx3_native_gameplay_sta
    struct ssx3_renderer_grid_patch *p=(void *)((char *)item - offsetof(struct ssx3_renderer_grid_patch,spatial));
    int active;e=surface_active(actor,p->surface_category,p->surface_index,&active);if(e){fprintf(stderr,"WORLD_DRAW_BEGIN_FAILURE stage=patch view=%u error=%d section=%u index=%d\n",view,e,p->surface_category,p->surface_index);return e;}if(!active)continue;
    int relation=partial?ssx3_native_box_visibility(p->geometry.minimum,p->geometry.maximum,groups.matrix):0;
-   if(relation==1||sphere_blocked(&groups,nodes[i].mask,p->draw_sphere))continue;
+   if(relation==1){if(profile)++profile->frame_geometry.grid_rejected;continue;}
+   if(sphere_blocked(&groups,nodes[i].mask,p->draw_sphere)){if(profile)++profile->frame_geometry.grid_occluded;continue;}
    if(relation!=0&&relation!=2)continue;unsigned bucket=relation==2;
+   if(profile){
+    ++profile->frame_geometry.grid_selected;
+    if(!partial&&ssx3_native_box_visibility(p->geometry.minimum,p->geometry.maximum,groups.matrix)==1)
+     ++profile->frame_geometry.grid_outside;
+   }
    if(out->patch_count[bucket]==2048)return ERANGE;out->patches[bucket][out->patch_count[bucket]++]=p;
   }
   for(unsigned i=0;i<n;i++)for(struct ssx3_scene_spatial_item *item=nodes[i].node->items[0];item;item=item->next){

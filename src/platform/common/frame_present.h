@@ -25,7 +25,8 @@ enum ssx3_frame_present_stage {SSX3_FRAME_PRESENT_NONE,SSX3_FRAME_PRESENT_CREATE
  SSX3_FRAME_PRESENT_ACK};
 struct ssx3_frame_present_options {unsigned version,flags;uint32_t width,height;
  size_t maximum_readback_bytes;ssx3_frame_clock_prepared pacing;
- uint32_t source_width,source_height;size_t maximum_source_bytes,maximum_staging_bytes;uint32_t startup_fallback_width,startup_fallback_height;};
+ uint32_t source_width,source_height;size_t maximum_source_bytes,maximum_staging_bytes;uint32_t startup_fallback_width,startup_fallback_height;
+ struct ssx3_frame_wait_service wait_service;};
 struct ssx3_frame_present_request {enum ssx3_frame_present_kind kind;
  uint64_t source_owner_generation,source_publication_id;};
 struct ssx3_frame_present_receipt {uint64_t owner_generation,publication_id;

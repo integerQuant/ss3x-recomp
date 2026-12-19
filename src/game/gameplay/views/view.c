@@ -75,7 +75,7 @@ int ssx3_game_view_reset_active(struct ssx3_game_view *o,uint32_t tick,unsigned 
  if(*stage&&(*stage&0xf0000000u)!=owner)return EBUSY;
  unsigned phase=(*stage>>24)&15u,index=*stage&0xffffffu;
  if(phase>4||list->count>0xfffffeu)return EINVAL;
- if(!*stage){o->game->schedule.cameras.count=0;*stage=owner;}
+ if(!*stage){ssx3_gameplay_camera_history_clear(&o->game->schedule,"active_reset");*stage=owner;}
  int e=0;
  if(phase==0){
   struct ssx3_game_view_algorithm_node *node=list->first;
@@ -101,7 +101,7 @@ int ssx3_game_view_reset_player(struct ssx3_game_view *o,int32_t identity,uint32
  else if(o->selected_controller==3)list=o->script?o->script->algorithms:NULL;
  else return ENOTSUP;
  if(!list)return ENODATA;if(list->retiring)return EBUSY;
- o->game->schedule.cameras.count=0;
+ ssx3_gameplay_camera_history_clear(&o->game->schedule,"player_reset");
  for(struct ssx3_game_view_algorithm_node *n=list->first;n;n=n->next){
   int e=ssx3_game_view_algorithm_reset_player(n->algorithm,identity,tick);if(e)return e;
  }
@@ -381,7 +381,7 @@ int ssx3_game_view_retarget(struct ssx3_game_view *o,struct ssx3_player *player,
  if(c->pending_algorithm||c->replay_busy||c->algorithms->retiring)return EBUSY;
  if(!*stage){
   struct ssx3_player *previous=o->chase.calculation.target.player;if(!previous)return ENODATA;
-  o->game->schedule.cameras.count=0;
+  ssx3_gameplay_camera_history_clear(&o->game->schedule,"retarget");
   for(struct ssx3_game_view_algorithm_node *n=c->algorithms->first;n;n=n->next){
    int e=ssx3_game_view_algorithm_retarget(n->algorithm,previous,player);if(e)return e;
   }

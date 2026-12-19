@@ -52,12 +52,13 @@ static void make_indices(struct ssx3_renderer_grid_cache *cache)
 static void reset_slots(struct ssx3_renderer_grid_cache *cache)
 {
  size_t slots=cache->entry_count;
+ cache->profile_submission=0;
  cache->ring.asset_key=UINT32_MAX;
  cache->ring.next=&cache->entries[0];cache->ring.previous=&cache->entries[slots-1];
  for(size_t i=0;i<slots;i++) {
   struct ssx3_renderer_grid_cache_entry *e=&cache->entries[i];
   e->range.first_vertex=(uint32_t)i*64u;e->asset_key=UINT32_MAX;
-  e->queued_readers=0;
+  e->queued_readers=0;e->profile_submission=0;
   e->previous=i?&cache->entries[i-1]:&cache->ring;
   e->next=i+1<slots?&cache->entries[i+1]:&cache->ring;
  }

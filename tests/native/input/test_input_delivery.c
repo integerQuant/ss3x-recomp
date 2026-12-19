@@ -56,6 +56,8 @@ static void check_input_wake(void)
   INPUT_CHECK(!pthread_mutex_init(&w.lock,NULL)&&!ssx3_host_condition_init(&w.changed));
   INPUT_CHECK(ssx3_native_sdl_input_bridge_open(&bridge,host,backend,signal,&error));
   w.owner=ssx3_native_sdl_input_bridge_owner(bridge);
+  int ready=1;
+  INPUT_CHECK(!ssx3_native_input_owner_wait_capture(w.owner,0,&ready)&&!ready);
   Uint32 type=ssx3_native_sdl_input_bridge_event_type(bridge);
   INPUT_CHECK(!pthread_mutex_lock(&w.lock));
   INPUT_CHECK(!pthread_create(&worker,NULL,input_wake_lookup,&w));
@@ -64,6 +66,7 @@ static void check_input_wake(void)
    INPUT_CHECK(!ssx3_host_monotonic(&deadline));deadline.tv_sec+=2;
    while(w.sequence==i)INPUT_CHECK(!ssx3_host_condition_wait_until(&w.changed,&w.lock,&deadline));
    INPUT_CHECK(w.sequence==i+1&&SDL_HasEvent(type));
+   INPUT_CHECK(!ssx3_native_input_owner_wait_capture(w.owner,(uint64_t)deadline.tv_sec*1000000000u+deadline.tv_nsec,&ready)&&!ready);
    INPUT_CHECK(!pthread_mutex_unlock(&w.lock));
    if(!i)INPUT_CHECK(!ssx3_native_sdl_input_bridge_close(&bridge,&error)&&error==EBUSY&&bridge);
    struct ssx3_native_controller_result result={0};

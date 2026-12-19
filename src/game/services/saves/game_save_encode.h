@@ -9,6 +9,7 @@ struct ssx3_game_save_snapshot {size_t size;unsigned char bytes[];};
 int ssx3_game_save_encode_settings(const struct ssx3_game_configuration *,
  const struct ssx3_game_score_entry scores[26][5],const struct ssx3_character_process *,
  struct ssx3_game_services_data *,const void **,size_t *,int *native_error);
+int ssx3_game_save_snapshot_profile(const struct ssx3_character_process *,unsigned,unsigned char *);
 int ssx3_game_save_encode_profile(struct ssx3_character_process *,
  struct ssx3_game_services_data *,unsigned profile,const void **,size_t *,int *native_error);
 int ssx3_game_save_encode_state(const struct ssx3_character_process *,const struct ssx3_frontend_rules *,

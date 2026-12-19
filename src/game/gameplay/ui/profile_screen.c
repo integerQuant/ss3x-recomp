@@ -50,9 +50,11 @@ int ssx3_gameplay_profile_screen_status(struct ssx3_save_context_base *b,int *er
   if(m->device_status[m->applied_device]==1){if(!ssx3_save_context_unmounted_page(b,error))return 0;return unready(b,error);}
   if(b->status_page!=3&&!ssx3_save_context_show_page(b,3,error))return 0;}
  if(!ssx3_save_context_is_ready(b,&ready,error))return 0;if(!ready)return 1;
+ unsigned pages=ssx3_profile_page_count(b);
+ if(b->profile_page>=pages)b->profile_page=pages-1;
  uint16_t value[800];unsigned device=m->selected_device;
  if(!ssx3_save_context_device_message(b,device,value,800,error)||!text(b,"Memory card text",value,1,error)||
-    !ssx3_save_context_sync_selection(b,error)||!ssx3_save_context_device_display(b,m->applied_device,value,800,error))return 0;
+    !ssx3_save_context_device_display(b,m->applied_device,value,800,error))return 0;
  struct ssx3_ui_object *percentage=node(b,"1percentage",error);if(!percentage)return 0;
  if(!percentage->definition||percentage->definition->node_kind!=7||!b->fe.base.engine->text_globals){*error=EINVAL;return 0;}
  memcpy(((struct ssx3_ui_text *)percentage)->default_first,b->fe.base.engine->text_globals->default_vector,sizeof ((struct ssx3_ui_text *)percentage)->default_first);
@@ -62,13 +64,23 @@ int ssx3_gameplay_profile_screen_status(struct ssx3_save_context_base *b,int *er
   char name[24];snprintf(name,sizeof name,"player%u",i+1);struct ssx3_ui_object *o=node(b,name,error);if(!o)return 0;
   if(!o->definition||o->definition->node_kind!=7||!b->fe.base.engine->text_globals){*error=EINVAL;return 0;}
   struct ssx3_ui_text *t=(void *)o;
-  if(!ssx3_save_context_entry_display(b,i,value,800,error)||!text(b,name,value,0,error))return 0;
-  int occupied=m->entries[i].name[0]!=0,disabled;
-  if(!occupied&&!m->entries[i].no_capacity&&m->device_status[m->applied_device]!=7){disabled=empty_enabled;if(!disabled)empty_enabled=1;}
-  else disabled=!available||m->entries[i].no_capacity;
+  unsigned slot=ssx3_profile_slot(b,i);
+  if(!ssx3_profile_number(b,i,slot,error))return 0;
+  if(slot>=SSX3_PROFILE_SLOTS){
+   o->flags|=0x20u;
+   value[0]=' ';value[1]=0;
+   if(!text(b,name,value,0,error))return 0;
+   continue;
+  }
+  if(!ssx3_save_context_entry_display(b,slot,value,800,error)||!text(b,name,value,0,error))return 0;
+  int occupied=m->entries[slot].name[0]!=0,disabled;
+  if(!occupied&&!m->entries[slot].no_capacity&&m->device_status[m->applied_device]!=7){disabled=empty_enabled&&!ssx3_native_save_device_local(m->device);if(!disabled)empty_enabled=1;}
+  else disabled=!available||m->entries[slot].no_capacity;
   if(disabled){o->flags|=0x20u;t->text_flags|=0x10u;}else{o->flags&=~UINT32_C(0x20);t->text_flags&=(uint8_t)~0x10u;}
  }
- return visible(b,"arrowleft",device>0,error)&&visible(b,"arrowright",device<8,error);
+ int local=ssx3_native_save_device_local(m->device);
+ return visible(b,"arrowleft",local?b->profile_page>0:device>0,error)&&
+  visible(b,"arrowright",local?b->profile_page+1<pages:device<8,error)&&ssx3_save_context_sync_selection(b,error);
 }
 
 int ssx3_gameplay_profile_screen_not_ready(struct ssx3_save_context_base *b,int *error)

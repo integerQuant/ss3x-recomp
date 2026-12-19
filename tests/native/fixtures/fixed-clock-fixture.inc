@@ -72,9 +72,12 @@ static void fc_input_deadlines(void)
    if(i==1)base=c.origin_ns;
    FC_CHECK(restarted==(i==1)&&c.origin_ns==base&&c.last_ns==observed&&c.completed==i);
    struct ssx3_native_present_time t={0};
-   FC_CHECK(!ssx3_native_fixed_clock_frame(&c,observed,rate,1,1,&t));
+   FC_CHECK(!ssx3_native_fixed_clock_frame(&c,observed,rate,1,1,0,&t));
    FC_CHECK(t.elapsed_ns==observed-base&&t.slot>last&&t.slot==(observed-base)*rate/second);
    last=t.slot;
+   struct ssx3_native_present_time free_time={0};
+   FC_CHECK(!ssx3_native_fixed_clock_frame(&c,observed,rate,1,1,1,&free_time));
+   FC_CHECK(free_time.slot==observed-base&&!free_time.next_ns&&free_time.step==t.step&&free_time.elapsed_ns==t.elapsed_ns);
    FC_CHECK(!ssx3_native_fixed_clock_presentation(&c,t.next_ns,rate,1,&t));
    FC_CHECK(t.slot==last+1&&t.step==i);last=t.slot;
   }
@@ -82,7 +85,7 @@ static void fc_input_deadlines(void)
   FC_CHECK(!ssx3_native_fixed_clock_present_step(&c,deadline,deadline+22000000,181,60,&restarted)&&!restarted);
   struct ssx3_native_present_time t={0};
   FC_CHECK(ssx3_native_fixed_clock_presentation(&c,c.last_ns,rate,1,&t)==EAGAIN);
-  FC_CHECK(!ssx3_native_fixed_clock_frame(&c,c.last_ns,rate,1,1,&t)&&t.step==181&&t.elapsed_ns+1==(182*second+59)/60);
+  FC_CHECK(!ssx3_native_fixed_clock_frame(&c,c.last_ns,rate,1,1,0,&t)&&t.step==181&&t.elapsed_ns+1==(182*second+59)/60);
   deadline=origin+(185*second+59)/60;
   FC_CHECK(!ssx3_native_fixed_clock_present_step(&c,deadline,deadline+1000,182,60,&restarted)&&restarted);
   FC_CHECK(c.origin_ns!=base&&c.completed==182);
@@ -117,7 +120,11 @@ static void fc_presentation(void)
     FC_CHECK(ssx3_native_fixed_clock_presentation(&c,now,rate,1,&t)==EAGAIN);
     uint64_t deadline;FC_CHECK(!ssx3_native_fixed_clock_deadline(&c,&deadline));
     struct ssx3_native_fixed_clock held;memcpy(&held,&c,sizeof held);
-    FC_CHECK(!ssx3_native_fixed_clock_frame(&c,now,rate,1,1,&t));
+    FC_CHECK(!ssx3_native_fixed_clock_frame(&c,now,rate,1,1,0,&t));
+    struct ssx3_native_present_time free_time={0};
+    FC_CHECK(ssx3_native_fixed_clock_frame(&c,now,rate,1,0,1,&free_time)==EAGAIN);
+    FC_CHECK(!ssx3_native_fixed_clock_frame(&c,now,rate,1,1,1,&free_time));
+    FC_CHECK(free_time.slot==now-origin&&!free_time.next_ns&&free_time.elapsed_ns==t.elapsed_ns);
     FC_CHECK(!memcmp(&held,&c,sizeof c)&&t.step==held.completed&&t.slot==slot);
     FC_CHECK(origin+t.elapsed_ns+1==deadline&&deadline<=now&&t.next_ns>now);
    }
@@ -308,7 +315,7 @@ static void fc_present_window(void)
  struct ssx3_native_fixed_clock c={0};
  FC_CHECK(!ssx3_native_fixed_clock_from_step(&c,start,90,90));
  struct ssx3_native_present_time t;
- FC_CHECK(!ssx3_native_fixed_clock_frame(&c,start,300,1,1,&t));
+ FC_CHECK(!ssx3_native_fixed_clock_frame(&c,start,300,1,1,0,&t));
  struct ssx3_native_present_window w={.owner=7,.epoch=5,.row=21,.origin_ns=origin,.rate=300,.until_ns=t.next_ns};
  uint64_t physics=0;
  FC_CHECK(!ssx3_native_fixed_clock_deadline(&c,&physics));

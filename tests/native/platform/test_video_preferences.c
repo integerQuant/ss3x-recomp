@@ -135,6 +135,8 @@ int ssx3_test_video_preferences(void)
  if(sizeof rates!=sizeof ssx3_host_video_frame_limits||memcmp(rates,ssx3_host_video_frame_limits,sizeof rates))return __LINE__;
  for(size_t i=0;i<sizeof rates/sizeof rates[0];i++){
   q=p;q.physics_hz=90;q.frame_limit=rates[i];
+  const char *mode=getenv("SSX3_UNCAPPED");
+  if(ssx3_host_video_uncapped(rates[i])!=(rates[i]==240&&mode&&!strcmp(mode,"1")))return __LINE__;
   if(ssx3_host_video_preferences_validate(&q)||ssx3_host_video_preferences_equal(&p,&q))return __LINE__;
  }
  q=p;q.physics_hz=120;if(ssx3_host_video_preferences_validate(&q)!=ERANGE)return __LINE__;

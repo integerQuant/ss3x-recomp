@@ -2,6 +2,739 @@
 
 [Graphics presentation](Graphics%20presentation.md)
 
+## Steam Deck Snow Jam
+
+On a Steam Deck OLED running v0.3.5 in Gaming Mode, the owner rode Snow Jam
+through the usual Steam shortcut. Gamescope reported 1280 × 800, a 90 Hz
+display and a 90 FPS limit. The saved game settings requested 90 Hz physics,
+Maximum terrain, 16× anisotropy, AA off and FIFO presentation. We used the
+[Gamescope per-app frame intervals](https://github.com/ValveSoftware/gamescope/blob/master/protocol/gamescope-control.xml),
+the game's DRM graphics engine counter, thread scheduler counters and APU
+telemetry. The Steam launch had no internal tracing.
+
+| Gaming Mode sample | FPS | Intervals over one refresh | Game GPU busy | Busiest thread, % of one logical CPU | APU power | Temperature |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Opening, 6 s | 55.8 | 205 of 335 | 36% | 41% | 5.1 W | 54 °C |
+| Later, 50 s | 90.0 | 0 of 4,500 | 39% | 37% | 5.1 W | 56 °C |
+| Later dip, 6 s | 69.7 | 123 of 418 | 45% | 36% | 5.4 W | 57 °C |
+
+At the opening, 204 intervals lasted 22.2 ms and one lasted 33.3 ms.
+Linux attributed no disk reads to the game in that sample. The busiest thread
+spent about 1% of the interval ready and waiting for CPU time. During the
+later dip, the two busiest threads were both runnable in about 6% of
+paired samples. In 27%, the main thread waited on DRM synchronization
+while the other waited on a futex. The 15 W power ceiling stayed well
+above measured demand. This points to work running in sequence and
+missing refresh deadlines. These counters cannot identify the individual
+Vulkan calls or distinguish presentation waits from draw waits.
+
+The separate Desktop Mode run used internal timing. The saved Gamescope
+display name differed from KDE's display. [Display selection](../../../src/platform/common/video_capabilities.c)
+requires a matching name. The desktop trace showed a 1280 × 960 render
+surface, 60 Hz physics and a 90 FPS cap. Over an early ten seconds the
+renderer averaged 80.0 accepted presentations per second, 38 shadow draws
+and 5.14 target-related batch flushes per frame. A later ten seconds
+averaged 89.1, 15 and 2.61 respectively. Only one batch per frame overlapped
+in both samples. Draw fence waits averaged 2.27 and 2.41 ms respectively,
+so they alone cannot explain the difference.
+
+Next, measure both sections with the internal timers in Gaming Mode.
+Separate [batch flushes](../../../src/game/rendering/startup/graphics_owner.c),
+game thread waits and presentation. Count repeated target requests because
+`change_targets` flushes before checking whether the attachments already
+match. Hold the camera, physics and display
+settings fixed. Check the Steam limiter independently before attributing
+the difference to Gamescope or changing synchronization.
+
+## Local Gamescope comparison
+
+The Linux host ran Snow Jam with Zoe in Single Event using the same optimized
+Debug executable and Remix in each pass. Headless Sway and Gamescope 3.17.1
+reported a 90 Hz output at 1280 × 800. Each run used FIFO, a 90 FPS game
+limit, 90 Hz physics, Maximum terrain, 16× anisotropy and no AA. The controller
+stayed neutral during racing. Opponent positions and music varied.
+
+The table covers the first 30 seconds from the live race marker.
+[Presentation time](../../../src/runtime/vulkan/present.c) measures
+`vkQueuePresentKHR` alone. The interval is between accepted calls.
+GPU activity comes from the game's DRM client.
+
+| Headless display | Gamescope Vulkan layer | Gamescope limiter | Mean presentation time | Longest interval | GPU busy |
+| --- | --- | --- | ---: | ---: | ---: |
+| Sway, Xwayland | Off | — | 0.014 ms | 11.152 ms | 9.6% |
+| Gamescope | On | 90 FPS | 0.162 ms | 11.411 ms | 10.1% |
+| Gamescope | On | Off | 0.162 ms | 11.286 ms | 9.9% |
+| Gamescope, Xwayland | Off | Off | 0.014 ms | 11.175 ms | 9.9% |
+
+Each pass accepted 900 presentations in a ten-second intro sample, 270 in
+the countdown and 2,700 in the first 30 seconds of racing. All four reached
+course segment 49 at 30 seconds. The game recorded zero missed deadlines in
+these intervals. The Vulkan layer added about 0.15 ms per call. With the
+layer active, game loop waits rose to 1.2–1.4 ms per frame and frame clock
+waits fell from 7.9 to 6.2–6.4 ms. Changing only the Gamescope limiter had
+little effect in this sample.
+
+The Ryzen 7 5700X and Radeon RX 9060 XT had substantial headroom. Each
+configuration ran once. Headless timing covers application submissions and
+excludes physical scanout and Steam integration. The Deck slowdown remains
+open. A matched Gaming Mode check should trace the opening with and without
+the Gamescope Vulkan layer and compare application intervals to Gamescope
+delivery before changing defaults.
+
+## Shadow submission and input scheduling
+
+The [renderer](../../../src/game/rendering/startup/graphics_owner.c) keeps
+up to eight consecutive rider shadows in one
+[Vulkan submission](../../../src/runtime/vulkan/runtime_draw.c). Each
+single-sample target gets a separate render pass and clear. The group
+retains its surfaces and draw data through fence completion. Sampling,
+depth, visibility queries and frame capture use the existing draw path.
+The [offscreen test](../../../tests/native/fixtures/renderer-version-fixture.inc)
+compares all pixels of three grouped targets with separate submissions,
+then checks reuse, duplicate rejection and failure partway through the group.
+
+The [frame clock](../../../src/platform/common/frame_clock.c) can wake
+the SDL thread for a queued controller capture. It runs the normal
+[input dispatch](../../../src/game/input/main_input_session.c) and resumes
+the same absolute deadline. Capture time runs from enqueue through return
+to the requesting thread. It excludes device polling before the request and
+the delay until the next visible frame.
+
+The same Linux host as above ran before and after builds with frame
+profiling, a private controller and separate portable data directories.
+Both used Zoe, Remix, Maximum terrain, 90 Hz physics and 1280 × 800
+headless Gamescope output. Each sample covers the first 30 seconds of live
+Snow Jam racing with neutral controls. The 90 FPS pair used FIFO, the
+Gamescope Vulkan layer and no AA. The 240 FPS pair ran in reverse order
+with immediate presentation, the layer disabled and 2× SSAA at 1920 × 1200
+(3840 × 2400 before resolve).
+
+| Limit and build | FPS | Interval p95 | Draw batches per frame | Draw fence wait per frame | Capture p95 | Captures over 1 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 90 before | 90.0 | 11.13 ms | 6.06 | 0.599 ms | 5.206 ms | 900 |
+| 90 after | 90.0 | 11.13 ms | 4.00 | 0.507 ms | 0.210 ms | 0 |
+| 240 before | 224.6 | 5.70 ms | 5.21 | 1.764 ms | 0.756 ms | 40 |
+| 240 after | 225.2 | 5.20 ms | 4.00 | 1.877 ms | 0.895 ms | 62 |
+
+Each 90 FPS run completed 2,700 presentations and 1,800 captures without
+a missed frame deadline or input error. Time from enqueue to claim at p95
+fell from 5.17 to 0.18 ms. All 900 slow captures in the baseline crossed
+a presentation before the SDL thread claimed them. Mean renderer time
+outside presentation fell from 1.76 to 1.52 ms. Fence waits overlap GPU work.
+
+Rider paths and visible shadows varied. At 90 FPS, frames with six shadow
+clears needed nine draw batches before and four after. In the three seconds
+before racing, both runs had 181 intervals with six clears and 89 with one.
+Mean renderer time outside presentation in this countdown fell from 2.01
+to 1.67 ms. Each racing frame in the updated runs used one shadow submission.
+The updated runs recorded no redundant default target binds.
+
+With SSAA the countdown rose from 207.0 to 218.3 FPS. Racing gained
+0.6 FPS in this pair, too little to establish a repeatable improvement.
+The new run reached segment 46 at 30 seconds and the baseline reached 49.
+Shadow clears per frame rose from 2.21 to 3.25. The game spent just 0.35 ms
+per frame waiting for its clock in the new run. Mean capture time fell from
+0.286 to 0.238 ms, but p95 rose by 0.139 ms. None of the 62 slow captures
+in the new run crossed a presentation before claim. Profile the remaining
+waits during GPU work separately. These single runs measure application
+timing on desktop Linux. Deck Gaming Mode and Windows remain unverified.
+
+## Geometry reuse and GPU waits
+
+The [patch builder](../../../src/game/scene/patches/geometry.c) packs
+immutable model vertices directly into storage owned by the packet arena. It
+checks both source spans against the strip bounds before lookup. Each decoded
+tile gets a unique generation. Reuse requires both stream generations,
+both vertex offsets, the count and the normal, color and reflection choices
+to match. No tile pointer survives in the cache. Mutable geometry, indices,
+uniforms and uncached patches still get ordinary
+[packet snapshots](../../../src/game/rendering/frames/frame_packet.c).
+
+The packet arena and [Vulkan upload buffer](../../../src/runtime/vulkan/runtime_draw.c)
+use separate [caches](../../../src/runtime/render/geometry_cache.h) of
+sixteen 256 KiB pages each. The packet arena adds up to 4 MiB of payload
+on the host. GPU retention uses space in the existing buffer and a host
+copy for comparisons. A repeated upload key admits a copy. Every upload
+hit requires the same length, alignment and bytes. A byte mismatch on
+the same key goes through transient storage.
+
+A page stays pinned through the packet arena reset or exclusive GPU batch
+retirement. On a miss, the cache can replace the least recently used unpinned
+page and invalidate its old entries by generation. If all pages are pinned,
+the renderer uses transient storage. The [offscreen checks](../../../tests/native/fixtures/renderer-version-fixture.inc)
+exercise full pages, stale generations, changes outside the sampled key,
+stream selection and tile replacement with live packets.
+
+For early immediate output, the [presenter](../../../src/runtime/vulkan/present.c)
+can queue the image with its GPU semaphore before waiting for the scaling
+pass on the CPU. Normal [fence waits](../../../src/runtime/vulkan/device.c)
+with input attached request 250 µs intervals, backing off to 2 ms after
+sixteen timeouts. Drivers can return later. A timeout between intervals
+lets the SDL thread handle queued captures through its regular dispatch.
+The original timeout budget, real fence results, visibility publication and
+cleanup rules still apply. Profiling separates draw, output, acquire and
+presentation retirement waits and reports slow swapchain acquisitions.
+
+### Linux SSAA measurements
+
+The previous shadow and input changes form the baseline. The same Linux
+host ran two pairs in opposite order with a fresh portable data directory
+for each run. Both pairs used the 240 FPS configuration above, including
+90 Hz physics, Maximum terrain and 2× SSAA. The intro sample runs from 31
+to 21 seconds before racing. The countdown covers the last three seconds
+before the live race marker. The race sample starts at that marker and
+lasts 30 seconds. FPS counts accepted Vulkan presentations. Capture p95
+pools the queue-to-return times from both runs of each build.
+
+| Phase | FPS before → after | Frame interval p95 | Draw fence wait per frame | Output fence wait per frame | Capture p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Intro | 185.7 → 190.9 | 6.07 → 6.00 ms | 2.526 → 2.481 ms | 0.279 → 0.252 ms | 1.906 → 1.501 ms |
+| Countdown | 214.3 → 221.7 | 5.09 → 4.90 ms | 2.240 → 2.145 ms | 0.248 → 0.215 ms | 1.161 → 1.113 ms |
+| Racing | 228.35 → 229.85 | 5.25 → 5.16 ms | 1.782 → 1.790 ms | 0.119 → 0.096 ms | 0.613 → 0.756 ms |
+
+Racing improved by 0.7% in this sample. Missed frame deadlines fell from
+700 to 609 across 60 seconds. The draw fence still took about 1.8 ms per
+frame. Mean capture time increased from 0.199 to 0.325 ms. The longer
+requests clustered while the renderer finished the previous command bank
+before presentation. In the new runs 86 of 88 requests waiting over
+0.9 ms for the SDL thread started and were claimed in that phase. The
+phase includes the previous draw fence and command processing. The
+timestamps alone cannot assign all of this delay to that fence.
+
+Across complete sessions including menus, the baseline reset the whole
+upload cache 239 and 211 times. The new runs replaced 1,049 and 1,109 pages
+with zero whole-cache resets. Bytes written into the retained upload region
+fell from 1.89 GB to 0.57 GB combined. These figures exclude transient
+uploads. Total memory reserved by Vulkan peaked near 354 MiB in all four runs.
+
+Across both racing samples, the updated builder placed 11.13 GB of model strip
+vertices directly into packet storage, avoiding 48.3% of the 23.03 GB of
+vertex and index copies. It reused previously packed data for 54.3% of
+model strip vertex bytes. These are CPU copy counts. GPU uploads and transient
+writes are separate. No run fell back from its Vulkan geometry arena.
+
+The new fence path serviced 264 captures during the two intro samples,
+25 during countdown and 74 during racing. None of the updated race samples
+logged a swapchain acquisition over 250 µs. The original capture timestamp
+is the start of a request on the input timer. It excludes physical input
+and display latency. Time spent servicing a capture inside a fence wait
+is included in the CPU wait measurement.
+
+Both pairs used neutral controls. AI positions, visible shadows and music
+varied. Two runs per build can show the size of the work removed and how
+the frame budget changed here. They cannot predict Deck Gaming Mode or
+native Windows timings.
+
+## Overlap and controller wake-up
+
+[Frame preparation](../../../src/game/rendering/frames/frame.c) submits the
+default clear before sorting commands and rotating CPU storage. It waits
+for the clear before executing the next commands. Captured frames and
+arbitrary clears retain their original ordering. The [packet owner](../../../src/game/rendering/startup/graphics_owner.c)
+can append compatible draws while the earlier batch runs. Submitted packets
+stay pinned. The matching fence must complete before the renderer publishes
+their query results, submits the later draws or recycles storage. The
+renderer keeps the existing number of frames in flight.
+
+On Linux with sync file support, [Vulkan](../../../src/runtime/vulkan/device.c)
+signals a separate binary semaphore for a draw batch. Main waits on its
+[exported descriptor](https://docs.vulkan.org/refpages/latest/refpages/source/vkGetSemaphoreFdKHR.html)
+and the [capture queue](../../../src/game/input/input_owner.c) together.
+A capture can wake Main immediately. Only the original fence can qualify the
+submission for reuse. The bounded Vulkan waits remain available when the
+driver or host lacks descriptor support.
+
+The previous geometry and wait changes are the baseline. Two pairs in
+opposite order used the same Snow Jam windows, 240 FPS limit, 2× SSAA and
+90 Hz physics [described above](#linux-ssaa-measurements). The offscreen
+test checked that an unfinished clear keeps the image unavailable until
+the real fence returns. Input delivery and queue checks also passed.
+
+| Phase | FPS before → after | Frame interval p95 | CPU draw wait per frame | Controller request p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Intro | 192.05 → 202.75 | 5.95 → 5.76 ms | 2.46 → 2.18 ms | 1.465 → 0.369 ms |
+| Countdown | 225.50 → 236.83 | 4.81 → 4.58 ms | 2.10 → 1.83 ms | 1.105 → 0.265 ms |
+| Racing | 227.95 → 231.68 | 5.20 → 5.01 ms | 1.80 → 1.64 ms | 0.703 → 0.249 ms |
+
+In the baseline races, 96 of 97 requests that waited over 0.9 ms for Main
+started and were claimed during the prior command bank phase. In those
+frames Main spent about 1.36 ms off CPU closing the previous batch.
+The controller wake-up serviced 1,589 requests during draw waits in the
+updated races. Across all three windows, requests taking over 1 ms fell
+from 262 to zero out of 5,160 per build. These times start at enqueue and
+end when the requester returns. Physical controller and display latency
+remain unmeasured.
+
+During racing the renderer prepared 73 later packets per frame before
+retiring the earlier batch. It submitted one asynchronous clear and four
+draw batches per frame. The previous batch now often retires in the call
+to present. Comparing just the prior command bank phase would overstate
+the savings. The earlier draw still took 0.70 ms per frame to close.
+
+### Where the time goes
+
+The 240 FPS budget is 4.17 ms. The updated builds missed 456 of their 499
+race deadlines in the first seven seconds. Visible work and scheduled
+waiting changed substantially along the course.
+
+| Updated race window | FPS | Packets and shadow passes per frame | GPU draw + output | Frame clock wait | Game graphics engine use |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First 7 s | 207.4 | 761 and 5.4 | 2.75 + 0.25 ms | <0.01 ms | 67.7% |
+| Next 23 s | 239.1 | 544 and 2.4 | 2.08 + 0.26 ms | 0.59 ms | 61.8% |
+
+The heavy section averaged 4.82 ms per frame. GPU timestamps covered about
+3.01 ms of that. That build used one draw command buffer and waited
+for it before recording the next batch. CPU preparation, submission and thread
+handoffs leave gaps between bursts of GPU work. The 2.01 ms CPU draw wait
+in this section overlaps GPU execution. Adding it to the GPU time would
+count the same work twice. In the intro there was also essentially no
+clock wait, and retiring the previous batch occupied 1.65 ms per frame.
+
+Across the race the process averaged 0.53 logical CPUs. The two busiest
+threads each used 22–27% of a core and spent under 0.04% of elapsed time
+runnable but waiting to be scheduled. Later, the frame limit itself
+leaves capacity unused. Graphics use comes from the game's DRM
+client. GPU times use the one-second timestamp totals within each window.
+
+## Independent recording and shadow submission
+
+The [frame packet owner](../../../src/game/rendering/startup/graphics_owner.c)
+can send completed groups of shadow draws with the scene that follows.
+[Vulkan](../../../src/runtime/vulkan/runtime_draw.c) records separate
+render passes in order. A barrier makes the shadow writes visible before
+the first scene draw that samples them. Scene query indices skip the
+shadow prefix. The [surface owner](../../../src/runtime/vulkan/surface.c)
+retains all targets through the fence and releases them on close.
+Capture, oversized groups and isolated shadows keep their separate paths.
+
+When an earlier batch is in flight, Main can record late draws for the
+same target in a [secondary command buffer](https://docs.vulkan.org/refpages/latest/refpages/source/vkCmdExecuteCommands.html).
+It appends geometry and uniforms to unused coherent storage and keeps
+descriptors and the framebuffer alive. The primary command buffer still
+waits for the prior fence, reads visibility results, checks image layouts
+and issues barriers before executing that recording. Query-bearing late
+draws, multisampled targets and insufficient storage keep the ordered
+path. Queue access stays on Main. No extra frame is queued.
+
+The [offscreen check](../../../tests/native/fixtures/renderer-version-fixture.inc)
+groups three shadow targets with a scene, checks one submission and the
+visibility count, then reuses a shadow in later draws. It checks the
+sampled colors, release counts and command buffer reuse.
+
+The [input owner](../../../src/game/input/main_input_session.c) also
+checks for pending captures after every 128 draws prepared and at the
+end of batches of at least 64 draws. During the intro Main previously
+had to prepare hundreds of draws before checking the queue at a fence.
+This uses the existing controller request and leaves the sampling clock
+and gameplay updates unchanged.
+
+The same [Snow Jam windows](#linux-ssaa-measurements) used 90 Hz physics,
+2× SSAA and a 240 FPS limit on Linux. The baseline includes controller
+wake-up during fence waits. Two runs per build used fresh portable data.
+
+| Phase | FPS before → after | Frame interval p95 | CPU draw wait per frame | Controller request p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Intro | 203.25 → 213.30 | 5.81 → 5.62 ms | 2.18 → 2.01 ms | 0.391 → 0.182 ms |
+| Countdown | 236.50 → 238.67 | 4.57 → 4.34 ms | 1.83 → 1.80 ms | 0.292 → 0.078 ms |
+| Racing | 230.43 → 234.33 | 5.00 → 4.85 ms | 1.71 → 1.59 ms | 0.261 → 0.101 ms |
+
+Two additional runs with the rendering changes alone had higher intro
+and countdown capture p95 at 0.414 and 0.339 ms. The final runs include
+the input checks during preparation. All 5,160 requests in the final
+windows returned in under 0.5 ms. This measures queue to return,
+excluding the physical controller and display.
+
+Racing used three draw submissions and one clear per frame, down from
+four draws and one clear. Output still took a separate submission.
+Main recorded a secondary buffer on 83% of frames. In 91% of those cases
+the earlier fence was still pending when recording finished. These are
+same-frame operations. Main still submits in order.
+
+Race deadline misses fell from 573 to 340 across the two 30-second samples.
+The first seven seconds accounted for 326 remaining misses. That section
+rose from 209.36 to 216.64 FPS with about 755 packets and 5.4 shadow
+passes per frame in both builds. Grouping frames by shadow count and
+draw packet ranges of 25 and weighting by the smaller count per group
+gave similar graphics completion intervals of 4.78 and 4.61 ms.
+The last 23 seconds averaged 239.72 FPS. AI visibility varied more here,
+with 3.95 versus 2.25 shadow passes per frame. The overall FPS difference
+includes that variation.
+
+During the heavy start, GPU timestamps covered 2.92 ms of each 4.62 ms
+frame and the frame clock waited just 0.005 ms. The game's graphics
+engine use was 68%. The 1.88 ms CPU draw wait overlaps GPU time.
+Preparation of the first draw batch, handoffs and dependent submissions
+still leave gaps. During the later section, the limiter waited 0.77 ms
+per frame. Across racing the game used 0.51 logical CPUs. The busiest
+threads spent under 0.03% of elapsed time runnable and waiting for CPU.
+These measurements cover headless Linux Gamescope only.
+
+## Compressed textures and draw preparation
+
+The [graphics changes](../host/Xbox%20dependencies%20and%20performance.md#5-prepare-draws-and-sample-compressed-images)
+keep supported texture blocks intact and reduce repeated work within a
+draw batch. Two runs per build used the same [Snow Jam windows](#linux-ssaa-measurements)
+in headless Linux Gamescope. Both builds included text batching. They used
+the same replacement art, Maximum terrain, 16× anisotropy, 90 Hz race physics,
+240 FPS limit and 2× SSAA at 1920 × 1200, rendering 3840 × 2400 for 1280 × 800
+output. The baseline ran first and last. The X server disconnected 32.24 s
+into the last baseline race, after the 30 s sample. Both updated runs and
+the first baseline closed normally.
+
+| Phase | FPS before → after | Frame interval p95 | Missed deadlines across both runs | Controller request p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Intro | 213.65 → 217.40 | 5.71 → 5.58 ms | 527 → 452 | 0.182 → 0.179 ms |
+| Countdown | 238.50 → 238.33 | 4.38 → 4.34 ms | 11 → 10 | 0.141 → 0.119 ms |
+| Racing | 234.25 → 235.43 | 4.83 → 4.74 ms | 345 → 274 | 0.138 → 0.118 ms |
+
+The first seven seconds of racing improved from 217.36 to 221.14 FPS
+and accounted for 263 of the 274 remaining missed deadlines. The next
+23 seconds averaged 239.78 FPS. AI rosters and routes varied. Grouping by
+shadow passes and ranges of 25 batch packets, weighted by the smaller
+frame count in each group, gave 2,775 comparable start frames per build.
+Main's CPU time in batch draws fell from 0.679 to 0.658 ms per frame.
+The same comparison for 4,164 intro frames gave 0.714 to 0.695 ms.
+This includes work across all draw batches in a frame. The measurements
+cannot isolate terrain preparation or attribute gains to individual changes.
+
+During the start, GPU draw time averaged 2.61 ms, down from 2.68 ms,
+and GPU output took 0.25 ms. The game's graphics engine utilization was
+68% and the game used about 0.58 logical CPUs. The 1.83 ms CPU draw wait
+overlaps GPU work. The limiter waited just 0.003 ms per frame. Dependencies
+between preparation, submission and presentation still matter for the
+4.17 ms budget. All 5,160 updated controller captures returned within
+0.47 ms. The measurement ends at software return and excludes device
+polling and display latency.
+
+Each updated run used native sampling for 237 compressed textures without
+fallback. Those uploads averaged 4.81 MiB versus 28.91 MiB expanded.
+Peak Vulkan reservations in the clean exits fell from 354.02 to 346.91 MiB.
+The [offscreen comparison](../../../tests/native/fixtures/renderer-version-fixture.inc)
+sampled BC1, BC2 and BC3 against software expansion through 1 × 1 mips
+and a level update. Maximum RGB differences were 1, 2 and 2 on an 8-bit
+scale. BC1 and BC2 alpha matched exactly. Both BC3 palettes preserved
+endpoints and binary alpha, with up to two units of interpolation difference.
+Title screenshots matched byte for byte. Race and briefing captures showed
+no obvious texture or text regressions, but the changing scenes preclude
+a pixel comparison.
+
+## Overlap before rider shadows
+
+[Source](../../../src/game/rendering/startup/graphics_owner.c) keeps up to
+eight level surfaces from successful rider shadow passes. Binding a known
+surface temporarily saves the default color and depth leases. Returning to
+the defaults queues the real shadow clear and meshes in order. Neither
+switch needs to send a target request to the graphics thread. The
+[graphics thread](../../../src/runtime/vulkan/surface.c) keeps its own
+surface references through completion of the joined shadow and scene batch.
+Eviction and teardown release the cached leases. Fresh targets and
+unrecognized draw sequences keep the ordinary target path.
+
+When draws precede a cached shadow pass, Source can now submit those
+draws and continue preparing the shadow and scene packets. It keeps the
+packet storage and query owners until the fence retires. A query read or
+reuse, another image operation requiring retirement, or the next draw
+submission finishes that batch first. Capture and resize restrictions
+still apply. The change preserves submission order and adds no queued frames.
+
+### Linux Snow Jam comparison
+
+Two updated runs on the same machine used the [preceding comparison's](#compressed-textures-and-draw-preparation)
+two clean updated runs as the baseline. Both binaries were optimized Debug.
+All four used the same portable settings, replacement art, 90 Hz race
+physics, 240 FPS limit and 2× SSAA in headless Gamescope. The following
+measurements include all accepted presentations within the timed windows.
+
+| Phase | FPS before → after | Frame interval p95 | Missed deadlines across both runs | Controller request p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Intro | 217.40 → 229.60 | 5.58 → 5.18 ms | 452 → 210 | 0.179 → 0.161 ms |
+| Countdown | 238.33 → 238.67 | 4.34 → 4.20 ms | 10 → 8 | 0.119 → 0.141 ms |
+| Racing | 235.43 → 239.80 | 4.74 → 4.20 ms | 274 → 12 | 0.118 → 0.141 ms |
+
+The first seven seconds rose from 221.14 to 239.43 FPS, with 263 missed
+deadlines before and eight after. At the start, Source used to make
+10.87 target requests per frame, taking 0.160 ms. It made none during
+the updated start samples. On average, it handed off 18 draws, prepared
+664 more packets in 0.370 ms and took 0.104 ms to close the earlier batch.
+The graphics thread's draw fence wait fell from 1.83 to 1.29 ms per frame.
+The frame limiter now waited 0.53 ms, up from 0.003 ms. The game used
+about 0.60 logical CPUs and 69% of the graphics engine during that start.
+
+The AI roster and route varied. Grouping start frames by shadow count
+and ranges of 25 batch packets gave 2,772 comparable frames per build,
+weighted by the smaller count per group. Source time inside draw, close
+and target calls fell from 2.70 to 2.04 ms per frame. The graphics
+thread's CPU time in those calls was similar at 0.687 and 0.683 ms.
+The first five seconds of this window averaged 537 model strip draws
+and 156 base terrain draws per frame. The next five, which included the
+briefing screen, averaged 398 and 117. Frames with and without shadow
+passes exceeded the 4.17 ms budget in the first half.
+
+Race controller request p99 fell from 0.211 to 0.177 ms. The slowest of
+5,160 updated software requests was 0.574 ms. These timings exclude the
+physical controller and display. At 21.7 seconds in one race, the game
+[deferred an extra frame](../../../src/game/player/manager/draw.c) with
+empty camera history. Physics waits preceded presentation gaps of 10.7
+and 16.6 ms. The second race also logged an empty camera history and
+its largest gap was 7.0 ms. The trigger for losing history needs investigation.
+
+Both updated runs closed normally with the same peak Vulkan reservation
+as the baseline. The [offscreen check](../../../tests/native/fixtures/renderer-version-fixture.inc)
+verified retained shadow targets through a separate late draw, including
+visibility, sampled colors and release counts. Title screenshots matched
+byte for byte. Live briefing and race captures were inspected visually.
+Moving scenes were different across runs.
+
+## Terrain and model strip counts
+
+The [grid path](Terrain%20rendering.md#production-path) generates the
+snow surface. Subtract `projected_draws` from `grid_draws` to count its
+base draws. The separate `patch_draws` counter measures [model strips](../../../src/game/scene/spatial/patch.c)
+used by scenery, crowds, sky and other objects. It includes shadow strips
+and any depth prepasses. Counting them as terrain overstated the ground
+workload. Draw counts alone cannot assign GPU time to a category.
+
+With frame profiling enabled, the renderer counts terrain rejected after
+spatial group admission, rechecks the boxes of patches accepted through
+fully visible groups and detects repeated cache entries within each grid
+submission. Across two Snow Jam runs and one Metro City run, 4,854,992
+selected patches matched the base draws frame by frame. No grid entry
+repeated within a submission and no accepted box failed the frustum check.
+A bounding box can still include invisible triangles. Detail, distance,
+occlusion and projection rules are unchanged.
+
+[Model decoding](../../../src/game/scene/patches/group_asset.c) keeps the
+authored indices and prepares a second strip only when its lowest index
+is positive. The [vertex builder](../../../src/game/scene/patches/geometry.c)
+checks the original upper bound, advances both stream offsets by that
+minimum and packs just the referenced interval. The cache keys include
+both adjusted offsets. The [renderer check](../../../tests/native/fixtures/renderer-version-fixture.inc)
+compares the bytes of every indexed vertex against the full source range
+with different lighting, reflection and secondary stream choices.
+
+### Linux SSAA course comparison
+
+The same optimized Debug settings and hardware as the [shadow comparison](#linux-snow-jam-comparison)
+were used at 3840 × 2400 and a 240 FPS cap. Snow Jam used two runs per build
+and Metro City one per build. The moving shot covers seconds one through
+six after the first intro marker. Each race sample starts at the first
+active riding marker and lasts 30 seconds.
+
+| Course and phase | FPS before → after | Frame interval p95 | Controller request p95 | Model vertex bytes trimmed |
+| --- | ---: | ---: | ---: | ---: |
+| Snow Jam moving shot | 218.0 → 221.6 | 5.33 → 5.22 ms | 0.179 → 0.254 ms | 22.7% |
+| Snow Jam race | 239.80 → 239.87 | 4.20 → 4.20 ms | 0.141 → 0.128 ms | 39.2% |
+| Metro City moving shot | 231.4 → 235.8 | 4.77 → 4.67 ms | 0.252 → 0.228 ms | 24.0% |
+| Metro City race | 239.80 → 239.77 | 4.18 → 4.17 ms | 0.064 → 0.132 ms | 40.1% |
+
+The updated moving shots averaged 159 base draws, 14 projections and
+548 model draws on Snow Jam, versus 198, 15 and 447 on Metro City.
+Both included 18 model shadow draws and zero depth prepasses per frame.
+Reuse of packed model vertices by byte rose from 70.5% to 96.8% on
+Snow Jam and from 58.3% to over 99.9% on Metro City. The trimmed column
+measures unused leading vertices against the same strips before trimming.
+Those bytes include cache hits. Actual transfer savings differ.
+
+The race samples used neutral steering. Metro City reached a tree at 5%
+in both runs. AI, music, clock alignment and route varied. Requests measure
+software controller service only. The slowest updated request in the table
+took 0.653 ms. Peak Vulkan reservation stayed at 347 MiB. One Snow Jam
+run had a 10.45 ms gap alongside an empty camera history.
+
+A separate 62-second Metro City ride used crouching, steering and four
+Reset Path presses. It reached 16.4% progress and averaged 239.47 FPS.
+Frame interval p95 was 4.17 ms and controller request p95 was 0.146 ms.
+All 1,699,855 terrain selections during active riding matched, again
+without repeated entries or rejected boxes. The longest gap was 16.82 ms
+around 42.2 seconds, after a Reset Path press at 41.82 seconds and a
+camera deferral with no history. The cause of the history loss remains
+open. This sample does not cover the rest of the course.
+
+## Uncapped gameplay
+
+For a throughput test, select 240 FPS, turn VSync off and launch with
+`SSX3_UNCAPPED=1`. The [host](../../../src/platform/common/frame_present.c)
+uses its uncapped clock. The menu and saved value still show 240.
+Other rates keep their existing limits. The [gameplay clock](../../../src/game/services/process/fixed_clock.c)
+takes the elapsed time for each new presentation sample. The source
+sample still stops before the next incomplete physics step. Extra frames
+wait for physics debt, camera history and pose data. Physics stays at 60
+or 90 Hz. Menu updates, display refresh and any compositor limit are separate.
+
+### What the limiter cost
+
+One Linux executable ran in headless Gamescope at 1280 × 800 with immediate
+presentation, 90 Hz race physics, Maximum terrain, 16× anisotropy and 1920 × 1200
+with 2× SSAA. The table uses a five-second moving intro sample beginning
+one second after entry and the first 30 seconds of racing. Each row is
+one run. GPU busy is the game's DRM graphics engine time. Clocks come
+from the device. Input measures software capture requests.
+
+| Course and application limit | Moving intro FPS | Race FPS | Race interval p95 | Race GPU busy | Race GPU MHz | Race input p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Snow Jam, 240 | 226.2 | 239.9 | 4.17 ms | 62.6% | 1,949 | 0.084 ms |
+| Snow Jam, uncapped | 223.8 | 358.0 | 3.35 ms | 71.6% | 3,141 | 0.207 ms |
+| Metro City, uncapped | 234.2 | 313.4 | 3.85 ms | 74.6% | 3,304 | 0.177 ms |
+
+On Snow Jam the race clock waited 0.981 ms per frame at 240 and under
+0.001 ms uncapped. The moving intro already spent only 0.072 ms waiting
+at 240. GPU clocks changed with load. These are accepted presentations.
+Physical scanout and button-to-display latency remain unmeasured.
+
+When frame tracing is enabled, `NATIVE_CAMERA_CLEAR` reports the reason
+a populated camera history was discarded. A player reset preceded the
+longest gap in each Snow Jam race. In the uncapped run, rider 4 moved
+331 units across that break while the local rider and camera moved about
+52 each. On Metro City a deliberate path reset cleared the controller
+and moved the camera 816 units. A later player reset coincided with rider 3
+moving 876 units and the camera moving 32. Check the selected target and
+the separate chase camera before narrowing the reset. Keep intentional
+cuts and Replay changes intact.
+
+## Snow Jam opening sequence
+
+The 1920 × 1080 comparison uses the same Linux machine with a 1920 × 1080
+headless output, 90 Hz race physics, uncapped presentation and Maximum terrain.
+2× SSAA shades a 3840 × 2160 image. The intervals are relative to the first
+intro marker. The first second includes entry. The camera moves for about
+seven seconds, followed by the briefing and the countdown.
+
+| Seconds | Shot | SSAA FPS | AA off FPS | Model strips | Base terrain |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1–3 | Camera low at the gates | 205.5 | 381.5 | 640 | 186 |
+| 3–6 | Camera crosses the lineup | 237.7 | 421.3 | 506 | 147 |
+| 7–11 | Briefing | 262.5 | 444.8 | 414 | 122 |
+| 12–14 | Countdown | 323.0 | 527.5 | 203 | 55 |
+
+Draw counts are SSAA means per frame. Each column uses one run.
+The moving shot from seconds 1–6 averaged 224.8 FPS with SSAA and 405.4
+with AA off. The corresponding controller request p95 was 0.215 and
+0.154 ms. The game used 69% and 38% of the graphics engine respectively.
+GPU draw time fell from 2.69 to 0.72 ms, output from 0.175 to 0.071 ms
+and CPU time waiting for draw fences from 1.69 to 0.10 ms per frame.
+Waits overlap GPU work. Graphics thread CPU time servicing batches was
+almost unchanged at 0.75 and 0.76 ms. In the low camera shot the earlier
+fence was still pending after recording late draws in nearly every case
+with SSAA, against about 2% with AA off. GPU clocks and the rider roster
+vary between runs. The remaining time includes scene preparation, command
+recording and thread handoffs. Turning off SSAA leaves more GPU idle time.
+
+A separate [draw profile](../../../src/runtime/vulkan/runtime_draw.c)
+uses `SSX3_PROFILE_FRAMES=1` and `SSX3_PROFILE_DRAW_GROUPS=1`. It samples
+every thirteenth batch with at least 64 draws. For each consecutive run
+of the same vertex layout and fragment program, `NATIVE_GPU_GROUP`
+records elapsed GPU ticks up to the bottom of the pipeline, draw count,
+submission and program identifiers. The [device](../../../src/runtime/vulkan/device.c)
+reserves 256 extra timestamp slots on the draw stream. The first marks
+the start, leaving room for 255 groups. Reject incomplete samples when
+the final group's first index plus count falls short of the batch total.
+The game reads the results after the original fence. The measurements
+include intervening pass work and can perturb pipeline overlap. Use
+ordinary frame traces for throughput.
+
+At seconds 1–3, 36 SSAA and 59 native samples covered complete batches
+of over 300 draws each. The GPU ran near 2.42 GHz in both profiles.
+Model strips occupied 72% of the timed SSAA spans. The table gives
+mean GPU time per sampled batch. It excludes separate command buffers,
+clears and presentation.
+
+| Draw group | SSAA | AA off | SSAA share |
+| --- | ---: | ---: | ---: |
+| Regular model surfaces | 0.923 ms | 0.304 ms | 45.5% |
+| Special model material, 12 draws | 0.388 ms | 0.103 ms | 19.1% |
+| Base terrain, about 186 draws | 0.182 ms | 0.062 ms | 9.0% |
+| Terrain projections, about 14 draws | 0.155 ms | 0.048 ms | 7.6% |
+| Blended detail material | 0.143 ms | 0.037 ms | 7.1% |
+| All timed groups | 2.029 ms | 0.672 ms | 100% |
+
+The [model producer](../../../src/game/scene/patches/producer.c) selects
+the [special fragment shader](../../../src/runtime/shaders/vulkan/patch_special.frag)
+for descriptors with flag 8. These twelve late draws took more GPU time
+than the base terrain and its projections combined. Their time increased
+3.77× for four times the pixels. The [scenery trace](#snow-jam-gate-lighting-and-scenery-clipping)
+identifies these draws and their coverage.
+
+An experiment that submitted the first 128 scene draws separately passed
+the small offscreen check but triggered a GPU memory fault during course
+entry. The change was withdrawn. The renderer retains the previous
+submission order. Review command and descriptor lifetimes for large
+secondary batches before trying that split again.
+
+## Snow Jam gate lighting and scenery clipping
+
+The twelve late strips are the light beams over the starting gates.
+Five models supply twelve placements sharing one 64 × 64 texture.
+Each strip uses 48 indices for two nested octagonal shells with 32
+nondegenerate triangles. Vertex alpha fades from about 0.50 to zero.
+Both faces contribute. The beams add source color scaled by alpha,
+test against the existing depth and leave depth unchanged. Ten strips
+also test alpha.
+
+The [producer](../../../src/game/scene/patches/producer.c) orders solid
+surfaces by a shifted view depth and reverses that distance key for
+blended surfaces. [Chaining](../../../src/game/scene/patches/chain.c)
+only combines adjacent records that match state and transform.
+In one gate frame, 18 sky strips preceded terrain, projections and riders.
+Scenery included 239 solid strips, 369 alpha-tested surface strips and
+17 blended detail strips. The twelve light strips followed them, ahead
+of the remaining effects. Across seven samples from seconds 1–3, scenery
+sort keys were in order. Moving the beams ahead of depth writers or
+dropping their back faces would change the image.
+
+For those samples the projected beams covered an estimated 49% of
+the target. At least two layers overlapped on 41%. Counting repeated
+layers gave 1.68 times the target area. Vulkan reported passing samples
+equivalent to 0.80 full frames for lights and 3.40 for all scenery including
+the lights. Beams 1 and 8 in submission order accounted for 58% of
+the projected light layers and 64% of passing light samples. One beam passed
+no samples in six frames and then contributed nearly 7% of a frame.
+A zero in a previous frame is unsafe as a visibility test.
+
+The area estimate uses indexed triangles, clip transforms, viewport
+rounding and scissor on a 480 × 270 grid. The passing counts use precise
+Vulkan occlusion queries at 3840 × 2160. Neither measures fragment shader
+invocations or unique visible pixels after blending. To record both, set
+`SSX3_PROFILE_SCENERY=1` with `SSX3_PROFILE_FRAMES=1` and `SSX3_PROFILE_TIMESERIES=1`.
+Every 61st cycle emits source and completed draw records for captured
+model bindings plus indexed vertices for special strips up to 1024
+indices. Check query availability before interpreting counts.
+
+[Scenery clipping](../../../src/game/scene/patches/geometry.c) stores
+local bounds alongside the cached vertices. The [draw path](../../../src/game/scene/patches/draw.c)
+uses the current transform and expanded scissor to skip whole strips
+behind the eye or outside the view. It keeps uncertain intersections,
+uncached geometry, captures and offscreen passes. Profiling submits
+predicted rejects on sampled frames to verify the decision. Over 64
+samples from the first 15 seconds, all 499 flagged strips out of 26,366
+returned zero passing samples. During seconds 1–3 the test removed
+43 sky strips and 22 other strips across seven frames. All twelve lights
+remained in each gate frame.
+
+### Uncapped comparison
+
+Linux headless Gamescope ran the optimized Debug build at 1920 × 1080
+with 2× SSAA, Maximum terrain, 90 Hz physics and frame timing enabled.
+Both builds contained the same inactive scenery probes. The two openings
+per build ran in opposite orders. Each build continued into one 30-second
+race sample. FPS counts accepted Vulkan presentations.
+
+| Interval | Before FPS | Clipped FPS | Before scenery draws | Clipped scenery draws |
+| --- | ---: | ---: | ---: | ---: |
+| Gates, seconds 1–3 | 237.25 | 237.25 | 640.4 | 631.3 |
+| Lineup, seconds 3–6 | 264.2 | 266.3 | 506.3 | 499.1 |
+| Moving camera, seconds 1–6 | 253.4 | 254.7 | — | — |
+| Racing, first 30 seconds | 380.8 | 380.6 | — | — |
+
+The moving shot gained 2.6 FPS in one pair and tied in the other.
+The reduction in submissions is repeatable. The timing difference is
+too small to establish a speedup. The graphics engine was about 64%
+active during the moving shot and 70% during racing in both builds.
+Moving GPU draw time averaged 2.206 and 2.195 ms. Controller request
+p95 ranged from 0.154 to 0.181 ms before and 0.150 to 0.159 ms after.
+Race p95 was 0.181 ms in both builds. The earlier 224.8 FPS sample had
+a mean GPU clock of 1.92 GHz. These four trials averaged about 2.41 GHz,
+so comparing to the earlier result would overstate the effect of clipping.
+
 ## Snow Jam at 1080p with SSAA
 
 Classic Single Event ran under headless Gamescope on Linux with the
@@ -98,7 +831,7 @@ how many frames reached display scanout.
 For direct output above 60 FPS the [presenter](../../../src/platform/common/frame_present.c)
 now submits the GPU scaling and gamma pass before the frame clock wait.
 [Vulkan](../../../src/runtime/vulkan/present.c) resumes the same frozen
-image, viewport and output settings. On Windows, immediate presentation
+image, viewport and output settings. On Linux and Windows, immediate presentation
 of this early submission waits on the GPU semaphore for that image.
 The CPU can queue the present as soon as the frame clock admits it.
 Publication still requires the command fence and the presentation retirement
@@ -257,13 +990,10 @@ It collects each distinct image once per submission for layout transitions
 and publication. Overlapping batches keep separate lists. Replay rebuilds
 the list and repeats all identity checks.
 
-On Linux and Windows the exclusive batch owner can retain 4 MiB of vertices and
-indices in its existing upload buffer. A second matching key admits a
-copy. Reuse requires the same length, alignment and every byte in a CPU
-copy. New data appends without overwriting prior draws. A full cache
-resets when the next owner takes the retired buffer. Growth discards the
-copy and the largest buffer leaves all space for transient draws.
-`SSX3_VK_GEOMETRY_CACHE=0` disables retention.
+The [paged geometry cache](#geometry-reuse-and-gpu-waits) retains
+geometry until the exclusive batch releases it. Growth discards the copy
+and the largest buffer leaves all space for transient draws.
+`SSX3_VK_GEOMETRY_CACHE=0` disables GPU retention.
 
 The [device](../../../src/runtime/vulkan/device.c) polls the command fence
 on Windows for up to 350 microseconds before blocking for the remaining

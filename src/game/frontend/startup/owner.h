@@ -59,6 +59,9 @@ struct ssx3_native_first_state_process {
  ssx3_host_directory save_dir_fd;
  const uint8_t *save_signature_key;
  size_t save_signature_key_bytes;
+ struct ssx3_autosave *autosave;
+ _Atomic uint64_t autosave_notice;
+ unsigned char last_autosave[20];
  struct ssx3_native_save_manager *save_manager;
  struct ssx3_save_context_base *save_context;
  struct ssx3_native_save_device *save_device;

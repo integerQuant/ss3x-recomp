@@ -1,5 +1,28 @@
 # Patch notes
 
+## v0.3.6
+
+### Career saves
+
+- Added a shared **Autosave** for career results, purchases, equipment changes, Lodge exit prompts and confirmed career Quit. It saves progress between runs. Keep a manual save for each career you want to retain because playing another career can replace the checkpoint.
+- Added up to **32 manual slots**. Use Left and Right to switch pages. To change the defaults, set `autosave` or `manual_slots` under `[storage]` in `userdata/settings.toml`. Turning autosave off leaves your existing checkpoint available to load.
+- Career profiles, settings and Replays now use self-contained local files. The game converts verified older port saves after a successful load and retains the originals. Browsing the list leaves saves unchanged.
+- Free space and low-storage prompts now use familiar storage units. Save checks account for backup space and filesystem allocation.
+
+### Rendering and input
+
+- Reduced time spent preparing terrain, scenery, rider shadows and menu text. The renderer can prepare more of the next frame while the GPU works and skip scenery strips outside the view.
+- Added direct sampling of supported compressed textures with a fallback for unsupported formats. Improved controller servicing during rendering waits.
+- Added optional uncapped gameplay for performance testing. Select 240 FPS, turn VSync off and launch with `SSX3_UNCAPPED=1`. The menu still displays 240. Physics stays at your selected 60 or 90 Hz.
+
+### Updating
+
+Close the game and back up `userdata` before updating. In v0.3.5 Setup, choose **Check for updates** and **Update Setup**, or download the new installer directly. Choose **Update existing game** and select the folder containing `portable.txt`. No ISO is needed for an update.
+
+### Known limitations
+
+Brief camera hitches can still occur during rider resets. Performance varies by scene and device. Native Windows and Steam Deck Gaming Mode testing of this version remains open.
+
 ## v0.3.5
 
 ### Portable installer

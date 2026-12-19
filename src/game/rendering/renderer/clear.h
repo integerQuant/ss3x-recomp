@@ -15,6 +15,9 @@ struct ssx3_native_image_clear {
     enum ssx3_vk_status failure_status;
     struct ssx3_vk_error first_failure;
 };
+enum ssx3_vk_status ssx3_native_image_clear_submit(struct ssx3_vk_context *,
+    struct ssx3_native_image_clear *, struct ssx3_vk_image *, unsigned,
+    struct ssx3_vk_image *, const ssx3_native_graphics_clear *);
 enum ssx3_vk_status ssx3_native_image_clear_begin(struct ssx3_vk_context *,
     struct ssx3_native_image_clear *, struct ssx3_vk_image *color,
     unsigned color_level, struct ssx3_vk_image *depth,

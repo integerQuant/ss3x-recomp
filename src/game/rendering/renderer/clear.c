@@ -72,7 +72,7 @@ enum ssx3_vk_status ssx3_native_image_clear_finish(struct ssx3_native_image_clea
     return SSX3_VK_OK;
 }
 
-enum ssx3_vk_status ssx3_native_image_clear_begin(struct ssx3_vk_context *context,
+enum ssx3_vk_status ssx3_native_image_clear_submit(struct ssx3_vk_context *context,
     struct ssx3_native_image_clear *work, struct ssx3_vk_image *color,
     unsigned level, struct ssx3_vk_image *depth,
     const ssx3_native_graphics_clear *request)
@@ -177,7 +177,16 @@ enum ssx3_vk_status ssx3_native_image_clear_begin(struct ssx3_vk_context *contex
     work->submitted = 1; work->submission = context->submitted;
     if (selected_color) { selected_color->layout_known = 0; if (selected_color->resolve) selected_color->resolve->layout_known = 0; }
     if (selected_depth) { selected_depth->layout_known = 0; if (selected_depth->resolve) selected_depth->resolve->layout_known = 0; }
-    return ssx3_native_image_clear_finish(work);
+    return SSX3_VK_OK;
+}
+
+enum ssx3_vk_status ssx3_native_image_clear_begin(struct ssx3_vk_context *context,
+    struct ssx3_native_image_clear *work, struct ssx3_vk_image *color,
+    unsigned level, struct ssx3_vk_image *depth,
+    const ssx3_native_graphics_clear *request)
+{
+    enum ssx3_vk_status status=ssx3_native_image_clear_submit(context,work,color,level,depth,request);
+    return status?status:ssx3_native_image_clear_finish(work);
 }
 
 enum ssx3_vk_status ssx3_native_image_clear_close(struct ssx3_native_image_clear *work)

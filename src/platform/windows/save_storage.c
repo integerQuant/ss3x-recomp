@@ -1,6 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include "platform/windows/path.h"
 #include "services/saves/save_publication.h"
+#include "services/saves/save_container.h"
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -196,8 +197,17 @@ int ssx3_native_save_directory_capacity(struct ssx3_native_save_directory *dir, 
   if (e) return e;
   ULARGE_INTEGER available;
   if (!GetDiskFreeSpaceExW(path, &available, NULL, NULL)) e = ssx3_windows_error(GetLastError());
+  if (!e) {
+    DWORD sectors, bytes, free_clusters, clusters;
+    wchar_t *volume = malloc(32768 * sizeof *volume);
+    *unit = 16384;
+    if (volume && GetVolumePathNameW(path, volume, 32768) &&
+        GetDiskFreeSpaceW(volume, &sectors, &bytes, &free_clusters, &clusters) && sectors && bytes)
+      *unit = (uint64_t)sectors * bytes;
+    free(volume);
+    *count = available.QuadPart / *unit;
+  }
   free(path);
-  if (!e) { *unit = 1; *count = available.QuadPart; }
   return e;
 }
 
@@ -439,6 +449,10 @@ int ssx3_native_save_file_stage(struct ssx3_native_save_file **slot,
   return EEXIST;
 }
 
+int ssx3_save_copy(struct ssx3_native_save_file *old, struct ssx3_native_save_file *copy, uint64_t length) {
+  return ssx3_save_copy_buffered(old, copy, 0, length);
+}
+
 int ssx3_save_rotate(struct ssx3_native_save_directory *dir, const char *src, const char *dst) {
   return move_child(dir->handle, src, dir->handle, dst, 0);
 }
@@ -450,7 +464,7 @@ int ssx3_save_finish(struct ssx3_native_save_file **slot, const char *temp, cons
   if (!e && publish) {
     wchar_t *path = NULL;
     e = replacement_path(file->directory->handle, name, &path);
-    if (!e) e = ssx3_windows_rename(file->handle, path, 1);
+    if (!e) e = ssx3_windows_rename(file->handle, path, publish != SSX3_SAVE_PUBLISH_NEW);
     if (!e) {
       file->pending[0] = 0;
       *published = 1;
@@ -464,6 +478,6 @@ int ssx3_save_finish(struct ssx3_native_save_file **slot, const char *temp, cons
 int ssx3_native_save_file_publish(struct ssx3_native_save_file **slot, const char *temp,
     const char *name, unsigned backups, int publish, unsigned *published) {
   if (!slot || !*slot || !temp || !name || !published || backups > 32 || !(*slot)->pending[0] ||
-      strcmp(temp, (*slot)->pending) || (strcmp(name, "Data.ssx") && strcmp(name, "SaveImage.xbx"))) return EINVAL;
+      strcmp(temp, (*slot)->pending) || (strcmp(name, SSX3_SAVE_CONTAINER_NAME) && strcmp(name, "Data.ssx") && strcmp(name, "SaveImage.xbx"))) return EINVAL;
   return ssx3_save_publish(slot, (*slot)->directory, temp, name, backups, publish, published);
 }

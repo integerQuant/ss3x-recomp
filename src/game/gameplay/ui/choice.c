@@ -1,3 +1,5 @@
+#include "services/saves/autosave.h"
+#include "platform/common/install.h"
 #include "gameplay/ui/choice.h"
 #include "rendering/frames/gameplay_actor_registry.h"
 #include "scripts/world/missions.h"
@@ -235,6 +237,12 @@ static int choice_prepare(struct ssx3_ui_context *base,int *error)
    if(!yes||!no||!title){*error=ENODATA;return 0;}yes->command=0;no->command=1;
    static const char *labels[7]={"kT_OVRCMNRestartEvent","kT_OVRCMNQuitGame","kT_OVRCMNRestartChal","kT_OVRCMNQuitChal","kT_CMNQuitEventQues","kT_CMNGiveUp","kT_CMNSaveBeforeQuit"};
    unsigned index=s->kind==38?6:s->kind-23;int e=choice_text_key(title,labels[index]);if(e){*error=e;return 0;}
+   const struct ssx3_host_install *host=ssx3_host_install_current();
+   if(index==6&&host&&host->autosave&&!host->language&&base->engine->text_globals){
+    static const uint16_t prompt[]={'C','r','e','a','t','e',' ','a',' ','m','a','n','u','a','l',' ','s','a','v','e','?',0};
+    struct ssx3_ui_text *text=(void *)title;text->text_key=0;
+    if(!ssx3_ui_text_set_wide(text,prompt,sizeof prompt/sizeof *prompt-1,&base->engine->text_globals->separator,error))return 0;
+   }
    if(index==1||index==6){struct ssx3_ui_object *o=ssx3_ui_graph_find(&s->screen->graph,ssx3_ui_name_id("title_quitchallenge"));if(o)ssx3_ui_object_set_visible(o,0);}
   }s->stage=5;}
  return 1;
@@ -454,6 +462,7 @@ static int choice_exit_to_frontend(struct choice_context *s)
  if(s->action_stage==301){int done=0;e=choice_replay_stop(s,&done);if(done){s->positive=0;s->action_stage=302;}if(e)return e;if(!done)return EBUSY;}
  if(s->action_stage==302){e=ssx3_game_services_kind_access(f->services,4,&present);if(e)return e;s->action_stage=303;}
  if(s->action_stage==303){e=ssx3_game_services_kind_access(f->services,0,&present);if(e)return e;
+  if(!p->game_mode.selection.session)ssx3_autosave_request(f);
   s->action_stage=!p->game_mode.selection.session?308:304;}
  if(s->action_stage==308){struct ssx3_ui_context *child=NULL;e=ssx3_gameplay_choice_register(g,38,&child);if(e)return e;s->action_stage=309;}
  if(s->action_stage==309){e=ssx3_gameplay_pda_open(g);if(e)return e;s->action_stage=310;}
