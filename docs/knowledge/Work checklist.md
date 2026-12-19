@@ -73,6 +73,7 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] SD46 — Break down the [moving Snow Jam intro](presentation/Frame%20pacing.md#snow-jam-opening-sequence) by shot, GPU work and CPU preparation.
 - [x] SD47 — Identify [Snow Jam lighting and overdraw](presentation/Frame%20pacing.md#snow-jam-gate-lighting-and-scenery-clipping), clip offscreen scenery and measure uncapped SSAA.
 - [x] SD48 — Scope the [lighting rewrite](presentation/Lighting%20modernization.md) and define performance and image checks.
+- [x] SD49 — Implement Stage 1 [fragment invocation and CPU lighting profiling](presentation/Lighting%20modernization.md#1-measure-work-by-material-and-state-implemented), verify offscreen pool lifecycle/truncation/secondary skipping and measure Linux Snow Jam under 2× SSAA and AA off.
 
 ## Native installation
 

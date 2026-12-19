@@ -1,4 +1,5 @@
 #include "scene/lighting/cache.h"
+#include "scene/lighting/pipeline.h"
 #include "scene/lighting/region.h"
 #include "scene/lighting/motion.h"
 #include <string.h>
@@ -33,6 +34,7 @@ struct ssx3_scene_light_cache_entry *ssx3_scene_light_cache_acquire(
    e=&cache->entries[i];oldest=e->last_frame;
   }
   if(!e)return 0;
+  if(ssx3_scene_light_profile_enabled())++ssx3_scene_light_profile_current()->cache_evictions;
   if(e->previous)e->previous->next=e->next;
   else cache->buckets[(e->object_handle>>8)&31u]=e->next;
   if(e->next)e->next->previous=e->previous;
@@ -59,10 +61,16 @@ int ssx3_scene_light_cache_prepare(struct ssx3_scene_light_cache_entry *entry,
  if(!entry->region || entry->region->object_handle!=handle) {
   entry->region=ssx3_scene_light_region_select(regions,frame);
   if(!entry->region)return -1;
+  if(ssx3_scene_light_profile_enabled()&&entry->region->object_handle!=UINT32_MAX)
+   ++ssx3_scene_light_profile_current()->region_evictions;
   entry->region->object_handle=handle;rebuild=1;
  }
  entry->region->last_frame=frame;
  if(!rebuild && !ssx3_scene_light_region_contains(entry->region,entry->position))rebuild=1;
+ if(ssx3_scene_light_profile_enabled()){
+  struct ssx3_scene_light_profile *prof=ssx3_scene_light_profile_current();
+  if(rebuild)++prof->region_rebuilds;else ++prof->region_reuses;
+ }
  if(rebuild && !ssx3_scene_light_region_rebuild(entry->region,entry->position))return -1;
  *base_needed=refresh_base;
  return 1;

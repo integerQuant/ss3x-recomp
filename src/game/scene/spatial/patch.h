@@ -64,7 +64,7 @@ struct ssx3_patch_command {
  /* The producer consumes one strip per command; capture only that strip. */
  struct ssx3_patch_binding captured_binding;
  int32_t captured_index;
- unsigned binding_captured;
+ unsigned binding_captured,is_sky;
  float uv_offset[4],world_rows[4][4],clip_rows[4][4];
  enum ssx3_patch_vertex_material vertex_material;
  enum ssx3_patch_fragment_material fragment_material;

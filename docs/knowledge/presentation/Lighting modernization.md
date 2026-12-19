@@ -1,6 +1,6 @@
 # Lighting modernization
 
-**Proposal for review.** Keep the game's lighting calculations and draw order.
+**Stage 1 measured; Stages 2–4 proposed.** Keep the game's lighting calculations and draw order.
 Change how Vulkan shades the most expensive materials. Start with the
 spotlight beams because their cost is concentrated in a small set of draws.
 Investigate the larger scenery cost alongside them. The existing renderer
@@ -8,9 +8,10 @@ remains the reference and the initial default.
 
 The goal is lower frame time on desktop and Steam Deck with the original
 lighting, including moving silhouettes and intersections. No gameplay, physics,
-asset, save or public settings changes are proposed. The numbers below come
-from the existing Snow Jam traces and new analysis of those traces. No
-replacement shader has been timed.
+asset, save or public settings changes are proposed. GPU draw-group times below
+come from the existing Snow Jam traces; fragment invocation and CPU lighting
+counts come from Stage 1 diagnostic runs on Linux. No replacement shader has
+been timed yet.
 
 **First decision.** Start with profiling and one forward-shading experiment.
 If fewer fragment invocations leave GPU time unchanged, investigate filtering,
@@ -100,25 +101,79 @@ production shader.
 
 ## Proposed Vulkan changes
 
-### 1. Measure work by material and state
+### 1. Measure work by material and state (Implemented)
 
-Add an optional [pipeline statistics query](https://docs.vulkan.org/refpages/latest/refpages/source/VkQueryPipelineStatisticFlagBits.html)
-for fragment invocations when the physical device exposes `pipelineStatisticsQuery`.
-The [device owner](../../../src/runtime/vulkan/device.c) must request it at
-creation for diagnostic runs. Use a bounded pool per in-flight recording
-owner, independent of gameplay visibility. Reset retired ranges before the
-render pass, bracket complete non-overlapping draw ranges in the recording
-command buffer and read available results after its existing fence. Skip
-unsupported secondary paths and report missing or truncated samples. Release
-the pool with the owning device, including cancellation and device loss.
+Optional [pipeline statistics queries](https://docs.vulkan.org/refpages/latest/refpages/source/VkQueryPipelineStatisticFlagBits.html)
+for fragment invocations are enabled by `SSX3_PROFILE_FRAGMENTS=1` (with
+optional `SSX3_PROFILE_FRAGMENT_STRIDE`) when the physical device exposes
+`pipelineStatisticsQuery`. The [device owner](../../../src/runtime/vulkan/device.c)
+requests the feature only for those diagnostic runs and leaves it disabled
+otherwise. The [draw runtime](../../../src/runtime/vulkan/runtime_draw.c)
+owns a bounded 512-slot query pool per recording owner, independent of gameplay
+visibility, resets used slots before the render pass, brackets complete
+non-overlapping material/state ranges in primary command buffers, skips
+secondary tail buffers with explicit `NATIVE_FRAGMENT_STATS_SKIPPED` records,
+reads available results after the existing fence without waiting, reports
+missing or truncated samples, and destroys pools on close, cancellation and
+device loss. View and sky tags flow from the [command banks](../../../src/game/rendering/commands/command_banks.c),
+[sky path](../../../src/game/gameplay/world/sky.c) and [patch draw](../../../src/game/scene/patches/draw.c).
 
-Join counts to view, submission, draw range, shader, alpha mode, depth
-state, effective sampler and physical extent. Split sky, opaque surfaces,
-cutouts, blended detail, projected terrain and both beam classes. Record
-CPU lighting time, candidate counts, cache misses, uniform bytes and
-descriptor reuse separately. Use independent runs for invocation counts,
-precise samples, GPU timing and ordinary frame throughput. No extra queue
-submission or wait is justified by a statistic.
+Independent CPU lighting, uniform and descriptor counters are enabled by
+`SSX3_PROFILE_LIGHTING=1` across the [lighting pipeline](../../../src/game/scene/lighting/pipeline.c),
+[cache](../../../src/game/scene/lighting/cache.c), [selection](../../../src/game/scene/lighting/weight.c),
+[frame submission](../../../src/game/rendering/frames/frame.c) and
+[draw runtime](../../../src/runtime/vulkan/runtime_draw.c).
+
+#### Stage 1 Linux Snow Jam measurements
+
+Independent uncapped Classic Single Event runs at 1080p, 90 Hz physics, Maximum
+terrain and 16× anisotropy in headless Gamescope (2× SSAA at 3840 × 2160,
+8,294,400 pixels; AA-off control at 1920 × 1080, 2,073,600 pixels). Every
+sampled primary batch completed with zero missing or truncated ranges (maximum
+52 of 512 slots). Values below are mean fragment invocations per complete
+sampled batch (`>= 100` draws) expressed in full-frame equivalents (`invocations / target_pixels`):
+
+| Category | Gates (1–3 s), SSAA | Lineup (3–6 s), SSAA | Briefing (7–11 s), SSAA | Racing (0–6 s), SSAA |
+| --- | ---: | ---: | ---: | ---: |
+| Opaque surfaces (`frag=15`, `ONE/ZERO`, alpha off) | 1.634 (22.6%) | 1.279 (20.1%) | 1.125 (16.4%) | 0.388 (7.4%) |
+| Alpha-tested cutouts (`frag=15`, `alpha > 128`) | 0.864 (12.0%) | 0.653 (10.3%) | 0.648 (9.4%) | 0.581 (11.1%) |
+| Sky (`frag=15`, `depth=ALWAYS`, no write) | 0.764 (10.6%) | 0.790 (12.4%) | 0.855 (12.5%) | 0.000 (0.0%) |
+| Beams, alpha test on (10 draws) | 0.915 (12.7%) | 0.613 (9.6%) | 1.921 (28.0%) | 0.082 (1.6%) |
+| Beams, alpha test off (2 draws) | 0.755 (10.5%) | 0.672 (10.6%) | 0.151 (2.2%) | 0.024 (0.5%) |
+| Base terrain (`frag=3`) | 0.596 (8.3%) | 0.506 (8.0%) | 0.684 (10.0%) | 0.974 (18.7%) |
+| Terrain projections (`frag=5`) | 0.566 (7.8%) | 0.663 (10.4%) | 0.252 (3.7%) | 2.016 (38.7%) |
+| Blended detail (`frag=19`) | 0.575 (8.0%) | 0.554 (8.7%) | 0.229 (3.3%) | 0.153 (2.9%) |
+| Meshes, effects, shadows and other | 0.551 (7.6%) | 0.624 (9.8%) | 0.998 (14.5%) | 1.000 (19.2%) |
+| Total invocations per batch (frames) | 7.220 (59.9M) | 6.354 (52.7M) | 6.863 (56.9M) | 5.215 (43.3M) |
+
+Key findings guiding Stage 2 and Stage 4:
+
+- **Beams shade 100% of projected coverage.** The two alpha-off beams invoke
+  0.755 frames at the gates, matching the offline 0.754 projected estimate
+  despite only 0.459 passing depth. Unconditional `gl_FragDepth` in
+  [fog_fragment.glsl](../../../src/runtime/shaders/vulkan/fog_fragment.glsl)
+  prevents early depth rejection. During briefing, the alpha-tested beams rise
+  to 1.921 frames (28.0% of all fragment work).
+- **Opaque scenery and sky use `ONE`/`ZERO` blend.** Opaque `patch_surface`
+  strips (`230` draws at gates, 1.634 frames) and opaque sky (`0.506` of `0.764`
+  sky frames at gates, `depth=ALWAYS`, no depth write) both have alpha testing
+  off and are direct targets for Stage 2 exact specialization.
+- **Projected terrain dominates racing.** During active racing, 12
+  `terrain_projected` draws invoke 2.016 frames (38.7% of all fragment shader
+  invocations), ahead of base terrain (0.974) and scenery combined (0.969).
+  Verify conservative projection scissor bounds in Stage 4.
+- **CPU lighting is negligible.** Across gates and lineup, `select8` averaged
+  16.1–16.5 µs/frame (6 riders, 96 candidates) and `pipeline_update` averaged
+  0.0 µs/frame; during racing, `pipeline_update` averaged 4.4 µs/frame (4.9
+  static cache hits, 0 misses or region rebuilds) and `select8` 4.0 µs/frame.
+  No CPU lighting cache rewrite is warranted.
+- **Patch lighting uniforms repeat heavily.** At the gates, 628.2 patch draws
+  per batch carried only 1.7 unique 160-byte lighting blocks (524.5 repeated
+  with different transforms), while total uniform writes remained modest
+  (`71 KB` raster + `481 KB` semantic per batch; 863/1,004 descriptors shared).
+- **AA-off scaling matched 4×.** At 1920 × 1080 without SSAA, frame-equivalent
+  invocations matched SSAA across windows (7.333 frames at gates, 6.427 at
+  lineup, 5.018 in racing; `beam_alpha_off` 0.758, `beam_alpha_on` 0.915).
 
 ### 2. Specialize the existing forward renderer
 

@@ -144,6 +144,7 @@ struct ssx3_vk_runtime_draw_request {
  unsigned source_readback;
  unsigned measure_visibility; /* Actual precise samples-passed query around this draw. */
  unsigned scenery_id;
+ unsigned profile_view,profile_sky;
  unsigned defer_submit; /* accepted/prepared only; explicit batch flush required */
 };
 #define SSX3_SDK_PACKET_LIMIT 8u
@@ -189,6 +190,8 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_batch_rearm(struct ssx3_vk_context *,
 enum ssx3_vk_status ssx3_vk_runtime_draw_batch_visibility(struct ssx3_vk_context *,
  struct ssx3_vk_runtime_draw_batch *,unsigned draw_index,uint64_t *,unsigned *available);
 void ssx3_vk_runtime_draw_batch_info(const struct ssx3_vk_runtime_draw_batch *,uint64_t *,uint64_t *,unsigned *,size_t *,unsigned *);
+void ssx3_vk_runtime_draw_batch_fragment_stats_info(const struct ssx3_vk_runtime_draw_batch *,
+ unsigned *ranges,unsigned *total_ranges,unsigned *truncated_draws,unsigned *missing,unsigned *skipped_secondary,uint64_t *invocations);
 enum ssx3_vk_status ssx3_vk_runtime_draw_batch_close(struct ssx3_vk_context *,
  struct ssx3_vk_runtime_draw_batch **);
 int ssx3_vk_runtime_draw_capture_setup_failed(const struct ssx3_vk_runtime_draw *);

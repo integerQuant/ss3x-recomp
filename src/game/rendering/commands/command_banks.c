@@ -138,7 +138,7 @@ struct ssx3_command_record {
  uint64_t patch_sequence,patch_protected_sequence;
  unsigned char allocation_bank;
  unsigned char bank;
- unsigned char balance, flag23;
+ unsigned char balance, flag23, view_index;
  enum ssx3_render_layer layer;
  unsigned order_group;
 };
@@ -295,7 +295,7 @@ struct ssx3_command_record *ssx3_command_bank_reserve(struct ssx3_renderer *rend
  }
  record->command=NULL;
  record->layer=layer;record->order_group=0;
- record->allocation_bank=(unsigned char)bank;record->renderer=renderer;
+ record->allocation_bank=(unsigned char)bank;record->view_index=(unsigned char)renderer->current_view;record->renderer=renderer;
  return record;
 }
 void ssx3_command_record_attach(struct ssx3_command_record *r,struct ssx3_command *cmd)
@@ -586,7 +586,10 @@ void ssx3_command_bank_execute_before(struct ssx3_command_banks *b,
     ssx3_renderer_native_fail(renderer);grid_reader_release(&grid);patch_reader_release(&patch);owned_mesh_release(&owned);command_texture_release(&texture);goto done;
    }
    if(!grid&&!patch)command=q->command;
+   uint32_t previous_view=renderer->profile_view;
+   renderer->profile_view=q->view_index;
    command->ops->execute(command,renderer);
+   renderer->profile_view=previous_view;
    /* State application can reenter Source. The captured patch selector is
     * still read by execute, so its image loan must span the entire call. */
    patch_reader_consume_model_textures(patch);

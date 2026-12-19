@@ -1106,11 +1106,149 @@ static void check_aa_sampling(struct ssx3_vk_context *c)
   assert(!ssx3_vk_antialias_close(&aa)&&!aa);
  }
 }
+static void set_profile_env(const char *name,const char *value)
+{
+#ifdef _WIN32
+ _putenv_s(name,value?value:"");
+#else
+ if(value)setenv(name,value,1);else unsetenv(name);
+#endif
+}
+static void check_fragment_stats(void)
+{
+ const char *old_frag=getenv("SSX3_PROFILE_FRAGMENTS");
+ const char *old_stride=getenv("SSX3_PROFILE_FRAGMENT_STRIDE");
+ const char *old_light=getenv("SSX3_PROFILE_LIGHTING");
+ char saved_frag[32]={0},saved_stride[32]={0},saved_light[32]={0};
+ if(old_frag)snprintf(saved_frag,sizeof saved_frag,"%s",old_frag);
+ if(old_stride)snprintf(saved_stride,sizeof saved_stride,"%s",old_stride);
+ if(old_light)snprintf(saved_light,sizeof saved_light,"%s",old_light);
+ set_profile_env("SSX3_PROFILE_FRAGMENTS","1");
+ set_profile_env("SSX3_PROFILE_FRAGMENT_STRIDE","1");
+ set_profile_env("SSX3_PROFILE_LIGHTING","1");
+ struct ssx3_vk_context context={0};
+ assert(!ssx3_vk_instance_open(&context,0,NULL));
+ assert(context.profile_fragments==1&&context.profile_fragment_stride==1&&context.profile_lighting==1);
+ assert(!ssx3_vk_device_open(&context,VK_NULL_HANDLE));
+ struct ssx3_vk_image color={0},depth={0},texture={0};
+ struct ssx3_vk_transfer transfer={0};
+ VkImageUsageFlags cusage=VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+ VkImageUsageFlags dusage=VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+ VkImageUsageFlags tusage=VK_IMAGE_USAGE_SAMPLED_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+ assert(!ssx3_vk_image_open(&context,&color,4,4,1,VK_FORMAT_R8G8B8A8_UNORM,cusage,VK_IMAGE_ASPECT_COLOR_BIT,0));
+ assert(!ssx3_vk_image_open(&context,&depth,4,4,1,VK_FORMAT_D32_SFLOAT_S8_UINT,dusage,VK_IMAGE_ASPECT_DEPTH_BIT|VK_IMAGE_ASPECT_STENCIL_BIT,SSX3_VK_DEPTH_LOGICAL_D24S8_FROM_F32));
+ assert(!ssx3_vk_image_open(&context,&texture,4,4,1,VK_FORMAT_R8G8B8A8_UNORM,tusage,VK_IMAGE_ASPECT_COLOR_BIT,0));
+ const unsigned char white[4]={255,255,255,255};
+ unsigned char texels[4*4*4];memset(texels,255,sizeof texels);
+ struct ssx3_vk_image_level level={texels,4,4,sizeof texels,16};
+ assert(!ssx3_vk_image_upload_rgba(&context,&transfer,&texture,1,&level));
+ assert(!ssx3_vk_transfer_close(&context,&transfer));
+ assert(!ssx3_vk_images_clear(&context,&transfer,&color,&depth,white,1.0f,0));
+ assert(!ssx3_vk_transfer_close(&context,&transfer));
+ struct ssx3_vk_runtime_pipeline_cache *cache=NULL;
+ struct ssx3_vk_runtime_draw_batch *batch=NULL,*other=NULL;
+ struct ssx3_vk_runtime_draw_target target={.color=&color,.depth=&depth,.texture=&texture};
+ struct ssx3_vk_patch_vertex verts[4]={
+  {.position={0,0,0.5f},.normal={0,0,1},.color={1,1,1,0.5f},.uv={0,0}},
+  {.position={4,0,0.5f},.normal={0,0,1},.color={1,1,1,0.5f},.uv={1,0}},
+  {.position={0,4,0.5f},.normal={0,0,1},.color={1,1,1,0.5f},.uv={0,1}},
+  {.position={4,4,0.5f},.normal={0,0,1},.color={1,1,1,0.5f},.uv={1,1}}
+ };
+ const uint16_t quad[4]={0,1,2,3};
+ struct ssx3_vk_patch_uniforms pu={
+  .world_rows={{1,0,0,0},{0,1,0,0},{0,0,1,0}},
+  .clip_rows={{1,0,0,0},{0,1,0,0},{0,0,1,0},{0,0,0,1}},
+  .lighting_constant={0.5f,0.5f,0.5f,1.0f},
+  .uv_scale_offset={1,0,0,1},.color_scale_bias={1,0,0,1},.blend={0,0,0,1}
+ };
+ struct ssx3_vk_shader_viewport sv={.scale={1,1,16777215,1},.bias={0,0,0,0}};
+ struct ssx3_vk_runtime_draw_request q={
+  .vertices=verts,.vertex_count=4,.indices=quad,.index_count=4,
+  .vertex_layout=SSX3_VK_VERTEX_PATCH,.patch_uniforms=&pu,.patch_variant=SSX3_VK_PATCH_COLOR,
+  .shader_viewport=&sv,.topology=VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP,
+  .cull_mode=VK_CULL_MODE_NONE,.front_face=VK_FRONT_FACE_COUNTER_CLOCKWISE,
+  .width=4,.height=4,.scissor_width=4,.scissor_height=4,
+  .viewport={0,0,4,4,0,1},.color_mask=15,.depth_enable=1,.depth_write=1,.depth_func=VK_COMPARE_OP_LESS_OR_EQUAL,
+  .blend_src=VK_BLEND_FACTOR_SRC_ALPHA,.blend_dst=VK_BLEND_FACTOR_ONE,.blend_equation=VK_BLEND_OP_ADD,
+  .address_u=VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,.address_v=VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+  .min_filter=VK_FILTER_LINEAR,.mag_filter=VK_FILTER_LINEAR,.mip_filter=VK_SAMPLER_MIPMAP_MODE_NEAREST,
+  .fragment_kind=SSX3_VK_FRAGMENT_PATCH_SURFACE,.alpha_compare=VK_COMPARE_OP_GREATER,.alpha_reference=1,
+  .defer_submit=1,.profile_view=0,.profile_sky=1
+ };
+ assert(!ssx3_vk_runtime_draw_batch_open(&context,&cache,&batch,&target));
+ assert(!ssx3_vk_runtime_draw_batch_append(&context,batch,&q));
+ pu.clip_rows[0][3]=0.001f;
+ assert(!ssx3_vk_runtime_draw_batch_append(&context,batch,&q));
+ q.profile_sky=0;q.fragment_kind=SSX3_VK_FRAGMENT_PATCH_SPECIAL;q.depth_write=0;q.blend_enable=1;
+ assert(!ssx3_vk_runtime_draw_batch_append(&context,batch,&q));
+ q.alpha_test=1;
+ assert(!ssx3_vk_runtime_draw_batch_append(&context,batch,&q));
+ q.profile_view=1;
+ assert(!ssx3_vk_runtime_draw_batch_append(&context,batch,&q));
+ assert(!ssx3_vk_runtime_draw_batch_submit(&context,batch));
+ assert(!ssx3_vk_runtime_draw_batch_wait(&context,batch));
+ unsigned ranges=0,total_ranges=0,trunc=0,missing=0,skipped=0;uint64_t inv=0;
+ ssx3_vk_runtime_draw_batch_fragment_stats_info(batch,&ranges,&total_ranges,&trunc,&missing,&skipped,&inv);
+ if(context.enabled_features.pipelineStatisticsQuery){
+  assert(ranges==4&&total_ranges==4&&trunc==0&&missing==0&&skipped==0&&inv>=16);
+ }else{
+  assert(ranges==0&&total_ranges==0&&skipped==0);
+ }
+ assert(!ssx3_vk_runtime_draw_batch_rearm(&context,batch));
+ assert(!ssx3_vk_runtime_draw_batch_submit(&context,batch));
+ assert(!ssx3_vk_runtime_draw_batch_wait(&context,batch));
+ ssx3_vk_runtime_draw_batch_fragment_stats_info(batch,&ranges,&total_ranges,&trunc,&missing,&skipped,&inv);
+ if(context.enabled_features.pipelineStatisticsQuery)
+  assert(ranges==4&&total_ranges==4&&trunc==0&&missing==0&&skipped==0&&inv>=16);
+ assert(!ssx3_vk_runtime_draw_batch_open(&context,&cache,&other,&target));
+ assert(!ssx3_vk_runtime_draw_batch_append(&context,other,&q));
+ assert(!ssx3_vk_runtime_draw_batch_submit(&context,other));
+ assert(!ssx3_vk_runtime_draw_batch_wait(&context,other));
+ ssx3_vk_runtime_draw_batch_fragment_stats_info(other,&ranges,&total_ranges,&trunc,&missing,&skipped,&inv);
+ if(context.enabled_features.pipelineStatisticsQuery)
+  assert(ranges==1&&total_ranges==1&&trunc==0&&missing==0&&skipped==0&&inv>=16);
+ assert(!ssx3_vk_runtime_draw_batch_close(&context,&other));
+ assert(!ssx3_vk_runtime_draw_batch_rearm(&context,batch));
+ assert(!ssx3_vk_runtime_draw_batch_submit(&context,batch));
+ enum ssx3_vk_status tail_st=ssx3_vk_runtime_draw_batch_stage_tail(&context,batch,&target,&q,1);
+ assert(!ssx3_vk_runtime_draw_batch_wait(&context,batch));
+ if(tail_st==SSX3_VK_OK){
+  assert(!ssx3_vk_runtime_draw_batch_select_tail(&context,batch));
+  assert(!ssx3_vk_runtime_draw_batch_submit(&context,batch));
+  assert(!ssx3_vk_runtime_draw_batch_wait(&context,batch));
+  ssx3_vk_runtime_draw_batch_fragment_stats_info(batch,&ranges,&total_ranges,&trunc,&missing,&skipped,&inv);
+  if(context.enabled_features.pipelineStatisticsQuery)assert(skipped==1&&ranges==0);
+ }
+ assert(!ssx3_vk_runtime_draw_batch_close(&context,&batch));
+ assert(!ssx3_vk_runtime_draw_batch_open(&context,&cache,&batch,&target));
+ for(unsigned i=0;i<SSX3_VK_FRAGMENT_STAT_SLOTS+3u;i++){
+  q.profile_view=i&1u;
+  assert(!ssx3_vk_runtime_draw_batch_append(&context,batch,&q));
+ }
+ assert(!ssx3_vk_runtime_draw_batch_submit(&context,batch));
+ assert(!ssx3_vk_runtime_draw_batch_wait(&context,batch));
+ ssx3_vk_runtime_draw_batch_fragment_stats_info(batch,&ranges,&total_ranges,&trunc,&missing,&skipped,&inv);
+ if(context.enabled_features.pipelineStatisticsQuery){
+  assert(ranges==SSX3_VK_FRAGMENT_STAT_SLOTS&&total_ranges==SSX3_VK_FRAGMENT_STAT_SLOTS+3u&&trunc==3u&&missing==0&&skipped==0&&inv>=16);
+ }
+ assert(!ssx3_vk_runtime_draw_batch_close(&context,&batch));
+ assert(!ssx3_vk_runtime_pipeline_cache_close(&context,&cache));
+ assert(!ssx3_vk_image_close(&context,&texture));
+ assert(!ssx3_vk_image_close(&context,&depth));
+ assert(!ssx3_vk_image_close(&context,&color));
+ assert(!context.child_count&&!context.memory_reserved_bytes&&!context.submission_in_use);
+ assert(!ssx3_vk_device_close(&context));
+ assert(!ssx3_vk_instance_close(&context));
+ set_profile_env("SSX3_PROFILE_FRAGMENTS",old_frag?saved_frag:NULL);
+ set_profile_env("SSX3_PROFILE_FRAGMENT_STRIDE",old_stride?saved_stride:NULL);
+ set_profile_env("SSX3_PROFILE_LIGHTING",old_light?saved_light:NULL);
+}
 static void check_render_versions(void)
 {
  struct ssx3_vk_context context={0};
  assert(ssx3_vk_instance_open(&context,0,NULL)==SSX3_VK_OK);
  assert(ssx3_vk_device_open(&context,VK_NULL_HANDLE)==SSX3_VK_OK);
+ if(!context.profile_fragments)assert(!context.enabled_features.pipelineStatisticsQuery);
  struct ssx3_vk_image image={0};struct ssx3_vk_transfer transfer={0};
  const VkImageUsageFlags usage=VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT|
   VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT;
@@ -1170,4 +1308,5 @@ static void check_render_versions(void)
  assert(!context.child_count&&!context.memory_reserved_bytes&&!context.submission_in_use);
  assert(ssx3_vk_device_close(&context)==SSX3_VK_OK);
  assert(ssx3_vk_instance_close(&context)==SSX3_VK_OK);
+ check_fragment_stats();
 }

@@ -215,6 +215,18 @@ enum ssx3_vk_status ssx3_vk_instance_open(struct ssx3_vk_context *c,uint32_t n,c
  const char *profile=getenv("SSX3_PROFILE_FRAMES");c->profiling_enabled=profile&&!strcmp(profile,"1");
  const char *groups=getenv("SSX3_PROFILE_DRAW_GROUPS");
  c->profile_draw_groups=c->profiling_enabled&&groups&&!strcmp(groups,"1");
+ const char *fragments=getenv("SSX3_PROFILE_FRAGMENTS");
+ c->profile_fragments=fragments&&!strcmp(fragments,"1");
+ c->profile_fragment_stride=1;
+ if(c->profile_fragments){
+  const char *stride=getenv("SSX3_PROFILE_FRAGMENT_STRIDE");
+  if(stride&&*stride&&strlen(stride)<=5&&strspn(stride,"0123456789")==strlen(stride)){
+   unsigned value=(unsigned)strtoul(stride,NULL,10);
+   if(value>=1u&&value<=10000u)c->profile_fragment_stride=value;
+  }
+ }
+ const char *lighting=getenv("SSX3_PROFILE_LIGHTING");
+ c->profile_lighting=lighting&&!strcmp(lighting,"1");
  c->original_self=c;c->creator=pthread_self();c->initialized=1;c->memory_budget_bytes=SSX3_VK_MEMORY_BUDGET;c->owner_cookie=(uintptr_t)cookie;
  uint32_t loader=0;VkResult r=vkEnumerateInstanceVersion(&loader);
  if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkEnumerateInstanceVersion",NULL);
@@ -348,6 +360,8 @@ enum ssx3_vk_status ssx3_vk_device_open(struct ssx3_vk_context *c,VkSurfaceKHR s
  c->enabled_features.largePoints=available_features.largePoints;
  c->enabled_features.textureCompressionBC=available_features.textureCompressionBC;
  c->enabled_features.samplerAnisotropy=available_features.samplerAnisotropy;
+ if(c->profile_fragments)
+  c->enabled_features.pipelineStatisticsQuery=available_features.pipelineStatisticsQuery;
  float priority=1.0f;VkDeviceQueueCreateInfo queue={.sType=VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,.queueFamilyIndex=c->queue_family,.queueCount=1,.pQueuePriorities=&priority};
  VkDeviceCreateInfo info={.sType=VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,.pNext=use_dynamic?(void *)&dynamic:surface?(void *)&maintenance:NULL,.queueCreateInfoCount=1,.pQueueCreateInfos=&queue,.enabledExtensionCount=enabled_count,.ppEnabledExtensionNames=enabled,.pEnabledFeatures=&c->enabled_features};
  VkDevice device=VK_NULL_HANDLE;r=vkCreateDevice(c->physical,&info,NULL,&device);if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkCreateDevice",NULL);
@@ -743,7 +757,7 @@ enum ssx3_vk_status ssx3_vk_device_close(struct ssx3_vk_context *c){
   fprintf(stderr,"NATIVE_VULKAN_RESOURCES peak_reserved_bytes=%llu budget_bytes=%llu reserve_refusals=%llu geometry_arena_fallbacks=%llu uniform_arena_fallbacks=%llu\n",(unsigned long long)c->memory_peak_reserved_bytes,(unsigned long long)c->memory_budget_bytes,(unsigned long long)c->memory_reservation_refusals,(unsigned long long)c->geometry_arena_fallbacks,(unsigned long long)c->uniform_arena_fallbacks);
   vkDestroyDevice(c->device,NULL);c->device=VK_NULL_HANDLE;c->queue=VK_NULL_HANDLE;
  }
- c->wsi=0;c->swapchain_maintenance_ext=0;c->create_render_pass2=NULL;c->depth_resolve_modes=0;c->stencil_resolve_modes=0;c->msaa_mask=0;c->msaa_mask_known=0;return SSX3_VK_OK;
+ c->wsi=0;c->swapchain_maintenance_ext=0;c->create_render_pass2=NULL;c->depth_resolve_modes=0;c->stencil_resolve_modes=0;c->msaa_mask=0;c->msaa_mask_known=0;c->fragment_stat_sequence=0;c->fragment_stat_unavailable_logged=0;return SSX3_VK_OK;
 }
 enum ssx3_vk_status ssx3_vk_instance_close(struct ssx3_vk_context *c){
  if(c&&!c->original_self&&!c->owner_cookie&&!c->initialized&&!c->instance&&!c->physical&&!c->device&&!c->queue&&!c->command_pool&&!c->command&&!c->fence&&!c->child_count&&!c->memory_reserved_bytes&&!c->submission_in_use){

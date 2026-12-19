@@ -108,6 +108,7 @@ int ssx3_renderer_submit_patch(struct ssx3_renderer *r,
  q.indices=geometry.indices;q.index_count=strip->index_count;
  q.vertex_layout=SSX3_VK_VERTEX_PATCH;q.patch_uniforms=&u;q.shader_viewport=&viewport;
  q.topology=VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
+ q.profile_sky=command->is_sky;
  int outside=!r->graphics->frame_candidate&&r->graphics->color_target==r->default_color_target&&
   ssx3_patch_outside_view(geometry.bounds,&q);
  if(ssx3_frame_profile_enabled())q.scenery_id=profile_strip(r,command,&q,outside);

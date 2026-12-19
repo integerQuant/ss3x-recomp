@@ -101,7 +101,10 @@ int ssx3_native_gameplay_draw_sky_camera(struct ssx3_native_gameplay_state *g,st
  struct ssx3_patch_model_request request={.object=&s->object->draw,
   .bindings=model->bindings,.binding_count=model->binding_count,
   .transform=transform,.blend=1.0f,.flags=0x5420};
+ unsigned previous_sky=r->profile_sky;
+ r->profile_sky=1;
  int submitted=ssx3_renderer_submit_patch_model(r,world,&request);
+ r->profile_sky=previous_sky;
  r->current_draw_state=previous;
  if(!submitted){s->draw_error=r->native_error?r->native_error:EIO;return s->draw_error;}
  return 0;

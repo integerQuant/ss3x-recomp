@@ -171,6 +171,7 @@ int ssx3_renderer_produce_patch(struct ssx3_renderer *r,
   command->object_key=object->grid_owner?object->grid_owner->key:0;
   command->group_index=(uint32_t)request->group_index;
   command->sort_mode=state->sort_mode;
+  command->is_sky=r->profile_sky!=0;
   if(!ssx3_renderer_queue_patch(r,&r->owner->commands,command))goto failed;
   state=r->current_draw_state;
   state->sort_mode=(state->sort_mode&0xfcffffffu)|((priority&3u)<<24);

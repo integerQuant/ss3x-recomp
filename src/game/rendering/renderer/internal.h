@@ -328,6 +328,7 @@ struct ssx3_renderer {
     const float *camera_matrix;
     struct ssx3_renderer_view views[8];
     uint32_t view_count, current_view;
+    uint32_t profile_view, profile_sky;
     uint32_t matrix_previous;
     unsigned matrix_dirty;
     int32_t warp_enabled;

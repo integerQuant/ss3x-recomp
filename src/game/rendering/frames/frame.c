@@ -1,6 +1,7 @@
 #include "rendering/frames/frame.h"
 #include "platform/common/frame_profile.h"
 #include "rendering/startup/graphics_owner.h"
+#include "scene/lighting/pipeline.h"
 #include "services/numeric/renderer_numeric.h"
 #include "rendering/textures/texture_table.h"
 #include <stdatomic.h>
@@ -142,9 +143,15 @@ static void renderer_frame_run(struct ssx3_renderer *r,struct ssx3_command_banks
 
 static void submit_frame(struct ssx3_renderer *r,struct ssx3_command_banks *banks,int extra)
 {
- if(!ssx3_frame_profile_enabled()){renderer_frame_run(r,banks,NULL,extra);return;}
+ if(!ssx3_frame_profile_enabled()){
+  uint32_t before=r->frame_sequence;
+  renderer_frame_run(r,banks,NULL,extra);
+  ssx3_scene_light_profile_report(before);
+  return;
+ }
  struct renderer_profile profile={.valid=3};profile.start=profile.last=ssx3_frame_profile_now();
  uint32_t before=r->frame_sequence;renderer_frame_run(r,banks,&profile,extra);renderer_profile_stage(&profile,11);
+ ssx3_scene_light_profile_report(before);
  ssx3_graphics_profile_snapshot(r->graphics,r,before);
  ssx3_frame_profile_log("NATIVE_RENDERER_FRAME renderer=%llu cycle_before=%u cycle_after=%u frame_number=%d source_frame=%d extra=%d start_ns=%llu monotonic_ns=%llu wall_ns=%llu cpu_ns=%llu clock_valid=%u result=%d prepare_ns=%llu lock_ns=%llu tail_ns=%llu present_ns=%llu capture_ns=%llu clear_ns=%llu sort_ns=%llu early_ns=%llu flush_ns=%llu reap_ns=%llu unlock_ns=%llu prepare_cpu_ns=%llu lock_cpu_ns=%llu tail_cpu_ns=%llu present_cpu_ns=%llu capture_cpu_ns=%llu clear_cpu_ns=%llu sort_cpu_ns=%llu early_cpu_ns=%llu flush_cpu_ns=%llu reap_cpu_ns=%llu unlock_cpu_ns=%llu\n",
   (unsigned long long)(uintptr_t)r,before,r->frame_sequence,r->frame_number,r->source_frame_number,extra,(unsigned long long)profile.start.wall_ns,(unsigned long long)profile.last.wall_ns,
