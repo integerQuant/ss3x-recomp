@@ -1378,12 +1378,16 @@ static void check_lighting_variants(void)
  bad=base;bad.fragment_variant=SSX3_VK_FRAG_VARIANT_EXACT_NO_DEPTH;bad.depth_write=0;bad.depth_func=VK_COMPARE_OP_ALWAYS;bad.measure_visibility=1;assert(!ssx3_vk_runtime_draw_request_supported(&bad));
  bad=base;bad.fragment_variant=SSX3_VK_FRAG_VARIANT_EXACT_NO_DEPTH;bad.depth_write=0;bad.depth_func=VK_COMPARE_OP_ALWAYS;bad.fragment_kind=SSX3_VK_FRAGMENT_PATCH_DETAIL;assert(!ssx3_vk_runtime_draw_request_supported(&bad));
  bad=base;bad.shading_rate=SSX3_VK_SHADING_RATE_2X2;assert(!ssx3_vk_runtime_draw_request_supported(&bad));
+ bad=base;bad.fragment_variant=SSX3_VK_FRAG_VARIANT_EXACT_NO_ALPHA;bad.shading_rate=SSX3_VK_SHADING_RATE_2X2;assert(!ssx3_vk_runtime_draw_request_supported(&bad));
  struct ssx3_vk_runtime_draw_request beam=base;
  beam.fragment_kind=SSX3_VK_FRAGMENT_PATCH_SPECIAL;beam.beam_classified=1;
  beam.blend_enable=1;beam.blend_src=VK_BLEND_FACTOR_SRC_ALPHA;beam.blend_dst=VK_BLEND_FACTOR_ONE;beam.blend_equation=VK_BLEND_OP_ADD;
  beam.color_mask=7;beam.depth_enable=1;beam.depth_write=0;beam.depth_func=VK_COMPARE_OP_LESS_OR_EQUAL;
  beam.fragment_variant=SSX3_VK_FRAG_VARIANT_BEAM_DEPTH_NO_ALPHA;
  assert(ssx3_vk_runtime_draw_request_supported(&beam));
+ bad=beam;bad.shading_rate=SSX3_VK_SHADING_RATE_2X1;assert(!ssx3_vk_runtime_draw_request_supported(&bad));
+ bad=beam;bad.shading_rate=SSX3_VK_SHADING_RATE_1X2;assert(!ssx3_vk_runtime_draw_request_supported(&bad));
+ bad=beam;bad.shading_rate=SSX3_VK_SHADING_RATE_2X2;assert(ssx3_vk_runtime_draw_request_supported(&bad));
  bad=beam;bad.beam_classified=0;assert(!ssx3_vk_runtime_draw_request_supported(&bad));
  bad=beam;bad.cull_mode=VK_CULL_MODE_BACK_BIT;assert(!ssx3_vk_runtime_draw_request_supported(&bad));
  bad=beam;bad.color_mask=3;assert(!ssx3_vk_runtime_draw_request_supported(&bad));
@@ -1392,6 +1396,8 @@ static void check_lighting_variants(void)
  bad=beam;bad.profile_view=2;assert(!ssx3_vk_runtime_draw_request_supported(&bad));
  bad=beam;bad.fragment_variant=SSX3_VK_FRAG_VARIANT_BEAM_DEPTH_ALPHA;assert(!ssx3_vk_runtime_draw_request_supported(&bad));
  bad.alpha_test=1;assert(ssx3_vk_runtime_draw_request_supported(&bad));
+ bad.shading_rate=SSX3_VK_SHADING_RATE_2X2;assert(ssx3_vk_runtime_draw_request_supported(&bad));
+ assert(c.single_sample_shading_rate_mask&1u);
  struct ssx3_vk_runtime_pipeline_cache *cache=NULL;
  assert(!ssx3_vk_runtime_programs_prepare(&c,&cache));
  const unsigned char bg[4]={37,81,149,211};
@@ -1447,6 +1453,26 @@ static void check_lighting_variants(void)
    fprintf(stderr,"NATIVE_LIGHTING_VARIANT_TEST mode=%u ref_inv=%llu cand_inv=%llu\n",mode,(unsigned long long)ref_inv,(unsigned long long)cand_inv);
    if(!mode)assert(cand_inv<ref_inv);
    else assert(cand_inv<=ref_inv);
+  }
+  if(c.fragment_shading_rate_enabled&&(c.single_sample_shading_rate_mask&(1u<<SSX3_VK_SHADING_RATE_2X2))){
+   assert(!ssx3_vk_images_clear(&c,&tr,&cand_c,&cand_d,bg,0.25f,0x33));assert(!ssx3_vk_transfer_close(&c,&tr));
+   run_variant_draw(&c,&cache,&cand_c,&cand_d,&tex,NULL,&depth_setup,cand_rgba,cand_depth_bytes,BYTES);
+   struct ssx3_vk_runtime_draw_request bv=bc;
+   bv.shading_rate=SSX3_VK_SHADING_RATE_2X2;
+   uint64_t vrs_inv=run_variant_draw(&c,&cache,&cand_c,&cand_d,&tex,NULL,&bv,cand_rgba,cand_depth_bytes,BYTES);
+   assert(!memcmp(ref_depth_bytes,cand_depth_bytes,BYTES));
+   for(unsigned y=0;y<H;y++)for(unsigned x=0;x<W/2u;x++){
+    size_t off=((size_t)y*W+x)*4u;
+    assert(!memcmp(ref_rgba+off,cand_rgba+off,4u));
+   }
+   for(unsigned y=0;y<H;y++)for(unsigned x=0;x<W;x++){
+    size_t off=((size_t)y*W+x)*4u;
+    assert(cand_rgba[off+3]==ref_rgba[off+3]);
+   }
+   if(c.enabled_features.pipelineStatisticsQuery){
+    fprintf(stderr,"NATIVE_LIGHTING_VRS_TEST mode=%u inv_1x1=%llu inv_2x2=%llu\n",mode,(unsigned long long)cand_inv,(unsigned long long)vrs_inv);
+    assert(vrs_inv<cand_inv);
+   }
   }
  }
  assert(!ssx3_vk_runtime_pipeline_cache_close(&c,&cache));

@@ -316,7 +316,7 @@ enum ssx3_vk_status ssx3_vk_device_open(struct ssx3_vk_context *c,VkSurfaceKHR s
  unsigned resolve_available=driver_core||(extension(extensions,extension_count,VK_KHR_CREATE_RENDERPASS_2_EXTENSION_NAME)&&extension(extensions,extension_count,VK_KHR_DEPTH_STENCIL_RESOLVE_EXTENSION_NAME));
  VkPhysicalDeviceDepthStencilResolveProperties resolve_props={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEPTH_STENCIL_RESOLVE_PROPERTIES};
  if(resolve_available){VkPhysicalDeviceProperties2 rp={.sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,.pNext=&resolve_props};vkGetPhysicalDeviceProperties2(c->physical,&rp);}
- const char *enabled[8];uint32_t enabled_count=0;
+ const char *enabled[12];uint32_t enabled_count=0;
 #ifdef __linux__
  unsigned export_ready=0;
  if(surface&&extension(extensions,extension_count,VK_KHR_EXTERNAL_SEMAPHORE_FD_EXTENSION_NAME)){
@@ -350,7 +350,59 @@ enum ssx3_vk_status ssx3_vk_device_open(struct ssx3_vk_context *c,VkSurfaceKHR s
    blend=(VkPhysicalDeviceExtendedDynamicState3FeaturesEXT){
     .sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_3_FEATURES_EXT,
     .extendedDynamicState3ColorBlendEnable=VK_TRUE,.extendedDynamicState3ColorBlendEquation=VK_TRUE,
-    .extendedDynamicState3ColorWriteMask=VK_TRUE,.pNext=surface?&maintenance:NULL};
+    .extendedDynamicState3ColorWriteMask=VK_TRUE};
+  }
+ }
+ unsigned use_fsr=0;
+ uint32_t single_sample_rates=1u;
+ VkPhysicalDeviceFragmentShadingRateFeaturesKHR fsr_enable={
+  .sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADING_RATE_FEATURES_KHR
+ };
+ if((driver_core||resolve_available)&&
+    extension(extensions,extension_count,VK_KHR_FRAGMENT_SHADING_RATE_EXTENSION_NAME)){
+  VkPhysicalDeviceFragmentShadingRateFeaturesKHR fsr_feat={
+   .sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADING_RATE_FEATURES_KHR
+  };
+  VkPhysicalDeviceFeatures2 fsr_query={
+   .sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,.pNext=&fsr_feat
+  };
+  vkGetPhysicalDeviceFeatures2(c->physical,&fsr_query);
+  PFN_vkGetPhysicalDeviceFragmentShadingRatesKHR get_fsr=
+   (PFN_vkGetPhysicalDeviceFragmentShadingRatesKHR)vkGetInstanceProcAddr(
+    c->instance,"vkGetPhysicalDeviceFragmentShadingRatesKHR");
+  if(fsr_feat.pipelineFragmentShadingRate&&get_fsr){
+   uint32_t rate_count=0;
+   VkPhysicalDeviceFragmentShadingRateKHR rates[64];
+   VkResult fr=VK_INCOMPLETE;
+   for(unsigned retry=0;retry<4u;retry++){
+    rate_count=0;
+    fr=get_fsr(c->physical,&rate_count,NULL);
+    if(fr!=VK_SUCCESS||!rate_count)break;
+    if(rate_count>64u)rate_count=64u;
+    for(uint32_t i=0;i<rate_count;i++)
+     rates[i]=(VkPhysicalDeviceFragmentShadingRateKHR){
+      .sType=VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADING_RATE_KHR
+     };
+    fr=get_fsr(c->physical,&rate_count,rates);
+    if(fr!=VK_INCOMPLETE)break;
+   }
+   if(fr==VK_SUCCESS||fr==VK_INCOMPLETE){
+    uint32_t mask=1u;
+    for(uint32_t i=0;i<rate_count;i++){
+     if(!(rates[i].sampleCounts&VK_SAMPLE_COUNT_1_BIT))continue;
+     uint32_t w=rates[i].fragmentSize.width,h=rates[i].fragmentSize.height;
+     if(w==1u&&h==1u)mask|=1u<<0;
+     else if(w==2u&&h==1u)mask|=1u<<1;
+     else if(w==1u&&h==2u)mask|=1u<<2;
+     else if(w==2u&&h==2u)mask|=1u<<3;
+    }
+    if(mask&(1u<<3)){
+     use_fsr=1u;
+     single_sample_rates=mask;
+     enabled[enabled_count++]=VK_KHR_FRAGMENT_SHADING_RATE_EXTENSION_NAME;
+     fsr_enable.pipelineFragmentShadingRate=VK_TRUE;
+    }
+   }
   }
  }
  free(extensions);vkGetPhysicalDeviceMemoryProperties(c->physical,&c->memory);
@@ -362,10 +414,16 @@ enum ssx3_vk_status ssx3_vk_device_open(struct ssx3_vk_context *c,VkSurfaceKHR s
  c->enabled_features.samplerAnisotropy=available_features.samplerAnisotropy;
  if(c->profile_fragments)
   c->enabled_features.pipelineStatisticsQuery=available_features.pipelineStatisticsQuery;
+ void *device_pnext=NULL;
+ if(surface){maintenance.pNext=device_pnext;device_pnext=&maintenance;}
+ if(use_dynamic){blend.pNext=device_pnext;device_pnext=&dynamic;}
+ if(use_fsr){fsr_enable.pNext=device_pnext;device_pnext=&fsr_enable;}
  float priority=1.0f;VkDeviceQueueCreateInfo queue={.sType=VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,.queueFamilyIndex=c->queue_family,.queueCount=1,.pQueuePriorities=&priority};
- VkDeviceCreateInfo info={.sType=VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,.pNext=use_dynamic?(void *)&dynamic:surface?(void *)&maintenance:NULL,.queueCreateInfoCount=1,.pQueueCreateInfos=&queue,.enabledExtensionCount=enabled_count,.ppEnabledExtensionNames=enabled,.pEnabledFeatures=&c->enabled_features};
+ VkDeviceCreateInfo info={.sType=VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,.pNext=device_pnext,.queueCreateInfoCount=1,.pQueueCreateInfos=&queue,.enabledExtensionCount=enabled_count,.ppEnabledExtensionNames=enabled,.pEnabledFeatures=&c->enabled_features};
  VkDevice device=VK_NULL_HANDLE;r=vkCreateDevice(c->physical,&info,NULL,&device);if(r!=VK_SUCCESS)return ssx3_vk_native_error(c,r,"vkCreateDevice",NULL);
  c->device=device;c->capture_fd=-1;
+ c->fragment_shading_rate_enabled=use_fsr;
+ c->single_sample_shading_rate_mask=single_sample_rates;
 #ifdef __linux__
  c->draw_fd=-1;
  if(export_ready){

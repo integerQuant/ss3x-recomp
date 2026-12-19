@@ -75,6 +75,7 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] SD48 — Scope the [lighting rewrite](presentation/Lighting%20modernization.md) and define performance and image checks.
 - [x] SD49 — Implement Stage 1 [fragment invocation and CPU lighting profiling](presentation/Lighting%20modernization.md#1-measure-work-by-material-and-state-implemented), verify offscreen pool lifecycle/truncation/secondary skipping and measure Linux Snow Jam under 2× SSAA and AA off.
 - [x] SD50 — Implement Stage 2 [forward shader specialization and opt-in beam depth experiment](presentation/Lighting%20modernization.md#2-specialize-the-existing-forward-renderer-implemented) with generation-bound beam classification, `SSX3_LIGHTING_MODE` override and fallback reporting. Offscreen exact/beam checks and 3-pair Linux 2× SSAA Snow Jam runs passed (reference default preserved pending explicit visual review of approximate beam depth).
+- [x] SD51 — Implement Stage 3 optional [pipeline fragment shading rate (`2 × 2` VRS on 2× SSAA)](presentation/Lighting%20modernization.md#3-try-coarse-shading-before-a-separate-light-buffer-implemented-experimental) with `SSX3_LIGHTING_MODE=beam_rate_alpha_off` / `beam_rate`, capability query and fallback reporting. Invocations dropped ~74% further on beams (-20% total at gates), while desktop RX 9060 XT GPU time changed only `-0.010 ms` (kept experimental/opt-in per qualification bar; ready for Deck evaluation).
 
 ## Native installation
 

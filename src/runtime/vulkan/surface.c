@@ -1559,6 +1559,7 @@ enum ssx3_vk_status ssx3_gpu_gl_surface_native_image(ssx3_gpu_gl_surface *s, ssx
         break;
     case SSX3_IMAGE_PROGRAMS_PREPARE:
         status=ssx3_vk_runtime_programs_prepare(s->vk,&s->runtime_pipeline_cache);
+        if(!status)q->single_sample_shading_rate_mask=s->vk->single_sample_shading_rate_mask;
         break;
     case SSX3_IMAGE_UPDATE_LEVEL:
         status=ssx3_native_texture_update_level(*q->texture_slot,q->level,q->upload_levels);

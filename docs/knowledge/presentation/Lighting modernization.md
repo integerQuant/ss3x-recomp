@@ -269,11 +269,11 @@ footage.
   (`frag=5`, `0.453 ms` = 35.1% of racing GPU) and opaque/cutout surface
   (`frag=15`, `1.184 ms` = 53.8% of gate GPU) are now the largest GPU targets.
 
-### 3. Try coarse shading before a separate light buffer
+### 3. Try coarse shading before a separate light buffer (implemented, experimental)
 
 The Linux device inventory reports pipeline fragment shading rates of 1 × 1,
-2 × 1, 1 × 2 and 2 × 2 for single-sample rendering. The port does not
-currently enable this feature. Check the [available rate and sample count pairs](https://docs.vulkan.org/refpages/latest/refpages/source/vkGetPhysicalDeviceFragmentShadingRatesKHR.html)
+2 × 1, 1 × 2 and 2 × 2 for single-sample rendering. Check the
+[available rate and sample count pairs](https://docs.vulkan.org/refpages/latest/refpages/source/vkGetPhysicalDeviceFragmentShadingRatesKHR.html)
 for each device. Enable [pipeline fragment shading rate](https://docs.vulkan.org/refpages/latest/refpages/source/VK_KHR_fragment_shading_rate.html)
 only where supported. Use a static pipeline rate with both combiners set to
 keep the pipeline value. Preserve 1 × 1 everywhere else.
@@ -286,6 +286,50 @@ output may also share a depth value or [restrict the effective rate](https://doc
 Keep the rounded reference at 1 × 1. Check actual invocation counts.
 A fourfold reduction in ideal shading sites cannot be applied to blending,
 bandwidth or total GPU time.
+
+#### Stage 3 implementation and Linux measurements (SD51)
+
+Optional `VK_KHR_fragment_shading_rate` (`pipelineFragmentShadingRate`) is
+queried and enabled only when the device reports a single-sample `2 × 2` pair
+via `vkGetPhysicalDeviceFragmentShadingRatesKHR` in
+[device.c](../../../src/runtime/vulkan/device.c). Static `2 × 2` pipelines with
+`{KEEP, KEEP}` combiners are pre-warmed and admitted only for `BEAM_DEPTH_*`
+variants on single-sample depth targets in
+[runtime_draw.c](../../../src/runtime/vulkan/runtime_draw.c). In
+[graphics_owner.c](../../../src/game/rendering/startup/graphics_owner.c),
+`SSX3_LIGHTING_MODE=beam_rate_alpha_off` (2 × 2 on alpha-off beams, 1 × 1 on
+alpha-on beams) and `SSX3_LIGHTING_MODE=beam_rate` (2 × 2 on both) gate 2 × 2
+strictly on `SSX3_HOST_AA_SSAA_2X` plus device capability, logging `rate_2x2`,
+`fb_vrs_unsupported` and `fb_not_ssaa` in `NATIVE_LIGHTING_VARIANTS`.
+
+- **Offscreen Vulkan verification (`stage3-render-versions-1`):** Passed
+  (`NATIVE_RENDER_VERSIONS_PASS`). Both `BEAM_DEPTH_NO_ALPHA` and
+  `BEAM_DEPTH_ALPHA` at `2 × 2` preserved stored depth/stencil, destination
+  alpha and occluded-half color bit-for-bit while cutting fragment invocations
+  from `128` (`1 × 1` Early-Z) to `36` (`2 × 2` VRS, -71.9% vs Early-Z, -85.9%
+  vs reference `256`). Admission checks rejected `2 × 2` on reference/exact
+  variants and rejected `2 × 1` / `1 × 2`.
+- **2× SSAA fragment invocations (Snow Jam, 1080p):** On top of Stage 2
+  `beam_depth`, `beam_rate` cut `beam_alpha_off` from `0.468 → 0.119` frames
+  (-74.6%, -84.2% vs reference) and `beam_alpha_on` from `0.533 → 0.138` frames
+  (-74.1%, -85.0% vs reference) in `gates_1_3s`, dropping total frame
+  invocations from `6.511 → 5.773` frames (-11.3% vs `beam_depth`, -20.0% vs
+  reference). In `briefing_7_11s`, `beam_alpha_on` dropped `1.647 → 0.439`
+  frames (-73.3%) and total invocations dropped `6.568 → 5.321` (-19.0%). The
+  1080p AA-off control rejected all `2 × 2` requests (`rate_2x2=0`,
+  `fb_not_ssaa=74546`), and zero patch pipelines compiled during play.
+- **Draw-group GPU time & 3-pair alternating timing (RX 9060 XT / RADV GFX1200):**
+  Isolated `frag=21` GPU time moved from `0.145 → 0.135 ms` (-0.010 ms) at
+  gates, `0.131 → 0.121 ms` (-0.010 ms) at lineup and `0.156 → 0.143 ms`
+  (-0.013 ms) at briefing. Across 3 alternating uncapped 2× SSAA pairs,
+  `beam_depth` again beat `reference` cleanly (`+16.74 FPS`, `GPU0 -0.364 ms`
+  at gates; `+14.22 FPS`, `GPU0 -0.260 ms` at lineup), while `beam_rate` vs
+  `beam_depth` stayed within noise (`GPU0 -0.007 ms` at gates, `+0.007 ms` at
+  lineup). Full-resolution depth/blend ROP work dominates the remaining
+  `0.14 ms` beam cost on desktop RADV, so `beam_rate` remains **experimental /
+  opt-in** on desktop (kept available for Steam Deck evaluation where shader
+  fill-rate is tighter). Stage 4 projection scissor bounds (`frag=5`, `0.453 ms`
+  / 35.1% of racing GPU) is now the highest-leverage next GPU optimization.
 
 ### 4. Reduce repeated scenery work where measurements justify it
 

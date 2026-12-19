@@ -89,6 +89,8 @@ struct ssx3_vk_context {
  PFN_vkCreateRenderPass2 create_render_pass2;
  VkResolveModeFlags depth_resolve_modes,stencil_resolve_modes;
  uint32_t msaa_mask;unsigned msaa_mask_known;
+ unsigned fragment_shading_rate_enabled;
+ uint32_t single_sample_shading_rate_mask;
  struct ssx3_vk_runtime_pipeline_cache *runtime_caches;
  unsigned fence_spin_us;
  uint64_t fence_spin_ready,fence_spin_fallback;

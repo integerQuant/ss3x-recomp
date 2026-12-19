@@ -17,15 +17,17 @@ downloaded files against v0.3.4. Use a release tag when packaging.
 ## Rendering performance
 
 The [lighting modernization](knowledge/presentation/Lighting%20modernization.md)
-Stage 1 profiling (SD49) and Stage 2 forward shader specialization plus opt-in
-beam depth experiment (SD50) are implemented and measured on Linux Snow Jam.
+Stages 1–3 (SD49–SD51) are implemented and measured on Linux Snow Jam.
 `SSX3_LIGHTING_MODE=beam_depth` cut Snow Jam gate `frag=21` GPU time by 71.9%
-(`0.516 → 0.145 ms`) and main GPU batch time by `-0.377 ms` (`+17.04 FPS` at
-2× SSAA) across 3 alternating pairs while keeping the reference renderer as
-default pending explicit owner visual review of matched stills and moving
-footage. Next checkpoints: matched visual review of `beam_depth`, Stage 3
-optional `VK_KHR_fragment_shading_rate` (`2 × 2` on 2× SSAA, noting remaining
-gate beam budget is now `0.145 ms` on desktop RADV), and Stage 4 conservative
+(`0.516 → 0.145 ms`) and main GPU batch time by `-0.364..-0.377 ms`
+(`+16.7..+17.0 FPS` at 2× SSAA) across alternating pairs while keeping the
+reference renderer as default pending explicit owner visual review of matched
+stills and moving footage. Stage 3 (`SSX3_LIGHTING_MODE=beam_rate`, `2 × 2`
+pipeline fragment shading rate on 2× SSAA) cut beam invocations ~74% further
+(-20% total at gates) with clean AA-off fallback, but saved only `-0.010 ms` on
+desktop RX 9060 XT (remaining `0.14 ms` is full-resolution depth/blend ROP
+bound), so it stays experimental/opt-in pending Steam Deck measurement. Next
+checkpoints: matched visual review of `beam_depth` and Stage 4 conservative
 projection scissor bounds for racing (`terrain_projected` is `0.453 ms` / 35.1%
 of racing GPU). Preserve the reference path and current batch boundary. A
 separate earlier submission caused a GPU memory fault and was withdrawn. For [uncapped gameplay](knowledge/presentation/Frame%20pacing.md#uncapped-gameplay)
