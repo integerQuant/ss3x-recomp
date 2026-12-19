@@ -82,6 +82,21 @@ for _family, _arity in (('surface',1),('surface_blend',1),('detail',2),('reflect
         SHADERS += ((_source, 'frag', _symbol),)
         SHADER_DEFINES[_symbol] = ['SSX3_NATIVE_PATCH_DISABLED=' + str(_disabled)]
         SHADER_ARTIFACT_NAMES[_symbol] = _source + '.disabled' + str(_disabled)
+for _family in ('surface','surface_blend','detail','reflection',
+                'detail_blend','reflection_blend','special'):
+    _source = 'patch_' + _family + '.frag'
+    _symbol = 'ssx3_vk_native_patch_' + _family + '_frag_no_alpha_spv'
+    SHADERS += ((_source, 'frag', _symbol),)
+    SHADER_DEFINES[_symbol] = ['SSX3_NATIVE_NO_ALPHA_TEST=1']
+    SHADER_ARTIFACT_NAMES[_symbol] = _source + '.no_alpha'
+for _family in ('surface','special'):
+    _source = 'patch_' + _family + '.frag'
+    for _suffix, _defs in (('no_depth', ['SSX3_NATIVE_NO_FRAG_DEPTH=1']),
+                           ('no_alpha_no_depth', ['SSX3_NATIVE_NO_ALPHA_TEST=1', 'SSX3_NATIVE_NO_FRAG_DEPTH=1'])):
+        _symbol = 'ssx3_vk_native_patch_' + _family + '_frag_' + _suffix + '_spv'
+        SHADERS += ((_source, 'frag', _symbol),)
+        SHADER_DEFINES[_symbol] = _defs
+        SHADER_ARTIFACT_NAMES[_symbol] = _source + '.' + _suffix
 SHADER_INCLUDES = ('mesh_material.glsl', 'glyph_common.glsl', 'alpha_test.glsl', 'fxaa_reference.glsl', 'smaa_reference.glsl',
                    'vertex_numeric.glsl', 'fog.glsl', 'fog_fragment.glsl')
 

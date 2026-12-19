@@ -74,6 +74,7 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] SD47 — Identify [Snow Jam lighting and overdraw](presentation/Frame%20pacing.md#snow-jam-gate-lighting-and-scenery-clipping), clip offscreen scenery and measure uncapped SSAA.
 - [x] SD48 — Scope the [lighting rewrite](presentation/Lighting%20modernization.md) and define performance and image checks.
 - [x] SD49 — Implement Stage 1 [fragment invocation and CPU lighting profiling](presentation/Lighting%20modernization.md#1-measure-work-by-material-and-state-implemented), verify offscreen pool lifecycle/truncation/secondary skipping and measure Linux Snow Jam under 2× SSAA and AA off.
+- [x] SD50 — Implement Stage 2 [forward shader specialization and opt-in beam depth experiment](presentation/Lighting%20modernization.md#2-specialize-the-existing-forward-renderer-implemented) with generation-bound beam classification, `SSX3_LIGHTING_MODE` override and fallback reporting. Offscreen exact/beam checks and 3-pair Linux 2× SSAA Snow Jam runs passed (reference default preserved pending explicit visual review of approximate beam depth).
 
 ## Native installation
 

@@ -175,7 +175,7 @@ Key findings guiding Stage 2 and Stage 4:
   invocations matched SSAA across windows (7.333 frames at gates, 6.427 at
   lineup, 5.018 in racing; `beam_alpha_off` 0.758, `beam_alpha_on` 0.915).
 
-### 2. Specialize the existing forward renderer
+### 2. Specialize the existing forward renderer (implemented)
 
 Select an immutable variant when the [draw request](../../../src/game/scene/patches/draw.c)
 has its final material, raster state and target. Carry the choice through
@@ -209,6 +209,65 @@ time. The special material flag alone is insufficient. Reject unknown
 geometry, disabled stages, warps without coverage evidence, unsupported
 views, offscreen passes and MSAA. Never key behavior on a course, texture
 slot or camera time.
+
+#### Stage 2 implementation and Linux measurements (SD50)
+
+The Stage 2 pipeline and developer override (`SSX3_LIGHTING_MODE=reference`
+default, `exact`, `beam_depth_alpha_off`, `beam_depth`) are implemented across
+[fog_fragment.glsl](../../../src/runtime/shaders/vulkan/fog_fragment.glsl),
+[vulkan_shaders.py](../../../scripts/vulkan_shaders.py) (11 new specialized
+patch SPIR-V modules), [runtime_draw.c](../../../src/runtime/vulkan/runtime_draw.c),
+[model_asset.c](../../../src/game/scene/patches/model_asset.c),
+[draw.c](../../../src/game/scene/patches/draw.c) and
+[graphics_owner.c](../../../src/game/rendering/startup/graphics_owner.c).
+Per-variant usage and fallback reasons are reported via
+`NATIVE_LIGHTING_VARIANTS`, and `NATIVE_FRAGMENT_STAT` records `variant` and
+`rate`. The reference renderer remains the default; approximate beam-depth
+paths stay opt-in pending explicit visual review of matched stills and moving
+footage.
+
+- **Offscreen Vulkan verification (`stage2-render-versions-3`):** All five
+  exact cases (`EXACT_NO_ALPHA` surface/detail, `EXACT_NO_DEPTH` surface,
+  `EXACT_NO_ALPHA_NO_DEPTH` surface/special) matched the reference bit-for-bit
+  in both RGBA color and logical D24S8 depth/stencil. Both `BEAM_DEPTH_NO_ALPHA`
+  and `BEAM_DEPTH_ALPHA` matched stored depth/stencil and cut occluded
+  invocations from `256` to `128` (-50.0%). Classifier unit checks covered
+  paired 8-sided frustums, 1/16-scaled and transposed UVs, generation-bound
+  invalidation and single-shell rejection; admission checks verified rejection
+  of missing depth targets, disabled stages, MSAA, non-1×1 rates and invalid
+  raster states.
+- **2× SSAA fragment invocations (Snow Jam, 1080p, 90 Hz, Max terrain, 16× aniso):**
+  All 12 gate beams classified (`v4=2.0`, `v5=10.0`, zero false fallbacks),
+  single-shell racing `PATCH_SPECIAL` objects cleanly fell back
+  (`fb_unknown_geom=4475`), 2× MSAA rejected all beam draws
+  (`fb_target_msaa=69386`), sky retained `EXACT_NO_ALPHA` because `stencil=1`,
+  and zero specialized pipelines compiled during play. In `gates_1_3s`,
+  `beam_alpha_off` dropped `0.753 → 0.470` frames (-37.6%) and `beam_alpha_on`
+  dropped `0.917 → 0.517` frames (-43.6%), cutting total frame invocations from
+  `7.214` to `6.497` frames (-9.9%). In `lineup_3_6s`, total invocations dropped
+  `6.327 → 5.728` frames (-9.5%); in `briefing_7_11s`, `beam_alpha_on` dropped
+  `1.973 → 1.611` frames (-18.3%).
+- **3-pair alternating uncapped timing (2× SSAA, RX 9060 XT / RADV GFX1200):**
+
+| Window (2× SSAA) | `exact` vs `reference` | `beam_depth_alpha_off` vs `reference` | `beam_depth` vs `reference` |
+| --- | --- | --- | --- |
+| Gates (`1–3 s`) | +1.35 FPS, p50 -0.026 ms, GPU0 -0.011 ms | +8.98 FPS, p50 -0.212 ms, GPU0 -0.185 ms (-0.202..-0.176) | +17.04 FPS (+8.5%), p50 -0.385 ms (-0.477..-0.317), p95 -0.374 ms, GPU0 -0.377 ms (-0.425..-0.337) |
+| Lineup (`3–6 s`) | +1.01 FPS, p50 -0.002 ms, GPU0 -0.002 ms | +5.67 FPS, p50 -0.106 ms, GPU0 -0.100 ms (-0.153..-0.072) | +10.12 FPS (+4.4%), p50 -0.174 ms (-0.272..-0.072), p95 -0.243 ms, GPU0 -0.219 ms (-0.275..-0.170) |
+| Briefing (`7–11 s`) | +0.91 FPS, p50 -0.006 ms, GPU0 -0.032 ms | +0.36 FPS, p50 +0.003 ms, GPU0 -0.020 ms | -0.67 FPS, p50 +0.009 ms, GPU0 -0.021 ms |
+| Racing (`0–6 s`) | -2.19 FPS, p50 -0.008 ms, GPU0 +0.013 ms | -3.73 FPS, p50 +0.025 ms, GPU0 +0.021 ms | +1.77 FPS, p50 -0.042 ms, GPU0 -0.012 ms |
+
+- **Draw-group attribution (`dg-ref` vs `dg-all`, 2× SSAA) & AA-off control:**
+  Removing `gl_FragDepth` reduced `frag=21` (`PATCH_SPECIAL`) GPU time from
+  `0.516 ms` (20.1%) to `0.145 ms` (6.6%, **-71.9%**) in `gates_1_3s`, from
+  `0.429 ms` to `0.130 ms` (-69.7%) in `lineup_3_6s`, and from `0.306 ms` to
+  `0.149 ms` (-51.3%) in `briefing_7_11s`. Controller `p95` remained unchanged
+  (`-0.015 ms` at gates, `+0.001 ms` in racing). Under the 1080p AA-off control,
+  `beam_depth` scaled linearly (`GPU0 -0.099 ms` at gates, `-0.088 ms` lineup,
+  `-0.132 ms` briefing, `+0.000 ms` racing). With `frag=21` now down to
+  `0.145 ms` at gates, Stage 3 coarse shading (`2 × 2` VRS) has limited
+  remaining headroom on desktop RADV, while Stage 4 terrain projections
+  (`frag=5`, `0.453 ms` = 35.1% of racing GPU) and opaque/cutout surface
+  (`frag=15`, `1.184 ms` = 53.8% of gate GPU) are now the largest GPU targets.
 
 ### 3. Try coarse shading before a separate light buffer
 

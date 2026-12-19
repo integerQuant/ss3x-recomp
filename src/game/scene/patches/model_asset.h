@@ -21,6 +21,7 @@ struct ssx3_patch_model_asset {
  struct ssx3_patch_material **material_owners;size_t material_owner_count;
  struct ssx3_renderer_owner *crowd2d_binding_owner; /* one actual model loan */
  uint32_t source_key; /*1D8150: original model word +0. */
+ uint64_t model_generation;
 };
 enum ssx3_patch_model_decode_result { SSX3_PATCH_MODEL_OK,SSX3_PATCH_MODEL_INVALID,
  SSX3_PATCH_MODEL_NOMEM,SSX3_PATCH_MODEL_SECONDARY_UNSUPPORTED,
@@ -37,5 +38,9 @@ enum ssx3_patch_model_decode_result ssx3_patch_model_decode(
 /* A published owner must join queued_readers before close; a live loan leaves
  * this owner intact so its caller can retry after actual bank retirement. */
 int ssx3_patch_model_crowd_binding_ready(const struct ssx3_patch_model_asset *);
+int ssx3_patch_strip_admit_beam_topology(struct ssx3_patch_strip *);
+int ssx3_patch_strip_classify_beam(struct ssx3_patch_strip *,uint64_t model_generation,
+ const struct ssx3_patch_tile *primary,const struct ssx3_patch_tile *normal_color,
+ uint32_t first_vertex,uint32_t normal_first_vertex);
 void ssx3_patch_model_close(struct ssx3_patch_model_asset *);
 #endif

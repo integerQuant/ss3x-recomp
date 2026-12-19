@@ -97,6 +97,10 @@ struct ssx3_graphics {
     struct ssx3_vk_error first_image_failure;
     ssx3_native_graphics_outcome first_failure;
     unsigned failed;
+    unsigned lighting_mode_ready,lighting_mode,lighting_stats_emitted;
+    uint8_t patch_beam_ineligible_reason;
+    uint64_t lighting_variant_counts[6];
+    uint64_t lighting_fallback_counts[11];
 
 };
 void ssx3_graphics_profile_snapshot(struct ssx3_graphics *,const struct ssx3_renderer *,uint32_t);

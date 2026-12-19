@@ -17,13 +17,18 @@ downloaded files against v0.3.4. Use a release tag when packaging.
 ## Rendering performance
 
 The [lighting modernization](knowledge/presentation/Lighting%20modernization.md)
-Stage 1 profiling is implemented and measured on Linux Snow Jam (SD49). The next
-checkpoint is Stage 2: exact forward shader specialization (omitting alpha
-branches and `gl_FragDepth` where exact) and the isolated beam depth experiment,
-followed by projection scissor investigation for racing (`terrain_projected`
-took 38.7% of racing fragment invocations). Preserve the reference path and
-current batch boundary. A separate earlier submission caused a GPU memory fault
-and was withdrawn. For [uncapped gameplay](knowledge/presentation/Frame%20pacing.md#uncapped-gameplay)
+Stage 1 profiling (SD49) and Stage 2 forward shader specialization plus opt-in
+beam depth experiment (SD50) are implemented and measured on Linux Snow Jam.
+`SSX3_LIGHTING_MODE=beam_depth` cut Snow Jam gate `frag=21` GPU time by 71.9%
+(`0.516 → 0.145 ms`) and main GPU batch time by `-0.377 ms` (`+17.04 FPS` at
+2× SSAA) across 3 alternating pairs while keeping the reference renderer as
+default pending explicit owner visual review of matched stills and moving
+footage. Next checkpoints: matched visual review of `beam_depth`, Stage 3
+optional `VK_KHR_fragment_shading_rate` (`2 × 2` on 2× SSAA, noting remaining
+gate beam budget is now `0.145 ms` on desktop RADV), and Stage 4 conservative
+projection scissor bounds for racing (`terrain_projected` is `0.453 ms` / 35.1%
+of racing GPU). Preserve the reference path and current batch boundary. A
+separate earlier submission caused a GPU memory fault and was withdrawn. For [uncapped gameplay](knowledge/presentation/Frame%20pacing.md#uncapped-gameplay)
 check the local and chase view targets during opponent recovery before
 changing camera history. Preserve cuts and Replay timing.
 Check whether input service changes with the timing of fence waits. Check BC filtering

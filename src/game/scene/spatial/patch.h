@@ -30,6 +30,9 @@ struct ssx3_patch_strip {
  size_t admitted_index_count;
  const uint16_t *render_indices;
  uint16_t min_index,max_index;
+ uint8_t beam_topology,beam_shell_sides,beam_checked,beam_classified;
+ uint64_t beam_model_generation,beam_primary_generation,beam_normal_generation;
+ uint32_t beam_first_vertex,beam_normal_first_vertex;
 };
 struct ssx3_patch_group {
  struct ssx3_patch_strip **strips;
@@ -64,7 +67,7 @@ struct ssx3_patch_command {
  /* The producer consumes one strip per command; capture only that strip. */
  struct ssx3_patch_binding captured_binding;
  int32_t captured_index;
- unsigned binding_captured,is_sky;
+ unsigned binding_captured,is_sky,warped;
  float uv_offset[4],world_rows[4][4],clip_rows[4][4];
  enum ssx3_patch_vertex_material vertex_material;
  enum ssx3_patch_fragment_material fragment_material;
