@@ -13,7 +13,7 @@ import (
 	"strings"
 )
 
-var release = "0.3.5"
+var release = "0.3.6"
 
 const receipt = "ss3x-install.json"
 const pending = ".ss3x-update"
