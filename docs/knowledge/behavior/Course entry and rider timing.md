@@ -112,6 +112,14 @@ addresses. It stays local. Linux fatal signals record the instruction pointer
 without unwinding in the signal handler. A forced kill, power loss, hang or
 failure before startup may leave no report.
 
+Closing the window during a ride can cancel an in-flight frame. The
+[renderer](../../../src/game/rendering/frames/frame.c), scene and gameplay
+module previously reported three failures for that single normal exit.
+A matching host close and frame cancellation now go through retirement
+without those warnings. Graphics, image and cleanup errors still report.
+A Linux check covered 64 combinations of error conditions. Closing the
+window during a Black Station ride exited successfully without the warnings.
+
 Linux subprocess checks covered a handled error, an abort with the original
 termination signal, history wrap, a clean subsequent exit and refusal to
 follow a symbolic link. Expected waits during a course transfer no longer

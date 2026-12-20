@@ -374,7 +374,11 @@ static int scene_submit_visuals(struct ssx3_native_gameplay_state *g)
    }
    ssx3_native_renderer_frame(r,&rp->renderer->commands);
   }
-  if(r->native_error){fprintf(stderr,"SCENE_DRAW_FAILURE line=%d error=%d transition=%u stage=%u\n",__LINE__,r->native_error,g->scene_frame.transition,g->scene_frame.stage);return r->native_error;}
+  if(r->native_error){
+   if(!ssx3_renderer_frame_window_closed(r))
+    fprintf(stderr,"SCENE_DRAW_FAILURE line=%d error=%d transition=%u stage=%u\n",__LINE__,r->native_error,g->scene_frame.transition,g->scene_frame.stage);
+   return r->native_error;
+  }
  return 0;
 }
 static int scene_sound_continue(struct ssx3_native_gameplay_state *g,struct ssx3_renderer *r)

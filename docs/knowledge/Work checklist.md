@@ -83,6 +83,7 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [ ] SD56 — Check late career awards and live trophy counts with earned progress. Qualify exception reports on Windows.
 - [x] SD57 — Fix [rival invitation stalls and message selection](behavior/Course%20entry%20and%20rider%20timing.md#rival-invitations-and-the-inbox). Checked inbox deletion, read status, full eviction, profile round trip and live FAQ navigation.
 - [ ] SD58 — Verify repeated personal messages and later rival invitations in an earned career.
+- [x] SD59 — Distinguish [window closure during rendering](behavior/Course%20entry%20and%20rider%20timing.md#local-crash-reports) from a failed frame. Checked mixed errors and an active Linux ride.
 
 ## Native installation
 

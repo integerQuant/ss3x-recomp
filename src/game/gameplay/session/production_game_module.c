@@ -29,6 +29,7 @@
 #include "rendering/frames/drain.h"
 #include "rendering/renderer/owner.h"
 #include "rendering/startup/graphics_owner.h"
+#include "rendering/frames/frame.h"
 #include "rendering/frames/source.h"
 #include "rendering/textures/map_textures.h"
 #include "gameplay/course/course_phase.h"
@@ -794,7 +795,11 @@ static struct ssx3_native_game_state_result draw(struct ssx3_native_game_state *
  }
 release:if(m->gameplay.replay_draw_operation==&operation)m->gameplay.replay_draw_operation=NULL;
  e=ssx3_native_actor_operation_end(&operation);if(e&&!r.native_error){r.native_error=e;if(!m->frame_error)m->frame_error=e;boundary="operation_release";}
- report_frame_failure(m,"draw",boundary,r.native_error);return r;
+ if(r.native_error==ECANCELED&&m->frame_host_cancelled&&
+    ssx3_renderer_frame_window_closed(m->process->frontend->renderer))
+  ssx3_diagnostic("window closed during draw");
+ else report_frame_failure(m,"draw",boundary,r.native_error);
+ return r;
 }
 static int deadline(struct ssx3_native_game_state *s,uint64_t *value,int *armed,uint64_t *present_after)
 {

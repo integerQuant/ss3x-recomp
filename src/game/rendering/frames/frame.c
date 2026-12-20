@@ -68,15 +68,26 @@ static int frame_clear_and_fog(struct ssx3_renderer *r)
  uint8_t rgba[4]={(uint8_t)(fog>>16),(uint8_t)(fog>>8),(uint8_t)fog,(uint8_t)(fog>>24)};
  return ssx3_renderer_frame_fog_color(r,rgba);
 }
+/* A normal window close can interrupt an in-flight submit. Suppress only
+ * the duplicate error reports. Retirement still consumes the cancellation. */
+int ssx3_renderer_frame_window_closed(const struct ssx3_renderer *r)
+{
+ const struct ssx3_graphics *g=r?r->graphics:NULL;
+ return g&&r->native_error==ECANCELED&&g->failed&&
+  g->first_failure.code==SSX3_NATIVE_GRAPHICS_HOST_CLOSED&&
+  g->first_failure.native_error==ECANCELED&&!g->first_failure.cleanup_error&&
+  !g->first_image_failure.status;
+}
 static void frame_failure(struct ssx3_renderer *r,struct ssx3_command_banks *banks,const char *stage)
 {
  struct ssx3_graphics *g=r->graphics;
+ ssx3_renderer_native_fail(r);
+ if(ssx3_renderer_frame_window_closed(r))return;
  fprintf(stderr,"RENDERER_FRAME_FAILURE stage=%s native=%d frame=%d banks=%zu/%zu selected=%u graphics=%u first=%d native_cause=%d cleanup=%d vk_status=%d vk_result=%d vk_has_result=%u vk_operation=%s vk_detail=\"%s\" packets=%u/%u candidate=%u retired=%u\n",
   stage,r->native_error,r->frame_number,banks->bank[0].used,banks->bank[1].used,banks->selected,
   g->failed,g->first_failure.code,g->first_failure.native_error,g->first_failure.cleanup_error,
   g->first_image_failure.status,g->first_image_failure.result,g->first_image_failure.has_result,g->first_image_failure.operation,g->first_image_failure.detail,
   g->packet_count,g->packet_active,g->frame_candidate!=NULL,r->textures.retired!=NULL);
- ssx3_renderer_native_fail(r);
 }
 struct renderer_profile {
  struct ssx3_frame_profile_stamp start,last;
