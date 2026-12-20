@@ -8,6 +8,7 @@
 #include "services/game/game_score_defaults.h"
 #include "frontend/menus/rules.h"
 #include "peak_unlocks.inc"
+#include "career_inbox.inc"
 /*One connected result check on the actual loaded Human and retained native
  *service, profile, score-table, award, Replay and locale owners. Numeric score/
  *ready inputs are explicit; no complete race or frame is claimed. */
@@ -22,6 +23,7 @@ static int player_fixture_mode_results(struct player_speech_fixture *f,struct ss
  if(!process->frontend||!p->metrics||!characters||!data)return ENODATA;
  f->stage="detached peak unlock and map completion checks";
  int unlock_error=check_peak_unlocks(&m->map_catalog,characters);if(unlock_error)return unlock_error;
+ int inbox_error=check_career_inbox();if(inbox_error)return inbox_error;
  unlock_error=check_live_peak_profiles();if(unlock_error)return unlock_error;
  struct ssx3_game_mode_selection saved=m->selection;
  uint32_t active[19];memcpy(active,characters->active_selections,sizeof active);

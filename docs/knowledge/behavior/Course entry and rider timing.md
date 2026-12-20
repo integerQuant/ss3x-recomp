@@ -64,6 +64,39 @@ If an authored freestyle rival title is absent, the map now uses the event's
 course for the fallback Jam label. The old fallback treated the event type
 as a course index. Named events keep their supplied titles.
 
+### Rival invitations and the inbox
+
+The game checks for [rival invitations](../../../src/game/services/modes/mode_progress_notice.c)
+before applying a new medal. A rider who goes straight to the rival and
+wins can finish without ever receiving an invitation. The Xbox routine
+stopped at that unissued invitation on every subsequent check. A locked
+earlier rival could also block a later one, since any of the four goals can
+open the next peak. The port now skips completed and locked stages. It still
+checks in peak order and sends at most one invitation per discipline per
+eligible result. This changes which messages can arrive and can consume a
+random draw when the original would have stalled. Medal and lock rules stay
+the same.
+
+The original [group removal](../../../src/game/services/modes/mode_notice.c)
+loop counted removals against a shrinking inbox and could leave old challenges
+at the end. The port walks backwards and moves read markers with surviving
+messages. The [Message Center](../../../src/game/gameplay/hud/message_center.c)
+used to find the oldest copy of a subject by message ID when opening or
+deleting it. It now keeps the selected slot and its subject parameter. The
+list and popup use the same deletion routine. Loading a checksum-valid
+record limits the inbox to its 25 physical slots and drops invalid message
+IDs from occupied slots. The file layout stays unchanged.
+
+The [component checks](../../../tests/native/player/career_inbox.inc) cover
+all 5,525 combinations of inbox size, deleted position and one read marker,
+plus full eviction, group replacement and both disciplines across three
+peaks. A local ten-rider profile round trip reproduced the entire payload
+byte for byte. A separate malformed profile retained the valid messages
+and read markers. On Linux an isolated career at Black Station opened FAQ
+entries 1 and 19, returned to the list, reopened Messages and resumed riding.
+That save had no personal mail. Opening duplicate personal messages and
+receiving later invitations still need a live check with earned progress.
+
 ### Local crash reports
 
 After startup the [recorder](../../../src/game/services/errors/diagnostics.c)

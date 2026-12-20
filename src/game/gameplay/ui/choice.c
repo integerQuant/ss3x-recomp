@@ -611,7 +611,7 @@ static void choice_mail_source(void *context)
  if(selection>=6||!ssx3_character_selected_category(characters,0,&profile)||profile<0||profile>=3){call->error=ERANGE;return;}
  int32_t character=data->current_selections[selection].character;if(character<0||character>=10){call->error=ERANGE;return;}
  struct ssx3_character_settings *settings=&characters->profiles[profile][character];
- unsigned count=settings->result_enabled;if(count>32){call->error=ERANGE;return;}
+ unsigned count=settings->result_enabled;if(count>SSX3_INBOX_CAPACITY){call->error=ERANGE;return;}
  for(unsigned i=0;i<count;i++)if(!(settings->challenge_flags&(UINT32_C(1)<<i)))++call->unread;
 }
 static int choice_mail_draw(struct choice_context *s,struct ssx3_renderer *renderer)

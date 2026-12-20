@@ -27,13 +27,31 @@ static const uint8_t random_kind[256]={
  4,4,4,4,4,4,4,4,4,4,4,0,0,0,0,0,
  0,0,0,0,0,0,0,8,8,8,8,8,8,8,8,8
 };
+/* Oldest first. Read bits follow the physical slots. Leave the seven
+ * unrelated high bits and the retained words of unused slots alone. */
+int ssx3_mode_notice_remove_at(struct ssx3_character_settings *o,unsigned index)
+{
+ if(!o)return EINVAL;
+ unsigned count=o->result_enabled;
+ if(count>SSX3_INBOX_CAPACITY||index>=count)return ERANGE;
+ unsigned last=count-1;
+ if(index<last)memmove(o->challenges+index,o->challenges+index+1,(last-index)*sizeof o->challenges[0]);
+ uint32_t first_bit=UINT32_C(1)<<index,last_bit=UINT32_C(1)<<last;
+ uint32_t shifted=(o->challenge_flags>>1)&(last_bit-first_bit);
+ o->challenge_flags=(o->challenge_flags&~((last_bit<<1)-first_bit))|shifted;
+ --o->result_enabled;
+ return 0;
+}
+
 int ssx3_mode_notice_enqueue(struct ssx3_character_settings *o,struct ssx3_game_random *rng,
  struct ssx3_ui_engine *ui,uint32_t id,uint8_t payload)
 {
- if(!o||!rng||id>=256||o->result_enabled>25)return EINVAL;
- if(o->result_enabled==25){
-  memmove(&o->challenges[0],&o->challenges[1],24*sizeof o->challenges[0]);
-  o->challenge_flags=(o->challenge_flags&0xfe000000u)|((o->challenge_flags>>1)&0x00ffffffu);--o->result_enabled;
+ if(!o||!rng||id>=256||o->result_enabled>SSX3_INBOX_CAPACITY)return EINVAL;
+ /* HUD event 8 only starts its timer. On rejection keep even a full inbox intact. */
+ if(ui){struct ssx3_ui_context *hud=ssx3_ui_context_find_identity(ui,ssx3_ui_name_id("hud"));
+  if(hud){int e=ssx3_rider_notice_hud_event(hud,8,0);if(e)return e;}}
+ if(o->result_enabled==SSX3_INBOX_CAPACITY){
+  int e=ssx3_mode_notice_remove_at(o,0);if(e)return e;
  }
  switch(random_kind[id]){
  case 3:case 4:payload=(uint8_t)(ssx3_game_random_next(rng)%10);break;
@@ -44,8 +62,6 @@ int ssx3_mode_notice_enqueue(struct ssx3_character_settings *o,struct ssx3_game_
  unsigned n=o->result_enabled;o->challenges[n].value=id;
  o->challenges[n].retained=(o->challenges[n].retained&0xffffff00u)|payload;
  o->challenge_flags&=~(UINT32_C(1)<<n);
- if(ui){struct ssx3_ui_context *hud=ssx3_ui_context_find_identity(ui,ssx3_ui_name_id("hud"));
-  if(hud){int e=ssx3_rider_notice_hud_event(hud,8,0);if(e)return e;}}
  ++o->result_enabled;return 0;
 }
 
@@ -70,17 +86,13 @@ static const uint8_t descriptor_group[256]={
 };
 int ssx3_mode_notice_remove_group(struct ssx3_character_settings *o,unsigned group)
 {
- if(!o||o->result_enabled>25)return EINVAL;
- unsigned i=0,visited=0;while(visited<o->result_enabled){
-  unsigned id=o->challenges[i].value;if(id>=256)return ERANGE;
-  if(descriptor_group[id]!=group){++i;++visited;continue;}
-  unsigned count=o->result_enabled;
-  for(unsigned j=i;j+1<count;j++){
-   o->challenges[j]=o->challenges[j+1];
-   uint32_t bit=UINT32_C(1)<<j;
-   if(o->challenge_flags&(bit<<1))o->challenge_flags|=bit;else o->challenge_flags&=~bit;
-  }
-  --o->result_enabled;++visited;
+ if(!o||o->result_enabled>SSX3_INBOX_CAPACITY)return EINVAL;
+ for(unsigned i=0;i<o->result_enabled;i++)if(o->challenges[i].value>=256)return ERANGE;
+ /* A08C0 advances a visited counter even as the queue shrinks, skipping
+  * trailing matches. Walk backwards so each original entry is seen once. */
+ for(unsigned i=o->result_enabled;i>0;i--){
+  if(descriptor_group[o->challenges[i-1].value]!=group)continue;
+  int e=ssx3_mode_notice_remove_at(o,i-1);if(e)return e;
  }
  return 0;
 }

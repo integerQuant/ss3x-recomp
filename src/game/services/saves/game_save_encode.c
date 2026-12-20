@@ -77,7 +77,7 @@ static void encode_mode(unsigned char *p,const struct ssx3_character_settings *s
   put16(v+2,s->options[i].available);put16(v+4,s->options[i].unlocked);
  }
  for(unsigned i=0;i<21;i++)put32(p+0xde4+4*i,s->results[i]);
- for(unsigned i=0;i<25;i++){
+ for(unsigned i=0;i<SSX3_INBOX_CAPACITY;i++){
   put32(p+0xe38+8*i,s->challenges[i].value);put32(p+0xe3c+8*i,s->challenges[i].retained);
  }
  put32(p+0xf00,s->challenge_flags);p[0xf04]=s->result_enabled;

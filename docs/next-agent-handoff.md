@@ -14,6 +14,11 @@ passed on Linux. [Happiness and timed Peak 1 Race](knowledge/behavior/Course%20e
 still need an earned post-Metro-City run. Preserve `userdata/crash.log` with
 the matching build if it fails. Leave the Deck untouched pending owner direction.
 
+[Career inbox checks](knowledge/behavior/Course%20entry%20and%20rider%20timing.md#rival-invitations-and-the-inbox)
+covered both disciplines and a ten-rider profile round trip. Black Station
+had only FAQ folders. Check duplicate personal messages and later invitations
+with earned progress.
+
 ## Portable setup
 
 Check [Setup updates](knowledge/host/Native%20installation.md#update-setup)
