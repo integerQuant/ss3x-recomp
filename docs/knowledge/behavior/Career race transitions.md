@@ -1,0 +1,94 @@
+# Career race transitions
+
+## From Metro-City to Happiness
+
+On Linux, Zoe earned gold on Snow Jam and Metro-City in an isolated
+all-peaks profile. Both races started without medals. From Metro-City **Final Results → Transport → Peak 1 → Race →
+Happiness**, both earned checkmarks appeared. Confirming travel could exit
+before leaving Metro-City. The results map already had a playing script.
+[Course scripts](../../../src/game/scripts/runtime/script_course.c) now
+accept the completed activation while preserving pending activations, queue
+order, ownership and cancellation checks.
+
+The next exit also reproduced from pause Transport after reloading the
+gold autosave. The original Xbox queue checks the current task for its
+final update. The port checked the containing context for ordinary playback.
+A queued introduction could start as soon as the script file loaded, while
+the new riders were still loading. Travel and career queues now wait on
+the task's final update and poll the prefetched context before pausing.
+The loading shot can loop until the course asks it to advance.
+
+On the silver run, two outgoing riders reached the Metro-City finish after
+the map had selected the two-rider challenge. [Course progress](../../../src/game/player/manager/state3_course_progress.c)
+keeps updating positions but blocks new finishes during field replacement.
+Already started finishes and connected downhill travel keep their normal
+processing.
+
+**Next Heat** could also fail while an outgoing opponent held two speech
+references. Stopping movement sounds did not release a line that was still
+playing. [Player retirement](../../../src/game/player/state/lifecycle.c)
+now cancels that rider's speech and releases its monitor attachments before
+closing the speaker. Pending audio work keeps the player alive. Unrelated
+references still prevent closure. The next run passed both heat changes.
+The specific overlap with outstanding speech still needs a repeat.
+
+## Happiness audio
+
+About 73% into Happiness, the same run stopped again. A 16 kHz sound
+effect reached the exact end of its world bank. Xbox MicroTalk primes a
+byte for the next frame after reading the marker. There was no next frame
+and the port rejected the final 25 samples it had already decoded. The
+device stopped servicing audio. A pitch change kept waiting for that mix
+to finish until input queued up and the game exited.
+
+[MicroTalk](../../../src/game/audio/codecs/microtalk.c) now skips only
+that unused preload at the end of a static sample. Streaming and PCM
+patch checks are unchanged. The [mixer](../../../src/game/audio/music/voice.c)
+records the failing bank, channel and decoder state. A stopped device
+reports its first error instead of retrying a permanently blocked frame.
+A pending device operation can still resume.
+
+Across 44 extracted world banks, seven of 251 non-looping channel checks
+failed before the change. All 251 passed afterward. With the real world
+effect and a separate stereo script sample, removing the marker or
+requesting an additional frame still failed. The
+[boundary check](../../../tests/native/player/state2_runtime_probe.inc)
+covers the script sample with uneven pull sizes.
+
+## Automatic Replay
+
+Happiness could exit after a successful autosave when Replay started
+behind the results screen. A Replay camera trigger has three negative
+scale values. Using the largest signed scale as its radius inverted the
+bounds. The spatial index correctly rejected that box.
+
+[Trigger bounds](../../../src/game/physics/triggers/course_trigger_shape.c)
+now use the magnitude of each ellipsoid axis. The precise test already
+squares the scaled coordinates. It keeps the original signed transform.
+A check of 846 records reproduced one insertion failure when switching to
+Replay. All passed publication, restoration of the riding mask and release
+after the change.
+
+After a loss, confirming **Restart** during automatic playback could
+exit the game. The confirmation menu was waiting for Replay to return
+control. When input resumed, that same menu prevented the game from
+closing the primary screens. The [scheduler](../../../src/game/gameplay/states/state_transition.c)
+now handles the queued restart after the owning callback releases input.
+A Linux retry reached the briefing and another playable run.
+
+## Checking a ride
+
+For a local reproduction, enable `SSX3_RACE_TRACE=1` before starting the
+title. It logs human positions, checkpoints, transfers and heat changes to
+standard error. Leave it off for timing comparisons. The normal crash
+history includes periodic progress, finishes and details of failed
+roster, script, Replay and sound updates without requiring this trace.
+
+At 90 Hz with 60 Hz presentation, a repeated Metro-City final led
+directly to the Mac briefing and a playable run. Starting from the saved
+golds, Zoe finished Happiness five times, restarted after four losses
+and beat Mac by a second. The prize, third checkmark and new timed
+event appeared. All three checkmarks survived a fresh launch.
+
+The timed **Peak 1 Race** is a separate event. It passed through Happiness,
+the station and Snow Jam, then stopped while entering Metro-City.

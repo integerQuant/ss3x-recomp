@@ -9,10 +9,10 @@ saves, installed title, recovery archives and unrelated sky notes. Local commits
 
 ## Career race
 
-[Station repair and reload](knowledge/behavior/Course%20entry%20and%20rider%20timing.md#career-visits-and-return-stations)
-passed on Linux. [Happiness and timed Peak 1 Race](knowledge/behavior/Course%20entry%20and%20rider%20timing.md#career-race-after-metro-city)
-still need an earned post-Metro-City run. Preserve `userdata/crash.log` with
-the matching build if it fails. Leave the Deck untouched pending owner direction.
+On Linux, [post-Metro-City travel and Happiness](knowledge/behavior/Career%20race%20transitions.md)
+passed with earned medals. Check the timed Peak 1 Race into Metro-City
+and voice retirement between heats. Preserve crash reports with their
+matching builds. Leave the Deck untouched pending owner direction.
 
 [Career inbox checks](knowledge/behavior/Course%20entry%20and%20rider%20timing.md#rival-invitations-and-the-inbox)
 covered both disciplines and a ten-rider profile round trip. Black Station

@@ -1,3 +1,4 @@
+#include "services/errors/diagnostics.h"
 #include "player/state/lifecycle.h"
 #include "services/process/actor.h"
 #include "services/process/process_callbacks.h"
@@ -944,17 +945,18 @@ static int player_module_final_stop(const struct ssx3_native_gameplay_state *g)
  if(g->loading_prefix&&g->loading_prefix->close_stage==11)return 1;
  return g->process&&g->process->frontend&&g->process->frontend->renderer_owner&&g->process->frontend->renderer_owner->fatal_quiesced;
 }
-static int player_retire_speech(struct ssx3_player_lifetime *life)
+static int player_retire_speech(struct ssx3_player_lifetime *life,unsigned *pending)
 {
  struct ssx3_native_sound_context *sound=life->parents.sound;
  if(!sound||!sound->inherited.monitors)return ENODATA;
  if(!life->retire_speech_aborted){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_sound_speech_abort_entity_continue(&sound->speech,&life->speech,&child);
-  player_retirement_join(life,&child);if(!child.completed)return e?e:EBUSY;life->retire_speech_aborted=1;}
+  player_retirement_join(life,&child);if(!child.completed){*pending=child.pending;return e?e:EBUSY;}life->retire_speech_aborted=1;}
  while(life->retire_speech_monitor<64){
   struct ssx3_sound_bank_monitor *m=&sound->inherited.monitors[life->retire_speech_monitor];
   if(m->attachment_owner==&life->speech.owner){
    struct ssx3_sound_monitor_outcome outcome={0};int e=ssx3_sound_monitor_reset(&sound->inherited,m,&outcome);
-   if(!outcome.backend_completed)return e?e:EBUSY;
+   if(outcome.consumed_error&&!life->retirement_cleanup_error)life->retirement_cleanup_error=outcome.consumed_error;
+   if(!outcome.backend_completed){*pending=outcome.pending_io||outcome.pending_audio;return e?e:EBUSY;}
    if(e&&!life->retirement_cleanup_error)life->retirement_cleanup_error=e;
   }
   ++life->retire_speech_monitor;
@@ -1005,11 +1007,28 @@ static int player_close_common_continue(struct ssx3_player_lifetime *life,struct
   if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,e,&child);life->close_phase=7;
  }
  if(life->close_phase==7){
-  if(life->sound_loan){e=ssx3_native_sound_context_release_player(life->parents.sound);if(e)return ssx3_runtime_cancel_pending(c,out,e);life->sound_loan=0;}
   if(life->speech_started){
-   if(player_module_final_stop(game)){e=player_retire_speech(life);ssx3_runtime_cancel_cleanup(c,life->retirement_cleanup_error);if(e)return ssx3_runtime_cancel_pending(c,out,e);}
+   /* A race can replace the field while an opponent's last line is
+    * still mapped. Subject sounds were stopped in phase 4, but speech
+    * timers, voices and their attachments own separate references. */
+   int retiring_field=life->is_computer==1&&game&&game->players&&game->players->phase_retire_kind;
+   size_t loans=0;
+   if(retiring_field){
+    e=ssx3_speech_player_entity_outstanding(&life->speech,&loans);if(e)return ssx3_runtime_cancel_pending(c,out,e);
+    if(loans&&game->players->trace_race)
+     fprintf(stderr,"RACE_RETIRE rider=%d speech=%zu monitor=%u\n",p->selection_index,loans,life->retire_speech_monitor);
+   }
+   if(player_module_final_stop(game)||loans||life->retire_speech_aborted){
+    unsigned pending=0;e=player_retire_speech(life,&pending);
+    struct ssx3_sound_cancel_outcome speech={.operation_error=life->retirement_operation_error,
+     .cleanup_error=life->retirement_cleanup_error,.pending=pending};
+    ssx3_runtime_cancel_join(c,&speech);
+    if(e)return ssx3_runtime_cancel_wait_child(c,out,e,&speech);
+   }
    e=ssx3_speech_player_entity_close(&life->speech);if(e)return ssx3_runtime_cancel_pending(c,out,e);life->speech_started=0;
-  }life->close_phase=8;
+  }
+  if(life->sound_loan){e=ssx3_native_sound_context_release_player(life->parents.sound);if(e)return ssx3_runtime_cancel_pending(c,out,e);life->sound_loan=0;}
+  life->close_phase=8;
  }
  if(life->world_loan){e=ssx3_gameplay_world_release_player(game->world);if(e)return ssx3_runtime_cancel_pending(c,out,e);life->world_loan=0;}
  if(life->replay_loan){e=ssx3_native_replay_release_player(game->replay);if(e)return ssx3_runtime_cancel_pending(c,out,e);life->replay_loan=0;}
@@ -1073,7 +1092,15 @@ int ssx3_player_computer_close_continue(struct ssx3_player_computer **out,struct
   }
   if(!matched)return EBUSY;
  }
- int e=player_close_common_continue(life,&c->player,result);if(result->completed)*out=NULL;return e;
+ int e=player_close_common_continue(life,&c->player,result);
+ if(result->completed)*out=NULL;
+ else if(e&&!result->pending){
+  size_t loans=0;
+  if(life->speech_started)ssx3_speech_player_entity_outstanding(&life->speech,&loans);
+  ssx3_diagnostic("computer close rider=%d phase=%u camera=%u speech=%zu error=%d",
+   c->player.selection_index,life->close_phase,c->player.camera_borrowers,loans,e);
+ }
+ return e;
 }
 
 int ssx3_player_mission_close_continue(struct ssx3_mission_rider **out,struct ssx3_sound_cancel_outcome *result)

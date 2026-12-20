@@ -1084,6 +1084,14 @@ static int state_request_thirteen_immediate(struct ssx3_native_gameplay_state *g
   if(!g->state_service.pending){e=ssx3_gameplay_state_request_deferred(g,13,0);if(e)return e;}
   e=ssx3_game_services_kind_existing(services,7,&present);if(e)return e;
   if(!g->process->game_mode.replay_active&&g->state_service.state_block_214)return 0;
+  /* Restart can resume inside its confirmation menu after waiting for
+   * automatic Replay to return. The primary list still owns that input.
+   * Hand the queued request to the results scheduler, which runs after
+   * the callback releases the menu. Never consume another owner's wait. */
+  if(g->state_service.current==7&&g->ui&&g->ui->pending_primary&&
+     g->ui->pending_primary->input_pending&&g->restart_request.owner==g->ui->pending_primary){
+   *completed=1;return 0;
+  }
   if(g->state_service.current==7&&g->state_seven.ready){e=ssx3_gameplay_state_request_deferred(g,14,2);if(e)return e;
    e=select_fourteen(g);if(!e&&!g->state_fourteen.select_stage)*completed=1;return e;}
   if(g->state_service.current==2){e=ssx3_gameplay_state_update_two(g);if(e)return e;if(g->state_service.pending!=13)return EBUSY;g->state_thirteen.stage=10;}
@@ -1162,6 +1170,11 @@ static int state_thirteen_update(struct ssx3_native_gameplay_state *g)
  struct ssx3_game_services_owner *services=g->process->frontend->services;
  unsigned *stage=&g->state_thirteen.update_stage;int e=0;
  if(!r||!services||!g->views||!g->views->owned_views[0]||!g->world||!g->players)return ENODATA;
+ if(g->players->trace_race&&g->state_thirteen.ticks<40)
+  fprintf(stderr,"RACE_HEAT tick=%u phase=%u stage=%u players=%d retire=%u/%u rebuild=%u reset=%u/%u\n",
+   g->state_thirteen.ticks,g->state_thirteen.phase,*stage,g->players->player_count,
+   g->players->phase_retire_kind,g->players->phase_retire_index,g->players->phase_rebuild_stage,
+   g->players->course_reset_stage,g->players->course_reset_index);
  if(g->state_thirteen.error)return g->state_thirteen.error;g->state_thirteen.update_pending=0;
  if(!*stage){++g->state_thirteen.ticks;*stage=9;}
  if(*stage==9){int present=0;e=ssx3_game_services_kind_access(services,0,&present);if(e)return e;if(!present)return ENODATA;*stage=1;}

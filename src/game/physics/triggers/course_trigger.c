@@ -1,3 +1,4 @@
+#include "services/errors/diagnostics.h"
 #include "physics/triggers/course_trigger.h"
 #include "physics/triggers/course_trigger_data.h"
 #include "physics/triggers/course_trigger_event.h"
@@ -163,7 +164,13 @@ int ssx3_player_course_trigger_publish_mask(struct ssx3_player_course_trigger *o
  if(!o->world||o->world->closing||!o->records)return ENODATA;
  while(*cursor<o->record_count){struct ssx3_course_trigger_record *r=o->records[*cursor];if(!r)return ENODATA;
   int e=(r->data.flags&mask)?ssx3_course_trigger_record_publish(r,&o->world->spatial):ssx3_course_trigger_record_unpublish(r,&o->world->spatial);
-  if(e)return e;++*cursor;
+  if(e){
+   ssx3_diagnostic("trigger error=%d mask=%u row=%zu id=%d inserted=%u flags=%x shape=%d scale=%g,%g,%g",
+    e,mask,*cursor,r->data.id,r->inserted,(unsigned)r->data.flags,r->data.shape,
+    (double)r->data.scale[0],(double)r->data.scale[1],(double)r->data.scale[2]);
+   return e;
+  }
+  ++*cursor;
  }
  return 0;
 }

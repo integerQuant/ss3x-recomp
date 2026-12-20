@@ -130,7 +130,7 @@ struct ssx3_native_gameplay_state {
   struct ssx3_player_shadow capture;
   struct ssx3_start_shadow_key key;
  } start_shadows[6];
- struct {unsigned event_state;uint64_t update_serial;struct ssx3_gameplay_overlay *interval_overlay;uint64_t interval_row,interval_slot;unsigned stage,transition,retire_prepared,retiring,terrain_detail,terrain_detail_valid,antialiasing;float elapsed;struct ssx3_sound_cancel_outcome cancel;} scene_frame;
+ struct {unsigned event_state;uint64_t update_serial;struct ssx3_gameplay_overlay *interval_overlay;uint64_t interval_row,interval_slot;unsigned stage,transition,sound_waits,retire_prepared,retiring,terrain_detail,terrain_detail_valid,antialiasing;float elapsed;struct ssx3_sound_cancel_outcome cancel;} scene_frame;
  int transition_view_draw_failure; /* retained partial D32F0 operation */
  struct ssx3_gameplay_viewport_effect *viewport_effect; /* actual +64, 140550 */
  struct ssx3_transition_manager *transition[2]; /* actual +5C/+60 */

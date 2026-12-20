@@ -380,7 +380,7 @@ reverse:
   if(!ssx3_animation_process_category(s->animations,a,1,&kind)){e=ENODATA;goto done;}
   if(kind)goto done;
   if(ssx3_native_original_compare_f32(p->contact_elapsed_4d0,10.0f)!=SSX3_NUM_GREATER){
-   if(getenv("SSX3_NATIVE_TEST_HUD47_FINISH_TRACE"))fprintf(stderr,"HUD47_FINISH_REASON reason=recovery player=%d contact=%g submode=%d phase=%d position=%g/%g/%g\n",p->selection_index,(double)p->contact_elapsed_4d0,p->physics.submode,p->physics.contact_recovery_phase,(double)p->motion.position[0],(double)p->motion.position[1],(double)p->motion.position[2]);
+   if(s->players&&s->players->trace_finish)fprintf(stderr,"HUD47_FINISH_REASON reason=recovery player=%d contact=%g submode=%d phase=%d position=%g/%g/%g\n",p->selection_index,(double)p->contact_elapsed_4d0,p->physics.submode,p->physics.contact_recovery_phase,(double)p->motion.position[0],(double)p->motion.position[1],(double)p->motion.position[2]);
    p->contact_elapsed_4d0=10.0f;
   }
   p->physics.contact_recovery_phase=3;goto done;

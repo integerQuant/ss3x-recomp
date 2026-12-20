@@ -77,13 +77,16 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] SD50 — Implement Stage 2 [forward shader specialization and opt-in beam depth experiment](presentation/Lighting%20modernization.md#2-specialize-the-existing-forward-renderer-implemented) with generation-bound beam classification, `SSX3_LIGHTING_MODE` override and fallback reporting. Offscreen exact/beam checks and 3-pair Linux 2× SSAA Snow Jam runs passed (reference default preserved pending explicit visual review of approximate beam depth).
 - [x] SD51 — Implement Stage 3 optional [pipeline fragment shading rate (`2 × 2` VRS on 2× SSAA)](presentation/Lighting%20modernization.md#3-try-coarse-shading-before-a-separate-light-buffer-implemented-experimental) with `SSX3_LIGHTING_MODE=beam_rate_alpha_off` / `beam_rate`, capability query and fallback reporting. Invocations dropped ~74% further on beams (-20% total at gates), while desktop RX 9060 XT GPU time changed only `-0.010 ms` (kept experimental/opt-in per qualification bar; ready for Deck evaluation).
 - [x] SD52 — Correct [career course select and rival progression](behavior/Course%20entry%20and%20rider%20timing.md#career-race-after-metro-city). Linux title compiled. All 208 isolated profile cases passed.
-- [ ] SD53 — **Open**. Reproduce the reported Peak 1 crash on entry or during riding. Check results Continue, pause Transport and station checkboxes, both race starts, transitions and reload with earned progress.
+- [x] SD53 — Reproduce and fix [post-Metro-City crashes](behavior/Career%20race%20transitions.md) on Linux with earned medals. Checked results Transport, pause Transport, Happiness entry, ride, results, automatic Replay and Restart.
 - [x] SD54 — Repair [career arrivals, return stations and rider awards](behavior/Course%20entry%20and%20rider%20timing.md#career-visits-and-return-stations). Checked the three peaks, Green Station repair, Black Station reload, manual saves and autosave on Linux.
 - [x] SD55 — Record [local crash reports](behavior/Course%20entry%20and%20rider%20timing.md#local-crash-reports) and exclude expected loading waits from scheduler failures. Linux subprocess checks passed.
 - [ ] SD56 — Check late career awards and live trophy counts with earned progress. Qualify exception reports on Windows.
 - [x] SD57 — Fix [rival invitation stalls and message selection](behavior/Course%20entry%20and%20rider%20timing.md#rival-invitations-and-the-inbox). Checked inbox deletion, read status, full eviction, profile round trip and live FAQ navigation.
 - [ ] SD58 — Verify repeated personal messages and later rival invitations in an earned career.
 - [x] SD59 — Distinguish [window closure during rendering](behavior/Course%20entry%20and%20rider%20timing.md#local-crash-reports) from a failed frame. Checked mixed errors and an active Linux ride.
+- [x] SD60 — Verify [Happiness audio and Replay](behavior/Career%20race%20transitions.md#happiness-audio) with original world banks, truncation checks, trigger publication and a full ride.
+- [ ] SD61 — Repeat Next Heat while an outgoing rider still has speech references. Check cancellation while that voice is active.
+- [ ] SD62 — Diagnose and repeat the timed Peak 1 Race from the rival victory through the station into Metro-City at 90 Hz.
 
 ## Native installation
 

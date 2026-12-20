@@ -1,3 +1,4 @@
+#include "services/errors/diagnostics.h"
 #include "platform/common/condition.h"
 #include "audio/music/voice.h"
 #include "services/process/actor.h"
@@ -483,7 +484,29 @@ static int actor_render_locked(struct ssx3_audio_channel_actor *a,float *const b
 int ssx3_native_audio_actor_render(struct ssx3_audio_channel_actor *a,float *const buses[],unsigned outputs,size_t count,int16_t *pcm,size_t samples)
 {
  if(!a)return EINVAL;int error=ssx3_native_audio_actor_lock(a);if(error)return error;
- int result=actor_render_locked(a,buses,outputs,count,pcm,samples);error=ssx3_native_audio_actor_unlock(a);return result?result:error;
+ int result=actor_render_locked(a,buses,outputs,count,pcm,samples);
+ if(result){
+  ssx3_diagnostic("mixer error=%d frames=%zu render=%u mix=%u slot=%zu",result,count,
+   (unsigned)a->render_pending,(unsigned)a->mix_pending,a->mix_slot);
+  if(a->mix_pending&&a->mix_slot<a->slot_count){
+   const struct ssx3_audio_channel_slot *slot=&a->slots[a->mix_slot];
+   if(slot->kind==SSX3_AUDIO_CHANNEL_OTHER&&slot->group){
+    const struct ssx3_audio_voice_group *g=slot->group;
+    unsigned ch=g->slots[0]==a->mix_slot?0:1;
+    const struct ssx3_audio_bank_voice *v=&g->voice;
+    const struct ssx3_native_microtalk_channel *mt=v->speech[ch];
+    ssx3_diagnostic("effect bank=%d handle=%u hw=%u ch=%u pitch=%u step=%u phase=%u loop=%u",
+     g->bank_slot,g->handle,g->hardware_family,ch,g->final_pitch,g->rate[ch].step,g->component[ch].pending_phase,
+     (unsigned)v->looping);
+    ssx3_diagnostic("sample codec=%u rate=%u channels=%u pos=%u frames=%u bank=%zu backing=%zu attached=%u",
+     v->codec,v->sample_rate,v->channels,v->position[ch],v->remaining,v->bank?v->bank->bytes_count:0,
+     v->bank?ssx3_script_sound_bank_sample_backing(v->bank):0,(unsigned)(g->rate[ch].voice==v));
+    if(mt)ssx3_diagnostic("microtalk error=%d left=%zu tail=%td frame=%u/%u pcm=%u bits=%u",
+     mt->failure,mt->remaining,mt->end-mt->next,mt->frame_at,mt->frame_count,(unsigned)mt->pcm_next,mt->bit_count);
+   }
+  }
+ }
+ error=ssx3_native_audio_actor_unlock(a);return result?result:error;
 }
 void ssx3_native_audio_actor_abandon_stopped(struct ssx3_audio_channel_actor *a)
 {

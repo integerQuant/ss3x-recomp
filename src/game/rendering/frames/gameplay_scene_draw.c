@@ -39,6 +39,7 @@
 #include "frontend/startup/owner.h"
 #include "services/game/game_music.h"
 #include "audio/process/sound_process.h"
+#include "services/errors/diagnostics.h"
 #include "audio/gameplay/sound_gameplay_frame.h"
 #include "audio/movie/owner.h"
 #include "services/io/strm_owner.h"
@@ -388,8 +389,48 @@ static int scene_sound_continue(struct ssx3_native_gameplay_state *g,struct ssx3
  if(g->scene_frame.stage!=1&&g->scene_frame.stage!=2)return EPROTO;
  int e=0;
  struct ssx3_native_sound_context *sound=g->process->frontend->audio->owner;
- if(g->scene_frame.stage==1){sound->gameplay_frame_pause_pending=0;e=ssx3_native_sound_context_frame(sound,g->scene_frame.elapsed);if(e){if((sound->gameplay_frame_phase==5||sound->gameplay_frame_phase==9)&&!sound->gameplay_frame_pause_pending&&!g->production_draw_error)g->production_draw_error=e;fprintf(stderr,"SCENE_DRAW_FAILURE line=%d error=%d transition=%u stage=%u native=%d\n",__LINE__,e,g->scene_frame.transition,g->scene_frame.stage,r->native_error);return e;}g->scene_frame.stage=2;}
- if(g->scene_frame.stage==2){e=ssx3_native_sound_world_frame(sound);if(e){fprintf(stderr,"SCENE_DRAW_FAILURE line=%d error=%d transition=%u stage=%u native=%d\n",__LINE__,e,g->scene_frame.transition,g->scene_frame.stage,r->native_error);return e;}g->field_a8=0;g->scene_frame.stage=0;g->scene_frame.antialiasing=g->scene_frame.terrain_detail=g->scene_frame.terrain_detail_valid=0;}
+ if(g->scene_frame.stage==1){
+  sound->gameplay_frame_pause_pending=0;
+  e=ssx3_native_sound_context_frame(sound,g->scene_frame.elapsed);
+  /* A latched error will be returned on every call. It cannot make
+   * progress by retrying draw until the input timeline fills up. */
+  if(e&&!g->production_draw_error&&(sound->source_frame_error||sound->finish_deferred.error||
+     sound->finish_dispatch.error||sound->gameplay_frame_error||
+     ((sound->gameplay_frame_phase==5||sound->gameplay_frame_phase==9)&&!sound->gameplay_frame_pause_pending)))
+   g->production_draw_error=e;
+  if(!e){g->scene_frame.stage=2;g->scene_frame.sound_waits=0;}
+ }
+ if(!e){
+  e=ssx3_native_sound_world_frame(sound);
+  if(e&&sound->world_frame_error&&!g->production_draw_error)g->production_draw_error=e;
+ }
+ if(e){
+  unsigned waits=++g->scene_frame.sound_waits;
+  if(g->production_draw_error||(e!=EBUSY&&e!=EAGAIN)||!(waits&(waits-1))){
+   ssx3_diagnostic("sound draw=%u error=%d waits=%u source=%u/%d gameplay=%u/%u/%d world=%d group=%zu",
+    g->scene_frame.stage,e,waits,sound->source_update_phase,sound->source_frame_error,sound->gameplay_frame_phase,
+    sound->gameplay_frame_index,sound->gameplay_frame_error,sound->world_frame_error,sound->group_update_cursor);
+   ssx3_diagnostic("audio flash=%u contact=%u/%d monitor=%u/%d music=%u countdown=%u pause=%u/%u speech=%u",
+    sound->source_flash_state,sound->contact_frame.phase,sound->contact_frame.error,
+    sound->contact_monitor.launch_active,sound->contact_monitor.error,sound->transition_music.stage,
+    sound->countdown_one.stage,sound->sound_pause.stage,sound->low_pause_stage,sound->speech.update_phase);
+   const struct ssx3_sound_inherited *bank=&sound->inherited;
+   if(sound->source_update_phase==2&&bank->monitors&&bank->monitor_update_cursor<64){
+    const struct ssx3_sound_bank_monitor *m=&bank->monitors[bank->monitor_update_cursor];
+    ssx3_diagnostic("monitor slot=%u mode=%d bank=%d instrument=%d handle=%d subject=%d active=%u callback=%u",
+     bank->monitor_update_cursor,m->mode,m->bank_slot,m->instrument,m->handle,m->subject.kind,m->enabled,bank->monitor_callback_done);
+    ssx3_diagnostic("spatial=%u/%d rider=%u/%d launch=%d context=%d/%u pan=%u factor=%u volume=%u",
+     bank->spatial_phase,bank->spatial_error,sound->rider_monitor.stage,sound->rider_monitor.error,
+     sound->rider_monitor.launch.error,bank->context.depth,bank->context.push_blocked,
+     m->pan_pending,m->factor_pending,m->pending_volume_valid);
+   }
+   fprintf(stderr,"SCENE_SOUND error=%d waits=%u stage=%u source=%u gameplay=%u terminal=%d\n",
+    e,waits,g->scene_frame.stage,sound->source_update_phase,sound->gameplay_frame_phase,g->production_draw_error);
+  }
+  return e;
+ }
+ g->field_a8=0;g->scene_frame.stage=g->scene_frame.sound_waits=0;
+ g->scene_frame.antialiasing=g->scene_frame.terrain_detail=g->scene_frame.terrain_detail_valid=0;
  return 0;
 }
 int ssx3_native_gameplay_scene_draw(struct ssx3_native_gameplay_state *g)

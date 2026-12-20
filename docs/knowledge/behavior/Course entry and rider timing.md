@@ -350,10 +350,12 @@ progress bits could select the wrong rival or hide instructions.
 
 Linux component checks used the original course catalog. The
 [208 isolated cases](../../../tests/native/player/peak_unlocks.inc) cover
-all six series, missing medals, locked rivals and repeated recovery. They
-do not establish gameplay stability. The Deck crash on entry or during
-riding remains unconfirmed. Verify both events from earned career progress,
-including the return from Metro-City, the course transitions and a reload.
+all six series, missing medals, locked rivals and repeated recovery.
+
+[Post-Metro-City crashes](Career%20race%20transitions.md) also reproduced
+in Linux gameplay after earning both medals. The results map showed both
+checkmarks. The crashes affected transport, rider loading, an effect on
+Happiness and automatic Replay at the finish.
 
 ## All three peaks
 

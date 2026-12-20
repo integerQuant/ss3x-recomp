@@ -286,6 +286,19 @@ static int ssx3_gameplay_simulation_frame_run(struct ssx3_native_gameplay_state 
    static unsigned reports;if(reports++<16)fprintf(stderr,"STATE2_SCHEDULER_FAILURE error=%d current=%d pending=%d pending_arg=%d entry=%u phase=%u/%d course=%d/%u timed=%u mode=%d category=%d session=%d event=%d replay=%d flags=%u two_active=%u two_stage=%u one_stage=%u\n",e,g->state_service.current,g->state_service.pending,g->state_service.pending_argument,g->state_service.entry_incomplete,g->state_service.phase_present,g->state_service.phase_pending,g->course_phase.state,g->course_phase.update_stage,g->schedule.active,g->state_service.state_one_mode,g->process->game_mode.selection.category,g->process->game_mode.selection.session,g->process->game_mode.selection.event,g->replay->state,g->process->camera.frame_flags,g->state_two.active,g->state_two.stage,g->state_service.state_one_update_stage);
    ssx3_diagnostic("scheduler error=%d state=%d pending=%d phase=%d update=%u restart=%d",e,
     g->state_service.current,g->state_service.pending,g->course_phase.state,g->course_phase.update_stage,g->course_restart.error);
+   if(g->state_service.current==13||g->state_thirteen.stage){
+    ssx3_diagnostic("heat entry=%u phase=%u update=%u ticks=%u pending=%u error=%d child=%d/%d",
+     g->state_thirteen.stage,g->state_thirteen.phase,g->state_thirteen.update_stage,g->state_thirteen.ticks,
+     g->state_thirteen.update_pending,g->state_thirteen.error,g->state_thirteen.retirement.operation_error,g->state_thirteen.retirement.cleanup_error);
+    const struct ssx3_player_manager *m=g->players;
+    if(m)ssx3_diagnostic("roster players=%d retire=%u/%u/%d rebuild=%u/%d construct=%u/%u/%d reset=%u/%u/%d",
+     m->player_count,m->phase_retire_kind,m->phase_retire_index,m->phase_retire_error,m->phase_rebuild_stage,m->phase_rebuild_error,
+     m->phase_construct.kind,m->phase_construct.stage,m->phase_construct.failure,m->course_reset_stage,m->course_reset_index,m->course_reset_error);
+   }
+   if(g->state_service.current==14||g->state_fourteen.stage)
+    ssx3_diagnostic("transport entry=%u phase=%u update=%u target=%d transfer=%u/%d/%d pending=%u",
+     g->state_fourteen.stage,g->state_fourteen.phase,g->state_fourteen.update_stage,g->state_fourteen.target,
+     g->state_fourteen.transition.stage,g->state_fourteen.transition.error,g->state_fourteen.transition.cleanup_error,g->state_fourteen.transition.pending);
    return simulation_error(g,e);
   }
   g->simulation_frame.stage=3;}

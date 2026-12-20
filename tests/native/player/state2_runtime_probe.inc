@@ -715,14 +715,16 @@ static int player_state3_authored_sound_frame(struct player_speech_fixture *f)
   int unlock=ssx3_native_audio_actor_unlock(sound->inherited.clock.actor);if(!error)error=unlock;
  }
  if(error){natural_site="bank_backing";goto done;}
- /* The identical right-channel leaf, without the owned archive suffix, must
-  * refuse the terminal preload; this exercises the decoder's real boundary. */
- {struct ssx3_native_microtalk_channel *decoder=calloc(1,sizeof *decoder);float samples[432];size_t total=0;
+ /* The complete leaf has the final marker but no next-frame preload.
+  * Removing the marker or asking for another frame must still fail. */
+ for(unsigned boundary=0;boundary<3;boundary++){
+  struct ssx3_native_microtalk_channel *decoder=calloc(1,sizeof *decoder);float samples[432];size_t total=0;
   if(!decoder){error=ENOMEM;goto done;}
-  int e=ssx3_native_microtalk_sample_open(decoder,truncated_speech,truncated_bytes,truncated_frames,3);
-  while(!e&&total<truncated_frames){size_t got=0;e=ssx3_native_microtalk_channel_pull(decoder,samples,432,&got);total+=got;if(!e&&!got){e=EIO;break;}}
-  if(e!=ENODATA||total!=71280)error=EIO;
-  free(decoder);if(error){natural_site="standalone_truncated_decoder";goto done;}
+  size_t frames=truncated_frames+(boundary==2?432:0);
+  int e=ssx3_native_microtalk_sample_open(decoder,truncated_speech,truncated_bytes-(boundary==1),frames,3);
+  while(!e&&total<frames){size_t got=0;e=ssx3_native_microtalk_channel_pull(decoder,samples,173,&got);total+=got;if(!e&&!got){e=EIO;break;}}
+  if(boundary?(e!=ENODATA||total!=71280):(e||total!=frames||decoder->next!=decoder->end))error=EIO;
+  free(decoder);if(error){natural_site="standalone_decoder_boundary";goto done;}
  }
  /* Continue this same authored task at most once for each delivered real
   * 60 Hz scheduler tick. Sound's independent 3000/10 ms clock and file

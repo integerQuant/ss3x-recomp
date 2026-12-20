@@ -1,3 +1,4 @@
+#include "services/errors/diagnostics.h"
 #include "replay/replay_timeline.h"
 #include "replay/replay_timed_seek.h"
 #include "replay/replay_timed_state.h"
@@ -130,7 +131,17 @@ int ssx3_native_replay_seek_abort_continue(struct ssx3_native_replay_seek *o,str
 pending:o->cancel_running=0;*out=o->cancel;return error?error:EBUSY;
 }
 static int timeline_error(struct ssx3_native_replay_timeline *o,int e)
-{if(!o->error&&(o->seek.error||o->saved.error||o->camera.error||o->game->process->frontend->audio->owner->chartune.error||o->game->process->frontend->audio->owner->ui_event_error||o->game->process->frontend->audio->stop_resume_error||(e!=EBUSY&&e!=EAGAIN)))o->error=e;return e;}
+{
+ const struct ssx3_native_sound_context *sound=o->game->process->frontend->audio->owner;
+ if(!o->error&&(o->seek.error||o->saved.error||o->camera.error||sound->chartune.error||
+    sound->ui_event_error||o->game->process->frontend->audio->stop_resume_error||(e!=EBUSY&&e!=EAGAIN))){
+  o->error=e;
+  ssx3_diagnostic("replay error=%d kind=%u stage=%u from=%d to=%d seek=%u/%d triggers=%zu view=%u camera=%d/%u/%d music=%d",
+   e,o->kind,o->stage,o->old_state,o->final_state,o->seek.stage,o->seek.error,o->trigger_cursor,o->view,
+   o->selection,o->camera.stage,o->camera.error,sound->chartune.error);
+ }
+ return e;
+}
 static int timeline_ready(struct ssx3_native_replay *r,struct ssx3_native_gameplay_state *g)
 {
  if(!r||!r->constructed||!g||g->replay!=r||!g->process||!g->process->frontend||!g->process->frontend->renderer||!g->process->frontend->audio||!g->process->frontend->audio->owner||!g->players||!g->views)return EINVAL;
