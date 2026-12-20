@@ -52,6 +52,7 @@
 #include "audio/process/sound_process.h"
 #include "audio/movie/owner.h"
 #include "frontend/riders/character_process.h"
+#include <stdio.h>
 #include <stdatomic.h>
 #include <limits.h>
 #include "frontend/ui/first_state_context.h"

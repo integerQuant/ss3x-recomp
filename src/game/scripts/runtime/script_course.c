@@ -34,6 +34,7 @@
 #include "frontend/ui/input.h"
 #include "audio/process/sound_process.h"
 #include "services/game/game_music.h"
+#include <stdatomic.h>
 #include <xmmintrin.h>
 static int channel_cancel_live(struct ssx3_native_script_runtime *,unsigned,int,int);
 static int channel_cancel_live_continue(struct ssx3_native_script_runtime *,unsigned,int,int,const void *,struct ssx3_sound_cancel_outcome *);

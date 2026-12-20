@@ -42,6 +42,7 @@
 #include "services/io/strm_owner.h"
 #include "services/io/async_file_load.h"
 #include "services/process/game_scheduler.h"
+#include <stdatomic.h>
 #include <limits.h>
 #include <errno.h>
 #include <stdlib.h>

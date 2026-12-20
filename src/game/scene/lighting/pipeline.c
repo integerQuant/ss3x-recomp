@@ -1,5 +1,7 @@
 #include "scene/lighting/pipeline.h"
 #include "platform/common/frame_profile.h"
+#include <errno.h>
+#include <stdlib.h>
 #include <string.h>
 static _Thread_local int lighting_profile_state=-1;
 static _Thread_local struct ssx3_scene_light_profile lighting_profile_counters;
