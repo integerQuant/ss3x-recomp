@@ -3,7 +3,6 @@
 #include "services/game/game_services.h"
 #include "frontend/riders/character_process.h"
 #include <errno.h>
-#include <string.h>
 
 int ssx3_mountain_peak_reward(struct ssx3_game_services_owner *services,
  const struct ssx3_frontend_map_catalog *catalog,unsigned player,unsigned peak,unsigned kind,
@@ -38,9 +37,12 @@ int ssx3_mountain_goal(struct ssx3_game_services_owner *services,const struct ss
   if(score)*medal=score->selection;return 1;
  }
  if(kind==2){
-  if(gameplay){*error=ENOTSUP;return 0;}
   int32_t value=0;
-  if(row==0){uint32_t groups=0;if(!ssx3_character_local_group_count(characters,player,character,(int32_t)peak,&groups)){*error=EINVAL;return 0;}value=(int32_t)groups;}
+  if(gameplay){
+   uint32_t current,total;
+   if(!ssx3_mountain_goal_value(services,catalog,player,peak,kind,row,&current,&total,error))return 0;
+   value=(int32_t)current;
+  }else if(row==0){uint32_t groups=0;if(!ssx3_character_local_group_count(characters,player,character,(int32_t)peak,&groups)){*error=EINVAL;return 0;}value=(int32_t)groups;}
   else {for(unsigned i=0;i<88;i++)if(catalog->descriptor_groups[i]==(int32_t)peak&&(settings->descriptors[i]&8u))++value;}
   const int32_t *thresholds=row==0?catalog->group_thresholds[peak]:catalog->marked_thresholds[peak];
   for(unsigned i=0;i<4;i++)if(value>=thresholds[i]){*medal=(int32_t)i;break;}
@@ -75,9 +77,12 @@ int ssx3_mountain_goal_value(struct ssx3_game_services_owner *services,const str
  if(kind<2){int event=catalog->score_requirements[peak][kind][row][0],variant=catalog->score_requirements[peak][kind][row][1];
   struct ssx3_character_score *score=ssx3_character_score_for_event(settings,variant,event);if(score)*value=score->value;return 1;}
  if(kind==2){
-  if(row==0){for(unsigned i=0;i<22;i++)if(catalog->course_peak[i]==(int32_t)peak){int8_t found;memcpy(&found,&settings->records[i].enabled,1);*value+=(uint32_t)(int32_t)found;*total+=(uint32_t)(int32_t)catalog->course_collectibles[i];}return 1;}
-  if(gameplay){*error=ENOTSUP;return 0;}
-  for(unsigned i=0;i<88;i++)if(catalog->descriptor_groups[i]==(int32_t)peak){++*total;if(settings->descriptors[i]&8u)++*value;}return 1;
+  const struct ssx3_character_settings *mapped=settings,*raw=settings;
+  if(gameplay&&(*error=ssx3_frontend_map_world_profiles(characters,player,&mapped,&raw)))return 0;
+  int32_t found,possible,marked,all;
+  *error=ssx3_frontend_map_career_group(catalog,mapped,raw,(int32_t)peak,&found,&possible,&marked,&all);
+  if(*error)return 0;
+  *value=(uint32_t)(row?marked:found);*total=(uint32_t)(row?all:possible);return 1;
  }
  *value=settings->progress[1];return 1;
 }

@@ -1,4 +1,6 @@
 #include "scene/lighting/weight.h"
+#include "scene/lighting/pipeline.h"
+#include "platform/common/frame_profile.h"
 #include "services/numeric/renderer_numeric.h"
 
 /* 151FB0 followed by its actual F32-store consumer in 152130. */
@@ -30,14 +32,17 @@ float ssx3_scene_light_weight(const struct ssx3_scene_light *light,const float p
 static void select_lights(const struct ssx3_scene_light *const *lights,
  uint32_t count,const float point[3],const struct ssx3_scene_light **out,unsigned capacity)
 {
+ int profiled=ssx3_scene_light_profile_enabled();
+ uint64_t start_ns=profiled?ssx3_frame_profile_clock(CLOCK_MONOTONIC):0;
+ uint64_t candidates=0;
  float weights[8]={0};
  unsigned filled=0;
  for(unsigned i=0;i<capacity;i++)out[i]=0;
  for(uint32_t i=0;i<count;i++) {
   const struct ssx3_scene_light *light=lights[i];
   if(light->spatial.kind!=6)continue;
+  ++candidates;
   float weight=ssx3_scene_light_weight(light,point);
-  /* Source FCOMP admits only an ordered improvement over the last slot. */
   if(ssx3_native_original_compare_f32(weight,weights[capacity-1])!=SSX3_NUM_GREATER)continue;
   unsigned at=0;
   while(at<filled && ssx3_native_original_compare_f32(weights[at],weight)==SSX3_NUM_GREATER)++at;
@@ -45,6 +50,17 @@ static void select_lights(const struct ssx3_scene_light *const *lights,
   if(filled<capacity)++filled;
   for(unsigned j=filled-1;j>at;j--) {out[j]=out[j-1];weights[j]=weights[j-1];}
   out[at]=light;weights[at]=weight;
+ }
+ if(profiled){
+  uint64_t elapsed=ssx3_frame_profile_delta(start_ns,ssx3_frame_profile_clock(CLOCK_MONOTONIC));
+  struct ssx3_scene_light_profile *prof=ssx3_scene_light_profile_current();
+  if(capacity==4){
+   ++prof->select4_calls;prof->select4_items+=count;prof->select4_candidates+=candidates;
+   prof->select4_selected+=filled;prof->select4_wall_ns=ssx3_frame_profile_sum(prof->select4_wall_ns,elapsed);
+  }else{
+   ++prof->select8_calls;prof->select8_items+=count;prof->select8_candidates+=candidates;
+   prof->select8_selected+=filled;prof->select8_wall_ns=ssx3_frame_profile_sum(prof->select8_wall_ns,elapsed);
+  }
  }
 }
 

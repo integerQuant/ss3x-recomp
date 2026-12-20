@@ -1,3 +1,4 @@
+#include "services/errors/diagnostics.h"
 #include "gameplay/world/world_map.h"
 #include "gameplay/session/owner.h"
 #include "gameplay/views/viewport_effect.h"
@@ -190,12 +191,17 @@ static int perform(struct world_map *s)
  struct ssx3_native_gameplay_state *g=s->game;struct ssx3_game_mode_process *mode=&g->process->game_mode;
  struct ssx3_game_services_owner *services=g->process->frontend->services;struct ssx3_native_game_audio *audio=g->process->frontend->audio;
  if(!services||!audio||!audio->owner)return ENODATA;struct ssx3_native_sound_context *sound=audio->owner;int e=0,native=0,matched=0;
- if(!s->action_stage)s->action_stage=1;
- if(s->action_stage==1){if(s->special)mode->selected_event=s->selected.id;if(s->special||s->selected.argument==5||s->selected.argument==6||mode->selection.category!=4){
+ const int challenge=!s->special&&(s->selected.mode==5||s->selected.mode==6);
+ if(!s->action_stage){
+  ssx3_diagnostic("transport context=%d course=%d category=%d event=%d first_visit=%d",
+   s->kind,s->selected.id,s->selected.mode,s->selected.argument,s->special);
+  s->action_stage=1;
+ }
+ if(s->action_stage==1){if(s->special)mode->selected_event=s->selected.id;if(s->special||challenge||mode->selection.category!=4){
    if(!ssx3_game_services_select_provider(services,0,&native))return native?native:EIO;s->action_mode_changed=1;}s->action_stage=2;}
- if(s->action_stage==2){if(s->action_mode_changed){int category=s->special?4:(s->selected.argument==5||s->selected.argument==6)?s->selected.mode:4;
+ if(s->action_stage==2){if(s->action_mode_changed){int category=challenge?s->selected.mode:4;
    if(!ssx3_game_services_mode_category(services,category,&matched,&native))return native?native:EIO;}s->action_stage=3;}
- if(s->action_stage==3){if(s->action_mode_changed){if(!s->action_event_set){int event=s->special?12:(s->selected.argument==5||s->selected.argument==6)?s->selected.argument:12;
+ if(s->action_stage==3){if(s->action_mode_changed){if(!s->action_event_set){int event=challenge?s->selected.argument:12;
     if(!ssx3_game_services_mode_event(services,event,&matched,&native))return native?native:EIO;s->action_event_set=1;}
    if(!ssx3_game_services_restore_active_selection_snapshot(services,&native))return native?native:EIO;}s->action_stage=4;}
  if(s->action_stage==4){mode->selected_event=s->selected.id;
@@ -207,7 +213,7 @@ static int perform(struct world_map *s)
  if(s->action_stage==5){if((s->special||s->kind>=3)&&g->state_service.current_present&&g->state_service.current==14){g->state_fourteen.ready=1;g->state_fourteen.target=s->selected.id;}
   else {e=ssx3_gameplay_state_request_deferred(g,14,1);if(e)return e;if(s->special)g->state_fourteen.ready=1;}g->process->hud.screen_selection=3;s->action_stage=6;}
  if(s->action_stage==6){if(s->kind==2){e=pop_stack(s);if(e)return e;if(!s->special)g->state_fourteen.ready=1;}s->action_stage=7;}
- if(s->action_stage==7){if(!s->special&&(s->selected.argument==5||s->selected.argument==6)){struct ssx3_character_process *c=NULL;struct ssx3_game_services_data *data=NULL;
+ if(s->action_stage==7){if(challenge){struct ssx3_character_process *c=NULL;struct ssx3_game_services_data *data=NULL;
    e=ssx3_game_services_player_state_borrow_marshaled(services,&c,&data);if(e)return e;
    int event=mode->selection.event,session=mode->selection.session;if(session<0||session>2||event<0||event>=13)return ENOTSUP;
    int retained=0;struct ssx3_sound_cancel_outcome child={0};e=ssx3_game_mode_select_event_owned_continue(mode,event,g->players,services,c,data,s,&retained,&child);s->mode_start_owned=retained;
@@ -251,7 +257,7 @@ static int notice(struct ssx3_ui_context *base,struct ssx3_ui_object *v,uint32_t
    int e=perform(s);if(e){if(!((e==EBUSY||e==EAGAIN)&&ssx3_gameplay_world_map_pending(base)))s->failure=e;*error=e==EAGAIN?EBUSY:e;return 0;}return 1;}
   if(stage==0){if(choice>=3||!m->unavailable_peaks[choice])return play(s,4,error);if(!play(s,6,error))return 0;
    if(choice==1||choice==2){struct ssx3_character_settings *mapped=NULL,*raw=NULL;if(!ssx3_game_services_map_profile(m->services,&mapped,&raw,error))return 0;
-    unsigned bit=choice==1?15u:16u;if(!(mapped->selection_flags&(UINT32_C(1)<<bit))){s->selected=m->catalog->third[choice==1?12:16];s->special=1;m->confirming=1;
+    unsigned bit=choice==1?15u:16u;if(!(mapped->progress[2]&(UINT32_C(1)<<bit))){s->selected=m->catalog->third[choice==1?12:16];s->special=1;m->confirming=1;
      if(!ssx3_frontend_map_set_tab(m->map,&m->tab,0,error)||!ssx3_frontend_map_refresh_world_peak(m->map,m->background,m->catalog,m->services,m->locale,m->unavailable_peaks,stage,m->confirming,error))return 0;
      return choose(s,stage,0,error)&&ssx3_frontend_map_refresh_world_confirmation(m,error);}}
    m->mode->map_peak=(int32_t)choice;return choose(s,1,1,error);}

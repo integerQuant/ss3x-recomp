@@ -67,6 +67,7 @@ int ssx3_renderer_draw_request(struct ssx3_renderer *r,struct ssx3_vk_runtime_dr
     q->fog_curve=(enum ssx3_vk_fog_curve)g->fog_state.control[1];
     q->fog_bias=g->fog_state.parameters[0];q->fog_slope=g->fog_state.parameters[1];
     for (unsigned i=0;i<4;i++) q->fog_color[i]=unorm8_float(g->fog_rgba[i]);
+    q->profile_view=r->profile_view;q->profile_sky=0;
     return 1;
 }
 static int submit_one(struct ssx3_graphics *g,struct ssx3_vk_runtime_draw_request *q,int textured)

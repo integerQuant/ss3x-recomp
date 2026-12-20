@@ -189,24 +189,35 @@ static const struct native_program_source native_program_sources[]={
  {ssx3_vk_native_patch_detail_blend_frag_disabled1_spv,sizeof ssx3_vk_native_patch_detail_blend_frag_disabled1_spv},
  {ssx3_vk_native_patch_detail_blend_frag_disabled2_spv,sizeof ssx3_vk_native_patch_detail_blend_frag_disabled2_spv},
  {ssx3_vk_native_patch_detail_blend_frag_disabled3_spv,sizeof ssx3_vk_native_patch_detail_blend_frag_disabled3_spv},
+ {ssx3_vk_native_patch_detail_blend_frag_no_alpha_spv,sizeof ssx3_vk_native_patch_detail_blend_frag_no_alpha_spv},
  {ssx3_vk_native_patch_detail_blend_frag_spv,sizeof ssx3_vk_native_patch_detail_blend_frag_spv},
  {ssx3_vk_native_patch_detail_frag_disabled1_spv,sizeof ssx3_vk_native_patch_detail_frag_disabled1_spv},
  {ssx3_vk_native_patch_detail_frag_disabled2_spv,sizeof ssx3_vk_native_patch_detail_frag_disabled2_spv},
  {ssx3_vk_native_patch_detail_frag_disabled3_spv,sizeof ssx3_vk_native_patch_detail_frag_disabled3_spv},
+ {ssx3_vk_native_patch_detail_frag_no_alpha_spv,sizeof ssx3_vk_native_patch_detail_frag_no_alpha_spv},
  {ssx3_vk_native_patch_detail_frag_spv,sizeof ssx3_vk_native_patch_detail_frag_spv},
  {ssx3_vk_native_patch_reflection_blend_frag_disabled1_spv,sizeof ssx3_vk_native_patch_reflection_blend_frag_disabled1_spv},
  {ssx3_vk_native_patch_reflection_blend_frag_disabled2_spv,sizeof ssx3_vk_native_patch_reflection_blend_frag_disabled2_spv},
  {ssx3_vk_native_patch_reflection_blend_frag_disabled3_spv,sizeof ssx3_vk_native_patch_reflection_blend_frag_disabled3_spv},
+ {ssx3_vk_native_patch_reflection_blend_frag_no_alpha_spv,sizeof ssx3_vk_native_patch_reflection_blend_frag_no_alpha_spv},
  {ssx3_vk_native_patch_reflection_blend_frag_spv,sizeof ssx3_vk_native_patch_reflection_blend_frag_spv},
  {ssx3_vk_native_patch_reflection_frag_disabled1_spv,sizeof ssx3_vk_native_patch_reflection_frag_disabled1_spv},
  {ssx3_vk_native_patch_reflection_frag_disabled2_spv,sizeof ssx3_vk_native_patch_reflection_frag_disabled2_spv},
  {ssx3_vk_native_patch_reflection_frag_disabled3_spv,sizeof ssx3_vk_native_patch_reflection_frag_disabled3_spv},
+ {ssx3_vk_native_patch_reflection_frag_no_alpha_spv,sizeof ssx3_vk_native_patch_reflection_frag_no_alpha_spv},
  {ssx3_vk_native_patch_reflection_frag_spv,sizeof ssx3_vk_native_patch_reflection_frag_spv},
  {ssx3_vk_native_patch_special_frag_disabled1_spv,sizeof ssx3_vk_native_patch_special_frag_disabled1_spv},
+ {ssx3_vk_native_patch_special_frag_no_alpha_no_depth_spv,sizeof ssx3_vk_native_patch_special_frag_no_alpha_no_depth_spv},
+ {ssx3_vk_native_patch_special_frag_no_alpha_spv,sizeof ssx3_vk_native_patch_special_frag_no_alpha_spv},
+ {ssx3_vk_native_patch_special_frag_no_depth_spv,sizeof ssx3_vk_native_patch_special_frag_no_depth_spv},
  {ssx3_vk_native_patch_special_frag_spv,sizeof ssx3_vk_native_patch_special_frag_spv},
  {ssx3_vk_native_patch_surface_blend_frag_disabled1_spv,sizeof ssx3_vk_native_patch_surface_blend_frag_disabled1_spv},
+ {ssx3_vk_native_patch_surface_blend_frag_no_alpha_spv,sizeof ssx3_vk_native_patch_surface_blend_frag_no_alpha_spv},
  {ssx3_vk_native_patch_surface_blend_frag_spv,sizeof ssx3_vk_native_patch_surface_blend_frag_spv},
  {ssx3_vk_native_patch_surface_frag_disabled1_spv,sizeof ssx3_vk_native_patch_surface_frag_disabled1_spv},
+ {ssx3_vk_native_patch_surface_frag_no_alpha_no_depth_spv,sizeof ssx3_vk_native_patch_surface_frag_no_alpha_no_depth_spv},
+ {ssx3_vk_native_patch_surface_frag_no_alpha_spv,sizeof ssx3_vk_native_patch_surface_frag_no_alpha_spv},
+ {ssx3_vk_native_patch_surface_frag_no_depth_spv,sizeof ssx3_vk_native_patch_surface_frag_no_depth_spv},
  {ssx3_vk_native_patch_surface_frag_spv,sizeof ssx3_vk_native_patch_surface_frag_spv},
  {ssx3_vk_native_screen_quad_frag_spv,sizeof ssx3_vk_native_screen_quad_frag_spv},
  {ssx3_vk_native_screen_quad_vert_spv,sizeof ssx3_vk_native_screen_quad_vert_spv},
@@ -221,7 +232,7 @@ enum { PIPELINE_CACHE_SETS=512, PIPELINE_CACHE_WAYS=8, PIPELINE_CACHE_LIMIT=PIPE
 struct pipeline_key {
  VkPrimitiveTopology topology;VkCullModeFlags cull_mode;VkFrontFace front_face;
  unsigned has_depth;VkSampleCountFlagBits samples;enum ssx3_vk_vertex_layout vertex_layout;
- uint32_t fragment_kind,patch_variant,patch_disabled_textures,alpha_discard,color_mask,depth_enable,depth_write,depth_func;
+ uint32_t fragment_kind,patch_variant,patch_disabled_textures,alpha_discard,fragment_variant,shading_rate,color_mask,depth_enable,depth_write,depth_func;
  uint32_t blend_enable,blend_src,blend_dst,blend_equation;
  uint32_t stencil_enable;VkStencilOp stencil_fail,stencil_pass,stencil_depth_fail;VkCompareOp stencil_compare;
 };
@@ -260,6 +271,57 @@ struct batch_semantic_snapshot {
  VkDeviceSize offset;
  unsigned char bytes[4096];
 };
+enum fragment_stat_category {
+ FRAG_CAT_SHADOW=0,
+ FRAG_CAT_SKY=1,
+ FRAG_CAT_TERRAIN_BASE=2,
+ FRAG_CAT_TERRAIN_PROJECTED=3,
+ FRAG_CAT_SURFACE_OPAQUE=4,
+ FRAG_CAT_SURFACE_CUTOUT=5,
+ FRAG_CAT_SURFACE_BLENDED=6,
+ FRAG_CAT_DETAIL_OPAQUE=7,
+ FRAG_CAT_DETAIL_CUTOUT=8,
+ FRAG_CAT_DETAIL_BLENDED=9,
+ FRAG_CAT_BEAM_ALPHA_OFF=10,
+ FRAG_CAT_BEAM_ALPHA_ON=11,
+ FRAG_CAT_MESH_OPAQUE=12,
+ FRAG_CAT_MESH_CUTOUT=13,
+ FRAG_CAT_MESH_BLENDED=14,
+ FRAG_CAT_EFFECTS=15,
+ FRAG_CAT_OCCLUSION=16,
+ FRAG_CAT_OTHER=17
+};
+struct fragment_stat_sampler {
+ uint32_t min_filter,mag_filter,mip_filter,address_u,address_v;
+ uint32_t min_lod_bits,max_lod_bits,lod_bias_bits;
+};
+struct fragment_stat_key {
+ unsigned view,shadow;
+ enum fragment_stat_category category;
+ enum ssx3_vk_vertex_layout vertex_layout;
+ enum ssx3_vk_fragment_kind fragment_kind;
+ uint32_t patch_variant,patch_disabled_textures,fragment_variant,shading_rate;
+ uint32_t alpha_discard,alpha_test,alpha_compare,alpha_reference;
+ uint32_t depth_enable,depth_write,depth_func,stencil_enable;
+ uint32_t blend_enable,blend_src,blend_dst,blend_equation;
+ uint32_t sample_mask,anisotropy_bits;
+ struct fragment_stat_sampler samplers[3];
+ uint32_t width,height,samples;
+};
+struct fragment_stat_range {
+ unsigned pass,first,count;
+ uint64_t vertices,indices;
+ struct fragment_stat_key key;
+};
+#define PATCH_LIGHTING_BYTES (10u*4u*sizeof(float))
+#define PATCH_LIGHTING_SLOTS 4096u
+struct patch_lighting_table {
+ struct { uint32_t stamp,index; uint64_t hash; } slots[PATCH_LIGHTING_SLOTS];
+ unsigned char unique[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT][PATCH_LIGHTING_BYTES];
+ unsigned char last[PATCH_LIGHTING_BYTES];
+ uint32_t stamp,count;
+ unsigned last_valid;
+};
 struct ssx3_vk_runtime_pipeline_cache {
  struct ssx3_vk_runtime_pipeline_cache **slot;struct ssx3_vk_context *context;
  struct ssx3_vk_runtime_pipeline_cache *next;
@@ -285,10 +347,16 @@ struct ssx3_vk_runtime_pipeline_cache {
  VkDeviceSize batch_uniform_offset;
  unsigned batch_uniform_valid;
  struct batch_semantic_snapshot batch_semantics[4];
+ uint64_t uniform_hits,uniform_bytes_saved;
  uint64_t semantic_hits,semantic_bytes_saved;
+ uint64_t patch_lighting_draws,patch_lighting_same_prev,patch_lighting_same_prev_diff_xform;
+ uint64_t patch_lighting_repeat,patch_lighting_repeat_diff_xform,patch_lighting_unique_total;
+ struct patch_lighting_table *patch_lighting;
  struct ssx3_vk_runtime_draw *batch_descriptors[BATCH_DESCRIPTOR_LOOKUP],*last_descriptor;
  uint64_t descriptor_hits,adjacent_hits,vertex_binds_saved,index_binds_saved;
  VkQueryPool batch_queries;
+ VkQueryPool batch_stat_queries;
+ struct fragment_stat_range *batch_stat_ranges;
  unsigned batch_query_count,batch_results_valid;
  uint64_t batch_results[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT];
  struct ssx3_vk_runtime_draw *batch_draw_slots;
@@ -322,6 +390,7 @@ static struct pipeline_key pipeline_key_from(const struct ssx3_vk_runtime_draw_r
  struct pipeline_key k={.topology=q->topology,.cull_mode=q->cull_mode,.front_face=q->front_face,
  .has_depth=has_depth,.samples=samples,.vertex_layout=q->vertex_layout,.fragment_kind=q->fragment_kind,
  .patch_variant=q->vertex_layout==SSX3_VK_VERTEX_PATCH?(uint32_t)q->patch_variant:0,.patch_disabled_textures=q->patch_disabled_textures,.alpha_discard=q->alpha_discard,
+ .fragment_variant=(uint32_t)q->fragment_variant,.shading_rate=(uint32_t)q->shading_rate,
  .color_mask=q->color_mask,.depth_enable=q->depth_enable,.depth_write=q->depth_write,.depth_func=q->depth_func,
  .blend_enable=q->blend_enable,.blend_src=q->blend_src,.blend_dst=q->blend_dst,.blend_equation=q->blend_equation,
  .stencil_enable=q->stencil_enable,.stencil_fail=q->stencil.failOp,.stencil_pass=q->stencil.passOp,
@@ -337,7 +406,8 @@ static struct pipeline_key pipeline_key_from(const struct ssx3_vk_runtime_draw_r
 }
 static int pipeline_key_equal(const struct pipeline_key*a,const struct pipeline_key*b){
  return a->topology==b->topology&&a->cull_mode==b->cull_mode&&a->front_face==b->front_face&&a->has_depth==b->has_depth&&a->samples==b->samples&&a->vertex_layout==b->vertex_layout&&
-  a->fragment_kind==b->fragment_kind&&a->patch_variant==b->patch_variant&&a->patch_disabled_textures==b->patch_disabled_textures&&a->alpha_discard==b->alpha_discard&&a->color_mask==b->color_mask&&
+  a->fragment_kind==b->fragment_kind&&a->patch_variant==b->patch_variant&&a->patch_disabled_textures==b->patch_disabled_textures&&a->alpha_discard==b->alpha_discard&&
+  a->fragment_variant==b->fragment_variant&&a->shading_rate==b->shading_rate&&a->color_mask==b->color_mask&&
   a->depth_enable==b->depth_enable&&a->depth_write==b->depth_write&&a->depth_func==b->depth_func&&
   a->blend_enable==b->blend_enable&&a->blend_src==b->blend_src&&a->blend_dst==b->blend_dst&&a->blend_equation==b->blend_equation&&
   a->stencil_enable==b->stencil_enable&&a->stencil_fail==b->stencil_fail&&a->stencil_pass==b->stencil_pass&&
@@ -347,7 +417,7 @@ static uint64_t pipeline_key_hash(const struct pipeline_key *k){
  uint32_t words[]={
   (uint32_t)k->topology,(uint32_t)k->cull_mode,(uint32_t)k->front_face,k->has_depth,(uint32_t)k->samples,
   (uint32_t)k->vertex_layout,k->fragment_kind,k->patch_variant,k->patch_disabled_textures,
-  k->alpha_discard,k->color_mask,k->depth_enable,k->depth_write,(uint32_t)k->depth_func,
+  k->alpha_discard,k->fragment_variant,k->shading_rate,k->color_mask,k->depth_enable,k->depth_write,(uint32_t)k->depth_func,
   k->blend_enable,(uint32_t)k->blend_src,(uint32_t)k->blend_dst,(uint32_t)k->blend_equation,
   k->stencil_enable,(uint32_t)k->stencil_fail,(uint32_t)k->stencil_pass,
   (uint32_t)k->stencil_depth_fail,(uint32_t)k->stencil_compare
@@ -420,6 +490,9 @@ enum ssx3_vk_status ssx3_vk_runtime_pipeline_cache_close(struct ssx3_vk_context*
  st=ssx3_vk_buffer_close(c,&p->batch_uniform_arena);if(st)return st;
  for(unsigned i=0;i<VERTEX_POOL_LIMIT;i++){st=ssx3_vk_buffer_close(c,&p->vertex_slots[i].buffer);if(st)return st;p->vertex_slots[i].ready=0;st=ssx3_vk_buffer_close(c,&p->uniform_slots[i].buffer);if(st)return st;p->uniform_slots[i].ready=0;st=ssx3_vk_buffer_close(c,&p->semantic_slots[i].buffer);if(st)return st;p->semantic_slots[i].ready=0;st=ssx3_vk_buffer_close(c,&p->index_slots[i].buffer);if(st)return st;p->index_slots[i].ready=0;}
  if(p->batch_queries){vkDestroyQueryPool(c->device,p->batch_queries,NULL);p->batch_queries=VK_NULL_HANDLE;}
+ if(p->batch_stat_queries){vkDestroyQueryPool(c->device,p->batch_stat_queries,NULL);p->batch_stat_queries=VK_NULL_HANDLE;}
+ free(p->batch_stat_ranges);p->batch_stat_ranges=NULL;
+ free(p->patch_lighting);p->patch_lighting=NULL;
  if(p->batch_descriptor_pool){vkDestroyDescriptorPool(c->device,p->batch_descriptor_pool,NULL);p->batch_descriptor_pool=VK_NULL_HANDLE;}
  for(unsigned i=0;i<BATCH_DESCRIPTOR_KINDS;i++)if(p->batch_layouts[i].layout){
   vkDestroyDescriptorSetLayout(c->device,p->batch_layouts[i].layout,NULL);p->batch_layouts[i].layout=VK_NULL_HANDLE;
@@ -444,11 +517,17 @@ enum ssx3_vk_status ssx3_vk_runtime_pipeline_cache_close(struct ssx3_vk_context*
  if(p->registered){st=ssx3_vk_child_close(c);if(st)return st;p->registered=0;}
  struct ssx3_vk_runtime_pipeline_cache **link=&c->runtime_caches;while(*link&&*link!=p)link=&(*link)->next;
  if(!*link)return SSX3_VK_ARGUMENT;*link=p->next;
- if(c->profiling_enabled&&p->descriptor_allocations)
-  fprintf(stderr,"NATIVE_BATCH_DESCRIPTORS allocated=%llu reused=%llu shared=%llu vertex_binds_saved=%llu index_binds_saved=%llu semantic_hits=%llu semantic_bytes_saved=%llu adjacent=%llu\n",
+ if((c->profiling_enabled||c->profile_lighting)&&p->descriptor_allocations)
+  fprintf(stderr,"NATIVE_BATCH_DESCRIPTORS allocated=%llu reused=%llu shared=%llu vertex_binds_saved=%llu index_binds_saved=%llu semantic_hits=%llu semantic_bytes_saved=%llu adjacent=%llu uniform_hits=%llu uniform_bytes_saved=%llu\n",
    (unsigned long long)p->descriptor_allocations,(unsigned long long)p->descriptor_reuses,(unsigned long long)p->descriptor_hits,
    (unsigned long long)p->vertex_binds_saved,(unsigned long long)p->index_binds_saved,
-   (unsigned long long)p->semantic_hits,(unsigned long long)p->semantic_bytes_saved,(unsigned long long)p->adjacent_hits);
+   (unsigned long long)p->semantic_hits,(unsigned long long)p->semantic_bytes_saved,(unsigned long long)p->adjacent_hits,
+   (unsigned long long)p->uniform_hits,(unsigned long long)p->uniform_bytes_saved);
+ if(c->profile_lighting&&p->patch_lighting_draws)
+  fprintf(stderr,"NATIVE_PATCH_LIGHTING_TOTALS draws=%llu unique=%llu repeat=%llu repeat_diff_xform=%llu same_prev=%llu same_prev_diff_xform=%llu\n",
+   (unsigned long long)p->patch_lighting_draws,(unsigned long long)p->patch_lighting_unique_total,
+   (unsigned long long)p->patch_lighting_repeat,(unsigned long long)p->patch_lighting_repeat_diff_xform,
+   (unsigned long long)p->patch_lighting_same_prev,(unsigned long long)p->patch_lighting_same_prev_diff_xform);
  free(p);*slot=NULL;return SSX3_VK_OK;
 }
 
@@ -564,6 +643,47 @@ static int indices_valid(const uint16_t *indices,uint32_t count,uint32_t vertice
  for(;i<count;i++)if(indices[i]>=vertices)return 0;
  return 1;
 }
+static int fragment_variant_valid(const struct ssx3_vk_runtime_draw_request *q){
+ if(q->fragment_variant<SSX3_VK_FRAG_VARIANT_REFERENCE||q->fragment_variant>SSX3_VK_FRAG_VARIANT_BEAM_DEPTH_ALPHA)return 0;
+ if(q->shading_rate<SSX3_VK_SHADING_RATE_1X1||q->shading_rate>SSX3_VK_SHADING_RATE_2X2)return 0;
+ if(q->shading_rate!=SSX3_VK_SHADING_RATE_1X1&&
+    !(q->shading_rate==SSX3_VK_SHADING_RATE_2X2&&
+      (q->fragment_variant==SSX3_VK_FRAG_VARIANT_BEAM_DEPTH_NO_ALPHA||
+       q->fragment_variant==SSX3_VK_FRAG_VARIANT_BEAM_DEPTH_ALPHA)))return 0;
+ if(q->beam_classified>1u)return 0;
+ if(q->fragment_variant==SSX3_VK_FRAG_VARIANT_REFERENCE)return 1;
+ if(q->vertex_layout!=SSX3_VK_VERTEX_PATCH||!patch_fragment(q->fragment_kind)||q->patch_disabled_textures)return 0;
+ int surface_or_special=q->fragment_kind==SSX3_VK_FRAGMENT_PATCH_SURFACE||q->fragment_kind==SSX3_VK_FRAGMENT_PATCH_SPECIAL;
+ int no_alpha=!q->alpha_discard&&!q->alpha_test;
+ int no_depth=(!q->depth_enable||q->depth_func==VK_COMPARE_OP_ALWAYS)&&!q->depth_write&&!q->stencil_enable&&!q->measure_visibility&&!q->scenery_id;
+ switch(q->fragment_variant){
+ case SSX3_VK_FRAG_VARIANT_EXACT_NO_ALPHA:return no_alpha;
+ case SSX3_VK_FRAG_VARIANT_EXACT_NO_DEPTH:return surface_or_special&&no_depth;
+ case SSX3_VK_FRAG_VARIANT_EXACT_NO_ALPHA_NO_DEPTH:return surface_or_special&&no_alpha&&no_depth;
+ case SSX3_VK_FRAG_VARIANT_BEAM_DEPTH_NO_ALPHA:
+ case SSX3_VK_FRAG_VARIANT_BEAM_DEPTH_ALPHA:{
+  int full_vp=q->viewport.x==0.0f&&q->viewport.y==0.0f&&
+   q->viewport.width==(float)q->width&&q->viewport.height==(float)q->height&&
+   q->viewport.minDepth==0.0f&&q->viewport.maxDepth==1.0f;
+  int beam_state=q->fragment_kind==SSX3_VK_FRAGMENT_PATCH_SPECIAL&&
+   q->beam_classified==1u&&q->cull_mode==VK_CULL_MODE_NONE&&
+   q->blend_enable&&q->blend_equation==VK_BLEND_OP_ADD&&
+   q->blend_src==VK_BLEND_FACTOR_SRC_ALPHA&&q->blend_dst==VK_BLEND_FACTOR_ONE&&
+   (q->color_mask==7u||q->color_mask==15u)&&full_vp&&
+   q->depth_enable&&!q->depth_write&&q->depth_func==VK_COMPARE_OP_LESS_OR_EQUAL&&
+   !q->stencil_enable&&!q->measure_visibility&&!q->scenery_id&&
+   !q->alpha_discard&&q->profile_view<2u;
+  if(!beam_state)return 0;
+  return q->fragment_variant==SSX3_VK_FRAG_VARIANT_BEAM_DEPTH_NO_ALPHA?!q->alpha_test:q->alpha_test!=0u;
+ }
+ default:return 0;
+ }
+}
+static int fragment_variant_uses_alpha_spec(enum ssx3_vk_fragment_variant v){
+ return v!=SSX3_VK_FRAG_VARIANT_EXACT_NO_ALPHA&&
+        v!=SSX3_VK_FRAG_VARIANT_EXACT_NO_ALPHA_NO_DEPTH&&
+        v!=SSX3_VK_FRAG_VARIANT_BEAM_DEPTH_NO_ALPHA;
+}
 static int request_valid(const struct ssx3_vk_runtime_draw_request*q,unsigned *mask){
  if(!q||q->texture_quality_eligible>1u)return 0;
  if(!(q->texture_anisotropy==0.0f||q->texture_anisotropy==2.0f||q->texture_anisotropy==4.0f||q->texture_anisotropy==8.0f||q->texture_anisotropy==16.0f)||
@@ -678,6 +798,7 @@ static int request_valid(const struct ssx3_vk_runtime_draw_request*q,unsigned *m
  default:if(q->fragment_kind!=SSX3_VK_FRAGMENT_TEXTURE_MODULATE&&q->fragment_kind!=SSX3_VK_FRAGMENT_COLOR_MATERIAL)return 0;break;
  }
  if(q->vertex_layout!=SSX3_VK_VERTEX_PATCH&&q->patch_disabled_textures)return 0;
+ if(!fragment_variant_valid(q))return 0;
  if(color_material(q)){
   for(unsigned i=0;i<SSX3_MAT_OPERAND_COUNT;i++){
    const struct ssx3_material_operand *o=&q->operands[i];
@@ -747,7 +868,7 @@ static int reuse_bindings(struct ssx3_vk_context *c,struct ssx3_vk_runtime_draw 
   d->sample_ids[i]=last->sample_ids[i];d->sample_views[i]=last->sample_views[i];
  }
  d->descriptor=last->descriptor;d->descriptor_bucket=last->descriptor_bucket;
- if(c->profiling_enabled){++d->cache->adjacent_hits;++d->cache->descriptor_hits;}
+ if(c->profiling_enabled||c->profile_lighting){++d->cache->adjacent_hits;++d->cache->descriptor_hits;}
  return 1;
 }
 static uint64_t pipeline_time(void){
@@ -921,7 +1042,7 @@ static enum ssx3_vk_status create_objects(struct ssx3_vk_context*c,struct ssx3_v
   struct ssx3_vk_runtime_draw *match=d->cache->batch_descriptors[d->descriptor_bucket];
   if(same_batch_descriptor(match,d)){
    d->descriptor=match->descriptor;
-   if(c->profiling_enabled&&d->cache->descriptor_hits<UINT64_MAX)++d->cache->descriptor_hits;
+   if((c->profiling_enabled||c->profile_lighting)&&d->cache->descriptor_hits<UINT64_MAX)++d->cache->descriptor_hits;
    return SSX3_VK_OK;
   }
  }
@@ -988,39 +1109,82 @@ static enum ssx3_vk_status create_objects(struct ssx3_vk_context*c,struct ssx3_v
  case SSX3_VK_FRAGMENT_PARTICLE_COLORS:sm.codeSize=ssx3_vk_native_particle_color_tracks_frag_spv_bytes;sm.pCode=ssx3_vk_native_particle_color_tracks_frag_spv;break;
  case SSX3_VK_FRAGMENT_WEATHER:sm.codeSize=ssx3_vk_native_weather_points_frag_spv_bytes;sm.pCode=ssx3_vk_native_weather_points_frag_spv;break;
  case SSX3_VK_FRAGMENT_PATCH_SURFACE:{
-  const uint32_t *programs[]={ssx3_vk_native_patch_surface_frag_spv,ssx3_vk_native_patch_surface_frag_disabled1_spv};
-  const size_t sizes[]={ssx3_vk_native_patch_surface_frag_spv_bytes,ssx3_vk_native_patch_surface_frag_disabled1_spv_bytes};
-  sm.codeSize=sizes[q->patch_disabled_textures];sm.pCode=programs[q->patch_disabled_textures];break;
+  if(q->fragment_variant==SSX3_VK_FRAG_VARIANT_EXACT_NO_ALPHA){
+   sm.codeSize=ssx3_vk_native_patch_surface_frag_no_alpha_spv_bytes;sm.pCode=ssx3_vk_native_patch_surface_frag_no_alpha_spv;
+  }else if(q->fragment_variant==SSX3_VK_FRAG_VARIANT_EXACT_NO_DEPTH){
+   sm.codeSize=ssx3_vk_native_patch_surface_frag_no_depth_spv_bytes;sm.pCode=ssx3_vk_native_patch_surface_frag_no_depth_spv;
+  }else if(q->fragment_variant==SSX3_VK_FRAG_VARIANT_EXACT_NO_ALPHA_NO_DEPTH){
+   sm.codeSize=ssx3_vk_native_patch_surface_frag_no_alpha_no_depth_spv_bytes;sm.pCode=ssx3_vk_native_patch_surface_frag_no_alpha_no_depth_spv;
+  }else{
+   const uint32_t *programs[]={ssx3_vk_native_patch_surface_frag_spv,ssx3_vk_native_patch_surface_frag_disabled1_spv};
+   const size_t sizes[]={ssx3_vk_native_patch_surface_frag_spv_bytes,ssx3_vk_native_patch_surface_frag_disabled1_spv_bytes};
+   sm.codeSize=sizes[q->patch_disabled_textures];sm.pCode=programs[q->patch_disabled_textures];
+  }
+  break;
  }
  case SSX3_VK_FRAGMENT_PATCH_SURFACE_BLEND:{
-  const uint32_t *programs[]={ssx3_vk_native_patch_surface_blend_frag_spv,ssx3_vk_native_patch_surface_blend_frag_disabled1_spv};
-  const size_t sizes[]={ssx3_vk_native_patch_surface_blend_frag_spv_bytes,ssx3_vk_native_patch_surface_blend_frag_disabled1_spv_bytes};
-  sm.codeSize=sizes[q->patch_disabled_textures];sm.pCode=programs[q->patch_disabled_textures];break;
+  if(q->fragment_variant==SSX3_VK_FRAG_VARIANT_EXACT_NO_ALPHA){
+   sm.codeSize=ssx3_vk_native_patch_surface_blend_frag_no_alpha_spv_bytes;sm.pCode=ssx3_vk_native_patch_surface_blend_frag_no_alpha_spv;
+  }else{
+   const uint32_t *programs[]={ssx3_vk_native_patch_surface_blend_frag_spv,ssx3_vk_native_patch_surface_blend_frag_disabled1_spv};
+   const size_t sizes[]={ssx3_vk_native_patch_surface_blend_frag_spv_bytes,ssx3_vk_native_patch_surface_blend_frag_disabled1_spv_bytes};
+   sm.codeSize=sizes[q->patch_disabled_textures];sm.pCode=programs[q->patch_disabled_textures];
+  }
+  break;
  }
  case SSX3_VK_FRAGMENT_PATCH_DETAIL:{
-  const uint32_t *programs[]={ssx3_vk_native_patch_detail_frag_spv,ssx3_vk_native_patch_detail_frag_disabled1_spv,ssx3_vk_native_patch_detail_frag_disabled2_spv,ssx3_vk_native_patch_detail_frag_disabled3_spv};
-  const size_t sizes[]={ssx3_vk_native_patch_detail_frag_spv_bytes,ssx3_vk_native_patch_detail_frag_disabled1_spv_bytes,ssx3_vk_native_patch_detail_frag_disabled2_spv_bytes,ssx3_vk_native_patch_detail_frag_disabled3_spv_bytes};
-  sm.codeSize=sizes[q->patch_disabled_textures];sm.pCode=programs[q->patch_disabled_textures];break;
+  if(q->fragment_variant==SSX3_VK_FRAG_VARIANT_EXACT_NO_ALPHA){
+   sm.codeSize=ssx3_vk_native_patch_detail_frag_no_alpha_spv_bytes;sm.pCode=ssx3_vk_native_patch_detail_frag_no_alpha_spv;
+  }else{
+   const uint32_t *programs[]={ssx3_vk_native_patch_detail_frag_spv,ssx3_vk_native_patch_detail_frag_disabled1_spv,ssx3_vk_native_patch_detail_frag_disabled2_spv,ssx3_vk_native_patch_detail_frag_disabled3_spv};
+   const size_t sizes[]={ssx3_vk_native_patch_detail_frag_spv_bytes,ssx3_vk_native_patch_detail_frag_disabled1_spv_bytes,ssx3_vk_native_patch_detail_frag_disabled2_spv_bytes,ssx3_vk_native_patch_detail_frag_disabled3_spv_bytes};
+   sm.codeSize=sizes[q->patch_disabled_textures];sm.pCode=programs[q->patch_disabled_textures];
+  }
+  break;
  }
  case SSX3_VK_FRAGMENT_PATCH_REFLECTION:{
-  const uint32_t *programs[]={ssx3_vk_native_patch_reflection_frag_spv,ssx3_vk_native_patch_reflection_frag_disabled1_spv,ssx3_vk_native_patch_reflection_frag_disabled2_spv,ssx3_vk_native_patch_reflection_frag_disabled3_spv};
-  const size_t sizes[]={ssx3_vk_native_patch_reflection_frag_spv_bytes,ssx3_vk_native_patch_reflection_frag_disabled1_spv_bytes,ssx3_vk_native_patch_reflection_frag_disabled2_spv_bytes,ssx3_vk_native_patch_reflection_frag_disabled3_spv_bytes};
-  sm.codeSize=sizes[q->patch_disabled_textures];sm.pCode=programs[q->patch_disabled_textures];break;
+  if(q->fragment_variant==SSX3_VK_FRAG_VARIANT_EXACT_NO_ALPHA){
+   sm.codeSize=ssx3_vk_native_patch_reflection_frag_no_alpha_spv_bytes;sm.pCode=ssx3_vk_native_patch_reflection_frag_no_alpha_spv;
+  }else{
+   const uint32_t *programs[]={ssx3_vk_native_patch_reflection_frag_spv,ssx3_vk_native_patch_reflection_frag_disabled1_spv,ssx3_vk_native_patch_reflection_frag_disabled2_spv,ssx3_vk_native_patch_reflection_frag_disabled3_spv};
+   const size_t sizes[]={ssx3_vk_native_patch_reflection_frag_spv_bytes,ssx3_vk_native_patch_reflection_frag_disabled1_spv_bytes,ssx3_vk_native_patch_reflection_frag_disabled2_spv_bytes,ssx3_vk_native_patch_reflection_frag_disabled3_spv_bytes};
+   sm.codeSize=sizes[q->patch_disabled_textures];sm.pCode=programs[q->patch_disabled_textures];
+  }
+  break;
  }
  case SSX3_VK_FRAGMENT_PATCH_DETAIL_BLEND:{
-  const uint32_t *programs[]={ssx3_vk_native_patch_detail_blend_frag_spv,ssx3_vk_native_patch_detail_blend_frag_disabled1_spv,ssx3_vk_native_patch_detail_blend_frag_disabled2_spv,ssx3_vk_native_patch_detail_blend_frag_disabled3_spv};
-  const size_t sizes[]={ssx3_vk_native_patch_detail_blend_frag_spv_bytes,ssx3_vk_native_patch_detail_blend_frag_disabled1_spv_bytes,ssx3_vk_native_patch_detail_blend_frag_disabled2_spv_bytes,ssx3_vk_native_patch_detail_blend_frag_disabled3_spv_bytes};
-  sm.codeSize=sizes[q->patch_disabled_textures];sm.pCode=programs[q->patch_disabled_textures];break;
+  if(q->fragment_variant==SSX3_VK_FRAG_VARIANT_EXACT_NO_ALPHA){
+   sm.codeSize=ssx3_vk_native_patch_detail_blend_frag_no_alpha_spv_bytes;sm.pCode=ssx3_vk_native_patch_detail_blend_frag_no_alpha_spv;
+  }else{
+   const uint32_t *programs[]={ssx3_vk_native_patch_detail_blend_frag_spv,ssx3_vk_native_patch_detail_blend_frag_disabled1_spv,ssx3_vk_native_patch_detail_blend_frag_disabled2_spv,ssx3_vk_native_patch_detail_blend_frag_disabled3_spv};
+   const size_t sizes[]={ssx3_vk_native_patch_detail_blend_frag_spv_bytes,ssx3_vk_native_patch_detail_blend_frag_disabled1_spv_bytes,ssx3_vk_native_patch_detail_blend_frag_disabled2_spv_bytes,ssx3_vk_native_patch_detail_blend_frag_disabled3_spv_bytes};
+   sm.codeSize=sizes[q->patch_disabled_textures];sm.pCode=programs[q->patch_disabled_textures];
+  }
+  break;
  }
  case SSX3_VK_FRAGMENT_PATCH_REFLECTION_BLEND:{
-  const uint32_t *programs[]={ssx3_vk_native_patch_reflection_blend_frag_spv,ssx3_vk_native_patch_reflection_blend_frag_disabled1_spv,ssx3_vk_native_patch_reflection_blend_frag_disabled2_spv,ssx3_vk_native_patch_reflection_blend_frag_disabled3_spv};
-  const size_t sizes[]={ssx3_vk_native_patch_reflection_blend_frag_spv_bytes,ssx3_vk_native_patch_reflection_blend_frag_disabled1_spv_bytes,ssx3_vk_native_patch_reflection_blend_frag_disabled2_spv_bytes,ssx3_vk_native_patch_reflection_blend_frag_disabled3_spv_bytes};
-  sm.codeSize=sizes[q->patch_disabled_textures];sm.pCode=programs[q->patch_disabled_textures];break;
+  if(q->fragment_variant==SSX3_VK_FRAG_VARIANT_EXACT_NO_ALPHA){
+   sm.codeSize=ssx3_vk_native_patch_reflection_blend_frag_no_alpha_spv_bytes;sm.pCode=ssx3_vk_native_patch_reflection_blend_frag_no_alpha_spv;
+  }else{
+   const uint32_t *programs[]={ssx3_vk_native_patch_reflection_blend_frag_spv,ssx3_vk_native_patch_reflection_blend_frag_disabled1_spv,ssx3_vk_native_patch_reflection_blend_frag_disabled2_spv,ssx3_vk_native_patch_reflection_blend_frag_disabled3_spv};
+   const size_t sizes[]={ssx3_vk_native_patch_reflection_blend_frag_spv_bytes,ssx3_vk_native_patch_reflection_blend_frag_disabled1_spv_bytes,ssx3_vk_native_patch_reflection_blend_frag_disabled2_spv_bytes,ssx3_vk_native_patch_reflection_blend_frag_disabled3_spv_bytes};
+   sm.codeSize=sizes[q->patch_disabled_textures];sm.pCode=programs[q->patch_disabled_textures];
+  }
+  break;
  }
  case SSX3_VK_FRAGMENT_PATCH_SPECIAL:{
-  const uint32_t *programs[]={ssx3_vk_native_patch_special_frag_spv,ssx3_vk_native_patch_special_frag_disabled1_spv};
-  const size_t sizes[]={ssx3_vk_native_patch_special_frag_spv_bytes,ssx3_vk_native_patch_special_frag_disabled1_spv_bytes};
-  sm.codeSize=sizes[q->patch_disabled_textures];sm.pCode=programs[q->patch_disabled_textures];break;
+  if(q->fragment_variant==SSX3_VK_FRAG_VARIANT_EXACT_NO_ALPHA){
+   sm.codeSize=ssx3_vk_native_patch_special_frag_no_alpha_spv_bytes;sm.pCode=ssx3_vk_native_patch_special_frag_no_alpha_spv;
+  }else if(q->fragment_variant==SSX3_VK_FRAG_VARIANT_EXACT_NO_DEPTH||q->fragment_variant==SSX3_VK_FRAG_VARIANT_BEAM_DEPTH_ALPHA){
+   sm.codeSize=ssx3_vk_native_patch_special_frag_no_depth_spv_bytes;sm.pCode=ssx3_vk_native_patch_special_frag_no_depth_spv;
+  }else if(q->fragment_variant==SSX3_VK_FRAG_VARIANT_EXACT_NO_ALPHA_NO_DEPTH||q->fragment_variant==SSX3_VK_FRAG_VARIANT_BEAM_DEPTH_NO_ALPHA){
+   sm.codeSize=ssx3_vk_native_patch_special_frag_no_alpha_no_depth_spv_bytes;sm.pCode=ssx3_vk_native_patch_special_frag_no_alpha_no_depth_spv;
+  }else{
+   const uint32_t *programs[]={ssx3_vk_native_patch_special_frag_spv,ssx3_vk_native_patch_special_frag_disabled1_spv};
+   const size_t sizes[]={ssx3_vk_native_patch_special_frag_spv_bytes,ssx3_vk_native_patch_special_frag_disabled1_spv_bytes};
+   sm.codeSize=sizes[q->patch_disabled_textures];sm.pCode=programs[q->patch_disabled_textures];
+  }
+  break;
  }
  case SSX3_VK_FRAGMENT_GRID_STANDARD:sm.codeSize=ssx3_vk_native_grid_standard_frag_spv_bytes;sm.pCode=ssx3_vk_native_grid_standard_frag_spv;break;
  case SSX3_VK_FRAGMENT_GRID_REFLECTED:sm.codeSize=ssx3_vk_native_grid_reflected_frag_spv_bytes;sm.pCode=ssx3_vk_native_grid_reflected_frag_spv;break;
@@ -1048,7 +1212,7 @@ static enum ssx3_vk_status create_objects(struct ssx3_vk_context*c,struct ssx3_v
  VkSpecializationInfo vertex_spec={.mapEntryCount=1,.pMapEntries=&alpha_entry,.dataSize=sizeof billboard,.pData=&billboard};
  VkPipelineShaderStageCreateInfo stages[2]={
   {.sType=VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,.stage=VK_SHADER_STAGE_VERTEX_BIT,.module=d->vs,.pName="main",.pSpecializationInfo=(q->vertex_layout==SSX3_VK_VERTEX_GLYPH||q->vertex_layout==SSX3_VK_VERTEX_BILLBOARD)?&vertex_spec:grid_layout(q->vertex_layout)?&grid_spec:q->vertex_layout==SSX3_VK_VERTEX_MESH?&mesh_spec:q->vertex_layout==SSX3_VK_VERTEX_PATCH?&patch_spec:NULL},
-  {.sType=VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,.stage=VK_SHADER_STAGE_FRAGMENT_BIT,.module=d->fs,.pName="main",.pSpecializationInfo=&alpha_spec}};
+  {.sType=VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,.stage=VK_SHADER_STAGE_FRAGMENT_BIT,.module=d->fs,.pName="main",.pSpecializationInfo=fragment_variant_uses_alpha_spec(q->fragment_variant)?&alpha_spec:NULL}};
  VkVertexInputBindingDescription binding={0,(uint32_t)ssx3_vk_runtime_vertex_stride(q),VK_VERTEX_INPUT_RATE_VERTEX};
  VkVertexInputAttributeDescription attrs[5]={{0,0,VK_FORMAT_R32G32B32A32_SFLOAT,0},{1,0,VK_FORMAT_R32G32B32A32_SFLOAT,16},{2,0,VK_FORMAT_R32G32B32A32_SFLOAT,32},{3,0,VK_FORMAT_R32G32B32A32_SFLOAT,48}};
  unsigned attribute_count=color_material(q)?4u:3u;
@@ -1142,7 +1306,15 @@ static enum ssx3_vk_status create_objects(struct ssx3_vk_context*c,struct ssx3_v
   VK_DYNAMIC_STATE_STENCIL_OP_EXT,VK_DYNAMIC_STATE_COLOR_BLEND_ENABLE_EXT,VK_DYNAMIC_STATE_COLOR_BLEND_EQUATION_EXT,
   VK_DYNAMIC_STATE_COLOR_WRITE_MASK_EXT};
  VkPipelineDynamicStateCreateInfo dyn={.sType=VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,.dynamicStateCount=c->dynamic_draw.CullMode?sizeof states/sizeof *states:6,.pDynamicStates=states};
- VkGraphicsPipelineCreateInfo gp={.sType=VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,.stageCount=2,.pStages=stages,.pVertexInputState=&vi,.pInputAssemblyState=&ia,
+ VkPipelineFragmentShadingRateStateCreateInfoKHR fsr={
+  .sType=VK_STRUCTURE_TYPE_PIPELINE_FRAGMENT_SHADING_RATE_STATE_CREATE_INFO_KHR,
+  .fragmentSize={
+   (q->shading_rate==SSX3_VK_SHADING_RATE_2X2||q->shading_rate==SSX3_VK_SHADING_RATE_2X1)?2u:1u,
+   (q->shading_rate==SSX3_VK_SHADING_RATE_2X2||q->shading_rate==SSX3_VK_SHADING_RATE_1X2)?2u:1u
+  },
+  .combinerOps={VK_FRAGMENT_SHADING_RATE_COMBINER_OP_KEEP_KHR,VK_FRAGMENT_SHADING_RATE_COMBINER_OP_KEEP_KHR}
+ };
+ VkGraphicsPipelineCreateInfo gp={.sType=VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,.pNext=q->shading_rate!=SSX3_VK_SHADING_RATE_1X1?&fsr:NULL,.stageCount=2,.pStages=stages,.pVertexInputState=&vi,.pInputAssemblyState=&ia,
   .pViewportState=&vp,.pRasterizationState=&rs,.pMultisampleState=&ms,.pDepthStencilState=&ds,.pColorBlendState=&cb,.pDynamicState=&dyn,.layout=d->layout,.renderPass=d->pass,.subpass=0};
  uint64_t started=c->profiling_enabled?pipeline_time():0;
  VkPipeline made=VK_NULL_HANDLE;VkResult vkr=vkCreateGraphicsPipelines(c->device,d->cache?d->cache->vk_pipeline_cache:VK_NULL_HANDLE,1,&gp,NULL,&made);
@@ -1181,36 +1353,57 @@ static enum ssx3_vk_status prepare_scene_pipelines(struct ssx3_vk_context *c,str
   enum ssx3_vk_vertex_layout vertex;
   enum ssx3_vk_fragment_kind fragment;
   enum ssx3_vk_patch_vertex_variant variant;
+  enum ssx3_vk_fragment_variant frag_variant;
+  enum ssx3_vk_shading_rate rate;
  } programs[]={
-  {SSX3_VK_VERTEX_PARTICLE_TRACKS,SSX3_VK_FRAGMENT_PARTICLE_TRACKS,0},
-  {SSX3_VK_VERTEX_PARTICLE_COLORS,SSX3_VK_FRAGMENT_PARTICLE_COLORS,0},
-  {SSX3_VK_VERTEX_ANIMATED_POINTS,SSX3_VK_FRAGMENT_PARTICLE_COLORS,0},
-  {SSX3_VK_VERTEX_WRAPPED_POINTS,SSX3_VK_FRAGMENT_PARTICLE_COLORS,0},
-  {SSX3_VK_VERTEX_WEATHER,SSX3_VK_FRAGMENT_WEATHER,0},
-  {SSX3_VK_VERTEX_INDEXED_STRIP,SSX3_VK_FRAGMENT_INDEXED_STRIP,0},
-  {SSX3_VK_VERTEX_INDEXED_STRIP,SSX3_VK_FRAGMENT_LINE_FOG,0},
-  {SSX3_VK_VERTEX_MESH_STRIP,SSX3_VK_FRAGMENT_MESH_STRIP,0},
-  {SSX3_VK_VERTEX_GLYPH,SSX3_VK_FRAGMENT_TEXTURE_MODULATE,0},
-  {SSX3_VK_VERTEX_BILLBOARD,SSX3_VK_FRAGMENT_TEXTURE_MODULATE,0},
-  {SSX3_VK_VERTEX_SPHERE,SSX3_VK_FRAGMENT_SPHERE_FOG,0},
-  {SSX3_VK_VERTEX_GRID_STANDARD,SSX3_VK_FRAGMENT_GRID_STANDARD,0},
-  {SSX3_VK_VERTEX_GRID_PROJECTED,SSX3_VK_FRAGMENT_GRID_PROJECTED,0},
-  {SSX3_VK_VERTEX_GRID_REFLECTED,SSX3_VK_FRAGMENT_GRID_REFLECTED,0},
-  {SSX3_VK_VERTEX_MESH,SSX3_VK_FRAGMENT_MESH_BASIC,0},
-  {SSX3_VK_VERTEX_MESH,SSX3_VK_FRAGMENT_MESH_REFLECTED,0},
-  {SSX3_VK_VERTEX_MESH_SECONDARY,SSX3_VK_FRAGMENT_MESH_SECONDARY,0},
-  {SSX3_VK_VERTEX_PATCH,SSX3_VK_FRAGMENT_PATCH_SURFACE,SSX3_VK_PATCH_COLOR},
-  {SSX3_VK_VERTEX_PATCH,SSX3_VK_FRAGMENT_PATCH_SURFACE,SSX3_VK_PATCH_LIT},
-  {SSX3_VK_VERTEX_PATCH,SSX3_VK_FRAGMENT_PATCH_DETAIL,SSX3_VK_PATCH_COLOR},
-  {SSX3_VK_VERTEX_PATCH,SSX3_VK_FRAGMENT_PATCH_DETAIL,SSX3_VK_PATCH_LIT},
-  {SSX3_VK_VERTEX_PATCH,SSX3_VK_FRAGMENT_PATCH_REFLECTION,SSX3_VK_PATCH_COLOR_REFLECTED},
-  {SSX3_VK_VERTEX_PATCH,SSX3_VK_FRAGMENT_PATCH_REFLECTION,SSX3_VK_PATCH_LIT_REFLECTED}
+  {SSX3_VK_VERTEX_PARTICLE_TRACKS,SSX3_VK_FRAGMENT_PARTICLE_TRACKS,0,SSX3_VK_FRAG_VARIANT_REFERENCE,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_PARTICLE_COLORS,SSX3_VK_FRAGMENT_PARTICLE_COLORS,0,SSX3_VK_FRAG_VARIANT_REFERENCE,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_ANIMATED_POINTS,SSX3_VK_FRAGMENT_PARTICLE_COLORS,0,SSX3_VK_FRAG_VARIANT_REFERENCE,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_WRAPPED_POINTS,SSX3_VK_FRAGMENT_PARTICLE_COLORS,0,SSX3_VK_FRAG_VARIANT_REFERENCE,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_WEATHER,SSX3_VK_FRAGMENT_WEATHER,0,SSX3_VK_FRAG_VARIANT_REFERENCE,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_INDEXED_STRIP,SSX3_VK_FRAGMENT_INDEXED_STRIP,0,SSX3_VK_FRAG_VARIANT_REFERENCE,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_INDEXED_STRIP,SSX3_VK_FRAGMENT_LINE_FOG,0,SSX3_VK_FRAG_VARIANT_REFERENCE,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_MESH_STRIP,SSX3_VK_FRAGMENT_MESH_STRIP,0,SSX3_VK_FRAG_VARIANT_REFERENCE,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_GLYPH,SSX3_VK_FRAGMENT_TEXTURE_MODULATE,0,SSX3_VK_FRAG_VARIANT_REFERENCE,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_BILLBOARD,SSX3_VK_FRAGMENT_TEXTURE_MODULATE,0,SSX3_VK_FRAG_VARIANT_REFERENCE,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_SPHERE,SSX3_VK_FRAGMENT_SPHERE_FOG,0,SSX3_VK_FRAG_VARIANT_REFERENCE,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_GRID_STANDARD,SSX3_VK_FRAGMENT_GRID_STANDARD,0,SSX3_VK_FRAG_VARIANT_REFERENCE,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_GRID_PROJECTED,SSX3_VK_FRAGMENT_GRID_PROJECTED,0,SSX3_VK_FRAG_VARIANT_REFERENCE,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_GRID_REFLECTED,SSX3_VK_FRAGMENT_GRID_REFLECTED,0,SSX3_VK_FRAG_VARIANT_REFERENCE,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_MESH,SSX3_VK_FRAGMENT_MESH_BASIC,0,SSX3_VK_FRAG_VARIANT_REFERENCE,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_MESH,SSX3_VK_FRAGMENT_MESH_REFLECTED,0,SSX3_VK_FRAG_VARIANT_REFERENCE,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_MESH_SECONDARY,SSX3_VK_FRAGMENT_MESH_SECONDARY,0,SSX3_VK_FRAG_VARIANT_REFERENCE,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_PATCH,SSX3_VK_FRAGMENT_PATCH_SURFACE,SSX3_VK_PATCH_COLOR,SSX3_VK_FRAG_VARIANT_REFERENCE,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_PATCH,SSX3_VK_FRAGMENT_PATCH_SURFACE,SSX3_VK_PATCH_LIT,SSX3_VK_FRAG_VARIANT_REFERENCE,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_PATCH,SSX3_VK_FRAGMENT_PATCH_SURFACE,SSX3_VK_PATCH_COLOR,SSX3_VK_FRAG_VARIANT_EXACT_NO_ALPHA,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_PATCH,SSX3_VK_FRAGMENT_PATCH_SURFACE,SSX3_VK_PATCH_LIT,SSX3_VK_FRAG_VARIANT_EXACT_NO_ALPHA,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_PATCH,SSX3_VK_FRAGMENT_PATCH_SURFACE,SSX3_VK_PATCH_COLOR,SSX3_VK_FRAG_VARIANT_EXACT_NO_ALPHA_NO_DEPTH,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_PATCH,SSX3_VK_FRAGMENT_PATCH_SURFACE,SSX3_VK_PATCH_LIT,SSX3_VK_FRAG_VARIANT_EXACT_NO_ALPHA_NO_DEPTH,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_PATCH,SSX3_VK_FRAGMENT_PATCH_DETAIL,SSX3_VK_PATCH_COLOR,SSX3_VK_FRAG_VARIANT_REFERENCE,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_PATCH,SSX3_VK_FRAGMENT_PATCH_DETAIL,SSX3_VK_PATCH_LIT,SSX3_VK_FRAG_VARIANT_REFERENCE,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_PATCH,SSX3_VK_FRAGMENT_PATCH_DETAIL,SSX3_VK_PATCH_COLOR,SSX3_VK_FRAG_VARIANT_EXACT_NO_ALPHA,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_PATCH,SSX3_VK_FRAGMENT_PATCH_DETAIL,SSX3_VK_PATCH_LIT,SSX3_VK_FRAG_VARIANT_EXACT_NO_ALPHA,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_PATCH,SSX3_VK_FRAGMENT_PATCH_DETAIL_BLEND,SSX3_VK_PATCH_COLOR,SSX3_VK_FRAG_VARIANT_EXACT_NO_ALPHA,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_PATCH,SSX3_VK_FRAGMENT_PATCH_DETAIL_BLEND,SSX3_VK_PATCH_LIT,SSX3_VK_FRAG_VARIANT_EXACT_NO_ALPHA,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_PATCH,SSX3_VK_FRAGMENT_PATCH_REFLECTION,SSX3_VK_PATCH_COLOR_REFLECTED,SSX3_VK_FRAG_VARIANT_REFERENCE,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_PATCH,SSX3_VK_FRAGMENT_PATCH_REFLECTION,SSX3_VK_PATCH_LIT_REFLECTED,SSX3_VK_FRAG_VARIANT_REFERENCE,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_PATCH,SSX3_VK_FRAGMENT_PATCH_REFLECTION,SSX3_VK_PATCH_COLOR_REFLECTED,SSX3_VK_FRAG_VARIANT_EXACT_NO_ALPHA,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_PATCH,SSX3_VK_FRAGMENT_PATCH_REFLECTION,SSX3_VK_PATCH_LIT_REFLECTED,SSX3_VK_FRAG_VARIANT_EXACT_NO_ALPHA,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_PATCH,SSX3_VK_FRAGMENT_PATCH_SPECIAL,SSX3_VK_PATCH_COLOR,SSX3_VK_FRAG_VARIANT_REFERENCE,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_PATCH,SSX3_VK_FRAGMENT_PATCH_SPECIAL,SSX3_VK_PATCH_COLOR,SSX3_VK_FRAG_VARIANT_EXACT_NO_ALPHA,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_PATCH,SSX3_VK_FRAGMENT_PATCH_SPECIAL,SSX3_VK_PATCH_COLOR,SSX3_VK_FRAG_VARIANT_BEAM_DEPTH_NO_ALPHA,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_PATCH,SSX3_VK_FRAGMENT_PATCH_SPECIAL,SSX3_VK_PATCH_COLOR,SSX3_VK_FRAG_VARIANT_BEAM_DEPTH_ALPHA,SSX3_VK_SHADING_RATE_1X1},
+  {SSX3_VK_VERTEX_PATCH,SSX3_VK_FRAGMENT_PATCH_SPECIAL,SSX3_VK_PATCH_COLOR,SSX3_VK_FRAG_VARIANT_BEAM_DEPTH_NO_ALPHA,SSX3_VK_SHADING_RATE_2X2},
+  {SSX3_VK_VERTEX_PATCH,SSX3_VK_FRAGMENT_PATCH_SPECIAL,SSX3_VK_PATCH_COLOR,SSX3_VK_FRAG_VARIANT_BEAM_DEPTH_ALPHA,SSX3_VK_SHADING_RATE_2X2}
  };
  for(unsigned i=0;i<sizeof programs/sizeof *programs;i++){
   unsigned points=programs[i].vertex>=SSX3_VK_VERTEX_PARTICLE_TRACKS&&programs[i].vertex<=SSX3_VK_VERTEX_ANIMATED_POINTS;
   if(points&&!c->enabled_features.largePoints)continue;
+  if(programs[i].rate!=SSX3_VK_SHADING_RATE_1X1&&
+     (!c->fragment_shading_rate_enabled||!(c->single_sample_shading_rate_mask&(1u<<programs[i].rate))))continue;
   struct ssx3_vk_runtime_draw d={.cache=cache,.request={
    .vertex_layout=programs[i].vertex,.fragment_kind=programs[i].fragment,.patch_variant=programs[i].variant,
+   .fragment_variant=programs[i].frag_variant,.shading_rate=programs[i].rate,
    .topology=points?VK_PRIMITIVE_TOPOLOGY_POINT_LIST:
     programs[i].vertex==SSX3_VK_VERTEX_SPHERE?VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST:VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP}};
   d.sample_mask=ssx3_vk_runtime_sample_mask(&d.request);
@@ -1489,6 +1682,12 @@ static enum ssx3_vk_status runtime_draw_prepare(struct ssx3_vk_context*c,
    t->depth!=NULL,depth_valid,t->depth&&depth_valid?(unsigned)t->depth->format:0,t->depth&&depth_valid?t->depth->width:0,t->depth&&depth_valid?t->depth->height:0,t->depth&&depth_valid?t->depth->levels:0,t->color==t->depth);
   return request_refuse(c,q,"attachment format, level or dimensions do not match draw");
  }
+ if((q->fragment_variant==SSX3_VK_FRAG_VARIANT_BEAM_DEPTH_NO_ALPHA||q->fragment_variant==SSX3_VK_FRAG_VARIANT_BEAM_DEPTH_ALPHA)&&
+    (!t->depth||t->color->samples!=VK_SAMPLE_COUNT_1_BIT||t->depth->samples!=VK_SAMPLE_COUNT_1_BIT||t->color_level!=0u))
+  return request_refuse(c,q,"beam depth variant requires single-sample depth target");
+ if(q->shading_rate!=SSX3_VK_SHADING_RATE_1X1&&
+    (!c->fragment_shading_rate_enabled||!(c->single_sample_shading_rate_mask&(1u<<q->shading_rate))))
+  return request_refuse(c,q,"requested fragment shading rate unavailable");
  for(unsigned i=0;i<3;i++)if(sample_mask&(1u<<i)){
   struct ssx3_vk_image *image=sample_image(t,i);
   if(!draw_image_valid(c,image,VK_FORMAT_R8G8B8A8_UNORM,VK_IMAGE_USAGE_SAMPLED_BIT,recording_tail)||image==t->color||image==t->depth||image==t->color->resolve||(t->depth&&image==t->depth->resolve)){
@@ -1619,6 +1818,7 @@ static enum ssx3_vk_status runtime_draw_prepare(struct ssx3_vk_context*c,
    !memcmp(&snapshot,&d->cache->batch_uniform_snapshot,sizeof snapshot);
   if(reuse){
    d->uniform_buffer=&d->cache->batch_uniform_arena;d->uniform_offset=d->cache->batch_uniform_offset;d->uniform_from_arena=1;
+   if(c->profile_lighting){d->cache->uniform_hits++;d->cache->uniform_bytes_saved+=sizeof snapshot;}
   }else if(use_batch_pool&&d->cache&&d->cache->batch_uniform_arena.mapped){
    VkDeviceSize ualign=c->properties.limits.minUniformBufferOffsetAlignment;if(ualign<16u)ualign=16u;
    VkDeviceSize uoff=align_up_vk(d->cache->batch_uniform_used,ualign);
@@ -1690,6 +1890,38 @@ static enum ssx3_vk_status runtime_draw_prepare(struct ssx3_vk_context*c,
    st=draw_write(c,d->semantic_buffer,d->semantic_offset,data,size,recording_tail);if(st)return st;
    if(slot&&d->semantic_from_arena){
     memcpy(slot->bytes,data,size);slot->offset=d->semantic_offset;slot->size=size;
+   }
+  }
+  if(c->profile_lighting&&use_batch_pool&&d->cache&&q->vertex_layout==SSX3_VK_VERTEX_PATCH&&q->patch_uniforms){
+   if(!d->cache->patch_lighting){
+    d->cache->patch_lighting=calloc(1,sizeof *d->cache->patch_lighting);
+    if(d->cache->patch_lighting)d->cache->patch_lighting->stamp=1;
+   }
+   struct patch_lighting_table *lt=d->cache->patch_lighting;
+   if(lt){
+    const unsigned char *bytes=(const unsigned char *)q->patch_uniforms->lighting_constant;
+    uint64_t h=UINT64_C(14695981039346656037);
+    for(unsigned i=0;i<PATCH_LIGHTING_BYTES;i++){h^=bytes[i];h*=UINT64_C(1099511628211);}
+    ++d->cache->patch_lighting_draws;
+    if(lt->last_valid&&!memcmp(lt->last,bytes,PATCH_LIGHTING_BYTES)){
+     ++d->cache->patch_lighting_same_prev;
+     if(!reuse)++d->cache->patch_lighting_same_prev_diff_xform;
+    }
+    memcpy(lt->last,bytes,PATCH_LIGHTING_BYTES);lt->last_valid=1;
+    unsigned pos=(unsigned)h&(PATCH_LIGHTING_SLOTS-1u);
+    int found=0;
+    while(lt->slots[pos].stamp==lt->stamp){
+     if(lt->slots[pos].hash==h&&!memcmp(lt->unique[lt->slots[pos].index],bytes,PATCH_LIGHTING_BYTES)){found=1;break;}
+     pos=(pos+1u)&(PATCH_LIGHTING_SLOTS-1u);
+    }
+    if(found){
+     ++d->cache->patch_lighting_repeat;
+     if(!reuse)++d->cache->patch_lighting_repeat_diff_xform;
+    }else if(lt->count<SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT){
+     memcpy(lt->unique[lt->count],bytes,PATCH_LIGHTING_BYTES);
+     lt->slots[pos].stamp=lt->stamp;lt->slots[pos].index=lt->count;lt->slots[pos].hash=h;
+     ++lt->count;++d->cache->patch_lighting_unique_total;
+    }
    }
   }
  }
@@ -1885,6 +2117,12 @@ struct shadow_pass {
  VkClearColorValue clear;
  unsigned first;
 };
+struct batch_lighting_snapshot {
+ uint64_t desc_alloc,desc_reuse,desc_shared,desc_adjacent;
+ uint64_t uniform_hits,uniform_bytes_saved;
+ uint64_t semantic_hits,semantic_bytes_saved;
+ uint64_t patch_draws,patch_unique,patch_repeat,patch_repeat_diff,patch_same_prev,patch_same_prev_diff;
+};
 struct ssx3_vk_runtime_draw_batch {
  struct ssx3_vk_runtime_draw_batch **slot;
  struct ssx3_vk_context *context;uintptr_t cookie;
@@ -1895,9 +2133,15 @@ struct ssx3_vk_runtime_draw_batch {
  VkImageView color_view,depth_view,texture_views[3];
  struct ssx3_vk_runtime_draw *draw[SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT];
  struct batch_samples *samples;
+ VkQueryPool stat_queries;
+ struct fragment_stat_range *stat_ranges;
  unsigned count,registered,state,command_owned,texture_used,owns_batch_pool;
  unsigned clear_color,shadow_count,scene_first,tail_count,tail_ready,tail_active,tail_fault;
  unsigned stamps,tail_stamps,scenery;
+ unsigned stat_active,stat_skipped_secondary,stat_count,stat_total_ranges,stat_truncated_draws,light_end_captured;
+ unsigned last_stat_ranges,last_stat_total_ranges,last_stat_truncated_draws,last_stat_missing,last_stat_skipped_secondary;
+ uint64_t last_stat_invocations;
+ struct batch_lighting_snapshot light_start,light_end,tail_light_start;
  struct shadow_pass shadows[SSX3_VK_SHADOW_PASS_LIMIT];
  VkClearColorValue clear_value;
  uint64_t attempt,submission;
@@ -1952,6 +2196,33 @@ static void batch_sampled_layouts(struct ssx3_vk_runtime_draw_batch*b,unsigned k
  }
 }
 
+static struct batch_lighting_snapshot capture_lighting_snapshot(const struct ssx3_vk_runtime_pipeline_cache *p)
+{
+ struct batch_lighting_snapshot s={0};
+ if(!p)return s;
+ s.desc_alloc=p->descriptor_allocations;
+ s.desc_reuse=p->descriptor_reuses;
+ s.desc_shared=p->descriptor_hits;
+ s.desc_adjacent=p->adjacent_hits;
+ s.uniform_hits=p->uniform_hits;
+ s.uniform_bytes_saved=p->uniform_bytes_saved;
+ s.semantic_hits=p->semantic_hits;
+ s.semantic_bytes_saved=p->semantic_bytes_saved;
+ s.patch_draws=p->patch_lighting_draws;
+ s.patch_unique=p->patch_lighting_unique_total;
+ s.patch_repeat=p->patch_lighting_repeat;
+ s.patch_repeat_diff=p->patch_lighting_repeat_diff_xform;
+ s.patch_same_prev=p->patch_lighting_same_prev;
+ s.patch_same_prev_diff=p->patch_lighting_same_prev_diff_xform;
+ return s;
+}
+static void reset_patch_lighting_table(struct ssx3_vk_runtime_pipeline_cache *p)
+{
+ if(!p||!p->patch_lighting)return;
+ struct patch_lighting_table *lt=p->patch_lighting;
+ lt->count=0;lt->last_valid=0;
+ if(!++lt->stamp){memset(lt->slots,0,sizeof lt->slots);lt->stamp=1;}
+}
 static void set_batch_target(struct ssx3_vk_runtime_draw_batch *b,const struct ssx3_vk_runtime_draw_target *t)
 {
  b->target=*t;
@@ -2009,6 +2280,10 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_batch_open(struct ssx3_vk_context*c,
   p->batch_geom_used=p->geometry?SSX3_GEOMETRY_BYTES:0;
   p->batch_uniform_used=0;
   b->owns_batch_pool=1;
+  if(c->profile_lighting){
+   reset_patch_lighting_table(p);
+   b->light_start=capture_lighting_snapshot(p);
+  }
  }
  *out=b;return SSX3_VK_OK;
 }
@@ -2180,6 +2455,10 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_batch_stage_tail(struct ssx3_vk_context
     t->color_level!=b->target.color_level||t->color->samples!=VK_SAMPLE_COUNT_1_BIT||
     b->count+b->tail_count>=SSX3_VK_RUNTIME_DRAW_BATCH_LIMIT)return SSX3_VK_BUSY;
  unsigned i=b->count+b->tail_count;
+ if(c->profile_lighting&&!b->tail_count){
+  reset_patch_lighting_table(p);
+  b->tail_light_start=capture_lighting_snapshot(p);
+ }
  enum ssx3_vk_status st=runtime_draw_prepare(c,b->cache_slot,&b->draw[i],t,q,
   b->draw[b->scene_first]->framebuffer,&p->batch_draw_slots[i],1,1);
  if(b->draw[i])++b->tail_count;
@@ -2204,8 +2483,282 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_batch_select_tail(struct ssx3_vk_contex
  b->scene_first=b->count;b->count+=b->tail_count;b->tail_count=0;
  b->tail_active=1;b->tail_ready=0;b->shadow_count=0;b->clear_color=0;
  b->samples=NULL;b->cache->batch_query_count=0;
+ b->stat_active=b->stat_skipped_secondary=b->stat_count=b->stat_total_ranges=b->stat_truncated_draws=b->light_end_captured=0;
+ b->last_stat_ranges=b->last_stat_total_ranges=b->last_stat_truncated_draws=b->last_stat_missing=b->last_stat_skipped_secondary=0;
+ b->last_stat_invocations=0;
+ if(c->profile_lighting)b->light_start=b->tail_light_start;
  b->attempt=b->submission=0;b->state=BATCH_PREPARED;
  return SSX3_VK_OK;
+}
+static uint32_t normalized_f32_bits(float value)
+{
+ uint32_t bits;memcpy(&bits,&value,sizeof bits);
+ return bits==0x80000000u?0u:bits;
+}
+static enum fragment_stat_category classify_fragment_category(const struct ssx3_vk_runtime_draw_request *q,unsigned shadow)
+{
+ if(shadow||q->fragment_kind==SSX3_VK_FRAGMENT_MESH_SECONDARY)return FRAG_CAT_SHADOW;
+ if(q->profile_sky)return FRAG_CAT_SKY;
+ int alpha_on=q->alpha_test!=0||q->alpha_discard!=0;
+ int blended=q->blend_enable!=0&&
+  !(q->blend_src==VK_BLEND_FACTOR_ONE&&q->blend_dst==VK_BLEND_FACTOR_ZERO&&q->blend_equation==VK_BLEND_OP_ADD);
+ int cutout=alpha_on&&(!blended||(q->depth_write&&q->alpha_reference>0));
+ switch(q->fragment_kind){
+ case SSX3_VK_FRAGMENT_GRID_STANDARD:
+ case SSX3_VK_FRAGMENT_GRID_REFLECTED:return FRAG_CAT_TERRAIN_BASE;
+ case SSX3_VK_FRAGMENT_GRID_PROJECTED:return FRAG_CAT_TERRAIN_PROJECTED;
+ case SSX3_VK_FRAGMENT_PATCH_SPECIAL:return alpha_on?FRAG_CAT_BEAM_ALPHA_ON:FRAG_CAT_BEAM_ALPHA_OFF;
+ case SSX3_VK_FRAGMENT_PATCH_SURFACE:
+  return cutout?FRAG_CAT_SURFACE_CUTOUT:blended?FRAG_CAT_SURFACE_BLENDED:FRAG_CAT_SURFACE_OPAQUE;
+ case SSX3_VK_FRAGMENT_PATCH_SURFACE_BLEND:return FRAG_CAT_SURFACE_BLENDED;
+ case SSX3_VK_FRAGMENT_PATCH_DETAIL:
+ case SSX3_VK_FRAGMENT_PATCH_REFLECTION:
+  return cutout?FRAG_CAT_DETAIL_CUTOUT:blended?FRAG_CAT_DETAIL_BLENDED:FRAG_CAT_DETAIL_OPAQUE;
+ case SSX3_VK_FRAGMENT_PATCH_DETAIL_BLEND:
+ case SSX3_VK_FRAGMENT_PATCH_REFLECTION_BLEND:return FRAG_CAT_DETAIL_BLENDED;
+ case SSX3_VK_FRAGMENT_MESH_BASIC:
+ case SSX3_VK_FRAGMENT_MESH_REFLECTED:
+ case SSX3_VK_FRAGMENT_MESH_STRIP:
+ case SSX3_VK_FRAGMENT_INDEXED_STRIP:
+  return cutout?FRAG_CAT_MESH_CUTOUT:blended?FRAG_CAT_MESH_BLENDED:FRAG_CAT_MESH_OPAQUE;
+ case SSX3_VK_FRAGMENT_PARTICLE_TRACKS:
+ case SSX3_VK_FRAGMENT_WEATHER:
+ case SSX3_VK_FRAGMENT_PARTICLE_COLORS:
+ case SSX3_VK_FRAGMENT_SPHERE_FOG:
+ case SSX3_VK_FRAGMENT_LINE_FOG:return FRAG_CAT_EFFECTS;
+ case SSX3_VK_FRAGMENT_OCCLUSION:return FRAG_CAT_OCCLUSION;
+ default:return FRAG_CAT_OTHER;
+ }
+}
+static const char *fragment_stat_category_name(enum fragment_stat_category cat)
+{
+ switch(cat){
+ case FRAG_CAT_SHADOW:return "shadow";
+ case FRAG_CAT_SKY:return "sky";
+ case FRAG_CAT_TERRAIN_BASE:return "terrain_base";
+ case FRAG_CAT_TERRAIN_PROJECTED:return "terrain_projected";
+ case FRAG_CAT_SURFACE_OPAQUE:return "surface_opaque";
+ case FRAG_CAT_SURFACE_CUTOUT:return "surface_cutout";
+ case FRAG_CAT_SURFACE_BLENDED:return "surface_blended";
+ case FRAG_CAT_DETAIL_OPAQUE:return "detail_opaque";
+ case FRAG_CAT_DETAIL_CUTOUT:return "detail_cutout";
+ case FRAG_CAT_DETAIL_BLENDED:return "detail_blended";
+ case FRAG_CAT_BEAM_ALPHA_OFF:return "beam_alpha_off";
+ case FRAG_CAT_BEAM_ALPHA_ON:return "beam_alpha_on";
+ case FRAG_CAT_MESH_OPAQUE:return "mesh_opaque";
+ case FRAG_CAT_MESH_CUTOUT:return "mesh_cutout";
+ case FRAG_CAT_MESH_BLENDED:return "mesh_blended";
+ case FRAG_CAT_EFFECTS:return "effects";
+ case FRAG_CAT_OCCLUSION:return "occlusion";
+ default:return "other";
+ }
+}
+static struct fragment_stat_key build_fragment_stat_key(const struct ssx3_vk_context *c,
+ const struct ssx3_vk_runtime_draw *d,unsigned shadow)
+{
+ const struct ssx3_vk_runtime_draw_request *q=&d->request;
+ struct fragment_stat_key k={0};
+ k.view=q->profile_view;
+ k.shadow=shadow;
+ k.category=classify_fragment_category(q,shadow);
+ k.vertex_layout=q->vertex_layout;
+ k.fragment_kind=q->fragment_kind;
+ k.patch_variant=q->vertex_layout==SSX3_VK_VERTEX_PATCH?(uint32_t)q->patch_variant:0u;
+ k.patch_disabled_textures=q->vertex_layout==SSX3_VK_VERTEX_PATCH?q->patch_disabled_textures:0u;
+ k.fragment_variant=(uint32_t)q->fragment_variant;
+ k.shading_rate=(uint32_t)q->shading_rate;
+ k.alpha_discard=q->alpha_discard;
+ k.alpha_test=q->alpha_test;
+ if(q->alpha_test){k.alpha_compare=(uint32_t)q->alpha_compare;k.alpha_reference=q->alpha_reference;}
+ k.depth_enable=q->depth_enable;
+ if(q->depth_enable){k.depth_write=q->depth_write;k.depth_func=(uint32_t)q->depth_func;}
+ k.stencil_enable=q->stencil_enable;
+ k.blend_enable=q->blend_enable;
+ if(q->blend_enable){
+  k.blend_src=(uint32_t)q->blend_src;
+  k.blend_dst=(uint32_t)q->blend_dst;
+  k.blend_equation=(uint32_t)q->blend_equation;
+ }
+ k.sample_mask=d->sample_mask;
+ float aniso=d->sample_mask?(q->texture_anisotropy>0.0f?q->texture_anisotropy:1.0f):0.0f;
+ k.anisotropy_bits=normalized_f32_bits(aniso);
+ for(unsigned s=0;s<3;s++)if(d->sample_mask&(1u<<s)){
+  struct ssx3_vk_draw_sampler es=effective_sample_state(q,s,&c->properties.limits);
+  k.samplers[s]=(struct fragment_stat_sampler){
+   .min_filter=(uint32_t)es.min_filter,.mag_filter=(uint32_t)es.mag_filter,
+   .mip_filter=(uint32_t)es.mip_filter,.address_u=(uint32_t)es.address_u,.address_v=(uint32_t)es.address_v,
+   .min_lod_bits=normalized_f32_bits(es.min_lod),.max_lod_bits=normalized_f32_bits(es.max_lod),
+   .lod_bias_bits=normalized_f32_bits(es.lod_bias)
+  };
+ }
+ k.width=q->width;
+ k.height=q->height;
+ k.samples=(uint32_t)d->target.color->samples;
+ return k;
+}
+static VkQueryPool *batch_stat_pool_slot(struct ssx3_vk_runtime_draw_batch *b)
+{return (b->owns_batch_pool&&b->cache)?&b->cache->batch_stat_queries:&b->stat_queries;}
+static struct fragment_stat_range **batch_stat_ranges_slot(struct ssx3_vk_runtime_draw_batch *b)
+{return (b->owns_batch_pool&&b->cache)?&b->cache->batch_stat_ranges:&b->stat_ranges;}
+static enum ssx3_vk_status prepare_fragment_stats(struct ssx3_vk_context *c,
+ struct ssx3_vk_runtime_draw_batch *b,unsigned passes)
+{
+ b->stat_active=b->stat_skipped_secondary=b->stat_count=b->stat_total_ranges=b->stat_truncated_draws=0;
+ if(!c->profile_fragments)return SSX3_VK_OK;
+ if(!c->enabled_features.pipelineStatisticsQuery){
+  if(!c->fragment_stat_unavailable_logged){
+   c->fragment_stat_unavailable_logged=1;
+   ssx3_frame_profile_write("NATIVE_FRAGMENT_STATS_UNAVAILABLE reason=feature\n");
+  }
+  return SSX3_VK_OK;
+ }
+ if(b->tail_active){
+  b->stat_skipped_secondary=1;
+  return SSX3_VK_OK;
+ }
+ unsigned seq=++c->fragment_stat_sequence;
+ if(c->profile_fragment_stride>1u&&seq%c->profile_fragment_stride!=0u)return SSX3_VK_OK;
+ VkQueryPool *pool_slot=batch_stat_pool_slot(b);
+ if(!*pool_slot){
+  VkQueryPoolCreateInfo qi={.sType=VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO,
+   .queryType=VK_QUERY_TYPE_PIPELINE_STATISTICS,.queryCount=SSX3_VK_FRAGMENT_STAT_SLOTS,
+   .pipelineStatistics=VK_QUERY_PIPELINE_STATISTIC_FRAGMENT_SHADER_INVOCATIONS_BIT};
+  NEW_VK(VkQueryPool,*pool_slot,vkCreateQueryPool(c->device,&qi,NULL,&made),"fragment statistics queries");
+ }
+ struct fragment_stat_range **ranges_slot=batch_stat_ranges_slot(b);
+ if(!*ranges_slot){
+  *ranges_slot=calloc(SSX3_VK_FRAGMENT_STAT_SLOTS,sizeof **ranges_slot);
+  if(!*ranges_slot)return SSX3_VK_NOMEM;
+ }
+ struct fragment_stat_range *ranges=*ranges_slot;
+ for(unsigned pass=0;pass<passes;pass++){
+  unsigned shadow=pass<b->shadow_count;
+  unsigned first=shadow?b->shadows[pass].first:b->scene_first;
+  unsigned end=pass+1<b->shadow_count?b->shadows[pass+1].first:shadow&&b->scene_first?b->scene_first:b->count;
+  unsigned i=first;
+  while(i<end){
+   struct fragment_stat_key key=build_fragment_stat_key(c,b->draw[i],shadow);
+   uint64_t vertices=b->draw[i]->request.vertex_count;
+   uint64_t indices=b->draw[i]->request.index_count;
+   unsigned j=i+1;
+   while(j<end){
+    struct fragment_stat_key next=build_fragment_stat_key(c,b->draw[j],shadow);
+    if(memcmp(&key,&next,sizeof key))break;
+    vertices+=b->draw[j]->request.vertex_count;
+    indices+=b->draw[j]->request.index_count;
+    ++j;
+   }
+   ++b->stat_total_ranges;
+   if(b->stat_count<SSX3_VK_FRAGMENT_STAT_SLOTS){
+    ranges[b->stat_count++]=(struct fragment_stat_range){
+     .pass=pass,.first=i,.count=j-i,.vertices=vertices,.indices=indices,.key=key
+    };
+   }else{
+    b->stat_truncated_draws+=j-i;
+   }
+   i=j;
+  }
+ }
+ b->stat_active=1;
+ return SSX3_VK_OK;
+}
+static enum ssx3_vk_status report_fragment_stats(struct ssx3_vk_context *c,struct ssx3_vk_runtime_draw_batch *b)
+{
+ b->last_stat_ranges=b->last_stat_total_ranges=b->last_stat_truncated_draws=b->last_stat_missing=b->last_stat_skipped_secondary=0;
+ b->last_stat_invocations=0;
+ if(b->stat_skipped_secondary){
+  uint64_t now=ssx3_frame_profile_clock(CLOCK_MONOTONIC);
+  unsigned first=b->scene_first;
+  unsigned draws=b->count>=first?b->count-first:0u;
+  ssx3_frame_profile_write("NATIVE_FRAGMENT_STATS_SKIPPED monotonic_ns=%llu submission=%llu reason=secondary first=%u draws=%u total=%u\n",
+   (unsigned long long)now,(unsigned long long)b->submission,first,draws,b->count);
+  b->last_stat_skipped_secondary=1;
+  b->stat_skipped_secondary=0;
+  return SSX3_VK_OK;
+ }
+ if(!b->stat_active||!b->stat_count)return SSX3_VK_OK;
+ VkQueryPool pool=*batch_stat_pool_slot(b);
+ const struct fragment_stat_range *ranges=*batch_stat_ranges_slot(b);
+ unsigned count=b->stat_count,total_ranges=b->stat_total_ranges,truncated_draws=b->stat_truncated_draws;
+ b->stat_active=b->stat_count=b->stat_total_ranges=b->stat_truncated_draws=0;
+ if(!pool||!ranges)return SSX3_VK_OK;
+ uint64_t values[SSX3_VK_FRAGMENT_STAT_SLOTS*2u];
+ memset(values,0,count*2u*sizeof values[0]);
+ VkResult result=vkGetQueryPoolResults(c->device,pool,0,count,
+  count*2u*sizeof values[0],values,2u*sizeof values[0],
+  VK_QUERY_RESULT_64_BIT|VK_QUERY_RESULT_WITH_AVAILABILITY_BIT);
+ if(result!=VK_SUCCESS&&result!=VK_NOT_READY)return native(c,result,"vkGetQueryPoolResults/fragment stats");
+ uint64_t now=ssx3_frame_profile_clock(CLOCK_MONOTONIC);
+ unsigned missing=0;
+ uint64_t total_invocations=0;
+ for(unsigned k=0;k<count;k++){
+  const struct fragment_stat_range *r=&ranges[k];
+  const struct fragment_stat_key *key=&r->key;
+  unsigned avail=values[k*2u+1u]!=0u;
+  uint64_t inv=avail?values[k*2u]:0u;
+  if(!avail)++missing;
+  else total_invocations=UINT64_MAX-total_invocations<inv?UINT64_MAX:total_invocations+inv;
+  unsigned primary_stage=0;
+  if(key->sample_mask){while(!(key->sample_mask&(1u<<primary_stage)))++primary_stage;}
+  float aniso=0.0f,lod_bias=0.0f;
+  memcpy(&aniso,&key->anisotropy_bits,sizeof aniso);
+  if(key->sample_mask)memcpy(&lod_bias,&key->samplers[primary_stage].lod_bias_bits,sizeof lod_bias);
+  ssx3_frame_profile_write("NATIVE_FRAGMENT_STAT monotonic_ns=%llu submission=%llu pass=%u shadow=%u view=%u category=%s first=%u draws=%u total=%u vertices=%llu indices=%llu layout=%u fragment=%u patch_variant=%u disabled_tex=%u variant=%u rate=%u alpha=%u,%u,%u,%u depth=%u,%u,%u stencil=%u blend=%u,%u,%u,%u sample_mask=%u filter=%u,%u,%u addr=%u,%u aniso=%.9g lod_bias=%.9g extent=%ux%u samples=%u available=%u invocations=%llu\n",
+   (unsigned long long)now,(unsigned long long)b->submission,r->pass,key->shadow,key->view,
+   fragment_stat_category_name(key->category),r->first,r->count,b->count,
+   (unsigned long long)r->vertices,(unsigned long long)r->indices,
+   (unsigned)key->vertex_layout,(unsigned)key->fragment_kind,key->patch_variant,key->patch_disabled_textures,
+   key->fragment_variant,key->shading_rate,
+   key->alpha_discard,key->alpha_test,key->alpha_compare,key->alpha_reference,
+   key->depth_enable,key->depth_write,key->depth_func,key->stencil_enable,
+   key->blend_enable,key->blend_src,key->blend_dst,key->blend_equation,
+   key->sample_mask,
+   key->sample_mask?key->samplers[primary_stage].min_filter:0u,
+   key->sample_mask?key->samplers[primary_stage].mag_filter:0u,
+   key->sample_mask?key->samplers[primary_stage].mip_filter:0u,
+   key->sample_mask?key->samplers[primary_stage].address_u:0u,
+   key->sample_mask?key->samplers[primary_stage].address_v:0u,
+   aniso,lod_bias,key->width,key->height,key->samples,avail,(unsigned long long)inv);
+ }
+ ssx3_frame_profile_write("NATIVE_FRAGMENT_STATS_BATCH monotonic_ns=%llu submission=%llu ranges=%u total_ranges=%u truncated=%u truncated_draws=%u missing=%u result=%d draws=%u invocations=%llu\n",
+  (unsigned long long)now,(unsigned long long)b->submission,count,total_ranges,
+  total_ranges>count?1u:0u,truncated_draws,missing,(int)result,b->count,(unsigned long long)total_invocations);
+ b->last_stat_ranges=count;
+ b->last_stat_total_ranges=total_ranges;
+ b->last_stat_truncated_draws=truncated_draws;
+ b->last_stat_missing=missing;
+ b->last_stat_invocations=total_invocations;
+ return SSX3_VK_OK;
+}
+static void report_batch_lighting(struct ssx3_vk_context *c,const struct ssx3_vk_runtime_draw_batch *b)
+{
+ if(!c->profile_lighting)return;
+ uint64_t uniform_bytes=0,semantic_bytes=0;
+ unsigned first=b->tail_active?b->scene_first:0u;
+ for(unsigned i=first;i<b->count;i++){
+  uniform_bytes+=b->draw[i]->uniform_bytes;
+  semantic_bytes+=b->draw[i]->semantic_bytes;
+ }
+ const struct batch_lighting_snapshot *s=&b->light_start,*e=&b->light_end;
+ uint64_t now=ssx3_frame_profile_clock(CLOCK_MONOTONIC);
+ ssx3_frame_profile_write("NATIVE_BATCH_LIGHTING_UNIFORMS monotonic_ns=%llu submission=%llu secondary=%u draws=%u uniform_bytes=%llu uniform_hits=%llu uniform_saved=%llu semantic_bytes=%llu semantic_hits=%llu semantic_saved=%llu desc_alloc=%llu desc_reuse=%llu desc_shared=%llu desc_adjacent=%llu patch_draws=%llu patch_unique=%llu patch_repeat=%llu patch_repeat_diff_xform=%llu patch_same_prev=%llu patch_same_prev_diff_xform=%llu\n",
+  (unsigned long long)now,(unsigned long long)b->submission,b->tail_active,b->count-first,
+  (unsigned long long)uniform_bytes,
+  (unsigned long long)(e->uniform_hits-s->uniform_hits),
+  (unsigned long long)(e->uniform_bytes_saved-s->uniform_bytes_saved),
+  (unsigned long long)semantic_bytes,
+  (unsigned long long)(e->semantic_hits-s->semantic_hits),
+  (unsigned long long)(e->semantic_bytes_saved-s->semantic_bytes_saved),
+  (unsigned long long)(e->desc_alloc-s->desc_alloc),
+  (unsigned long long)(e->desc_reuse-s->desc_reuse),
+  (unsigned long long)(e->desc_shared-s->desc_shared),
+  (unsigned long long)(e->desc_adjacent-s->desc_adjacent),
+  (unsigned long long)(e->patch_draws-s->patch_draws),
+  (unsigned long long)(e->patch_unique-s->patch_unique),
+  (unsigned long long)(e->patch_repeat-s->patch_repeat),
+  (unsigned long long)(e->patch_repeat_diff-s->patch_repeat_diff),
+  (unsigned long long)(e->patch_same_prev-s->patch_same_prev),
+  (unsigned long long)(e->patch_same_prev_diff-s->patch_same_prev_diff));
 }
 enum ssx3_vk_status ssx3_vk_runtime_draw_batch_submit(struct ssx3_vk_context*c,
  struct ssx3_vk_runtime_draw_batch*b){
@@ -2222,6 +2775,11 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_batch_submit(struct ssx3_vk_context*c,
      !image_valid(c,pass->color,VK_FORMAT_R8G8B8A8_UNORM,VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT))return SSX3_VK_ARGUMENT;
  }
  enum ssx3_vk_status st=collect_batch_samples(c,b);if(st)return st;
+ unsigned passes=b->shadow_count+(!b->shadow_count||b->scene_first);
+ st=prepare_fragment_stats(c,b,passes);if(st)return st;
+ if(c->profile_lighting&&b->owns_batch_pool&&b->cache&&!b->light_end_captured){
+  b->light_end=capture_lighting_snapshot(b->cache);b->light_end_captured=1;
+ }
  enum ssx3_vk_status invalidate=ssx3_native_render_image_version_invalidate(b->target.color);if(invalidate)return invalidate;
  if(b->target.depth){invalidate=ssx3_native_render_image_version_invalidate(b->target.depth);if(invalidate)return invalidate;}
  for(unsigned i=b->scene_first?0:1;i<b->shadow_count;i++){
@@ -2245,7 +2803,6 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_batch_submit(struct ssx3_vk_context*c,
    if(st){b->state=BATCH_FAULT;return st;}
   }
  }
- unsigned passes=b->shadow_count+(!b->shadow_count||b->scene_first);
  for(unsigned i=0;i<passes;i++){
   struct ssx3_vk_image *color=i<b->shadow_count?b->shadows[i].color:b->target.color;
   st=ssx3_vk_image_barrier(c,color,color->layout,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
@@ -2277,6 +2834,10 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_batch_submit(struct ssx3_vk_context*c,
   vkCmdResetQueryPool(c->command,c->timing.pool,2,SSX3_VK_DRAW_STAMPS);
   vkCmdWriteTimestamp(c->command,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,c->timing.pool,2);
  }
+ VkQueryPool stat_pool=b->stat_active?*batch_stat_pool_slot(b):VK_NULL_HANDLE;
+ const struct fragment_stat_range *stat_ranges=b->stat_active?*batch_stat_ranges_slot(b):NULL;
+ if(b->stat_active&&b->stat_count&&stat_pool)vkCmdResetQueryPool(c->command,stat_pool,0,b->stat_count);
+ unsigned stat_cursor=0;
  for(unsigned pass=0;pass<passes;pass++){
   int shadow=pass<b->shadow_count;
   unsigned first=shadow?b->shadows[pass].first:b->scene_first;
@@ -2301,7 +2862,14 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_batch_submit(struct ssx3_vk_context*c,
   for(unsigned i=first;i<end;i++){
    b->draw[i]->active=1;
    if(!b->tail_active){
+    if(b->stat_active&&stat_cursor<b->stat_count&&stat_ranges[stat_cursor].pass==pass&&stat_ranges[stat_cursor].first==i)
+     vkCmdBeginQuery(c->command,stat_pool,stat_cursor,0);
     record_draw_commands(c,c->command,b->draw[i],i>first?b->draw[i-1]:NULL);
+    if(b->stat_active&&stat_cursor<b->stat_count&&stat_ranges[stat_cursor].pass==pass&&
+       i+1==stat_ranges[stat_cursor].first+stat_ranges[stat_cursor].count){
+     vkCmdEndQuery(c->command,stat_pool,stat_cursor);
+     ++stat_cursor;
+    }
     if(b->stamps)draw_stamp(c,c->command,b,i,b->count,&b->stamps);
    }
   }
@@ -2362,6 +2930,8 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_batch_wait(struct ssx3_vk_context*c,
  for(unsigned i=b->tail_active?b->scene_first:0;i<b->count;i++){b->draw[i]->active=0;b->draw[i]->complete=1;}
  b->command_owned=0;b->state=BATCH_COMPLETE;
  if(b->scenery&&c->profiling_enabled){st=report_scenery(c,b);if(st)return st;}
+ if(c->profile_fragments){st=report_fragment_stats(c,b);if(st)return st;}
+ if(c->profile_lighting)report_batch_lighting(c,b);
  return report_draw_stamps(c,b);
 }
 enum ssx3_vk_status ssx3_vk_runtime_draw_batch_rearm(struct ssx3_vk_context*c,
@@ -2375,6 +2945,9 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_batch_rearm(struct ssx3_vk_context*c,
   b->draw[i]->complete=0;b->draw[i]->submitted=0;
   b->draw[i]->attempt=0;b->draw[i]->submission=0;
  }
+ b->stat_active=b->stat_skipped_secondary=b->stat_count=b->stat_total_ranges=b->stat_truncated_draws=0;
+ b->last_stat_ranges=b->last_stat_total_ranges=b->last_stat_truncated_draws=b->last_stat_missing=b->last_stat_skipped_secondary=0;
+ b->last_stat_invocations=0;
  b->attempt=0;b->submission=0;b->state=BATCH_PREPARED;return SSX3_VK_OK;
 }
 void ssx3_vk_runtime_draw_batch_info(const struct ssx3_vk_runtime_draw_batch*b,uint64_t*attempt,uint64_t*submission,unsigned*count,size_t*bytes,unsigned*framebuffers){
@@ -2382,6 +2955,15 @@ void ssx3_vk_runtime_draw_batch_info(const struct ssx3_vk_runtime_draw_batch*b,u
  size_t total=0;unsigned fb=0;if(b)for(unsigned i=0;i<b->count;i++){size_t n=0;unsigned f=0;
   ssx3_vk_runtime_draw_info(b->draw[i],NULL,NULL,&n,&f);total+=n;fb+=f;}
  if(bytes)*bytes=total;if(framebuffers)*framebuffers=fb;
+}
+void ssx3_vk_runtime_draw_batch_fragment_stats_info(const struct ssx3_vk_runtime_draw_batch *b,
+ unsigned *ranges,unsigned *total_ranges,unsigned *truncated_draws,unsigned *missing,unsigned *skipped_secondary,uint64_t *invocations){
+ if(ranges)*ranges=b?b->last_stat_ranges:0u;
+ if(total_ranges)*total_ranges=b?b->last_stat_total_ranges:0u;
+ if(truncated_draws)*truncated_draws=b?b->last_stat_truncated_draws:0u;
+ if(missing)*missing=b?b->last_stat_missing:0u;
+ if(skipped_secondary)*skipped_secondary=b?b->last_stat_skipped_secondary:0u;
+ if(invocations)*invocations=b?b->last_stat_invocations:0u;
 }
 enum ssx3_vk_status ssx3_vk_runtime_draw_batch_visibility(struct ssx3_vk_context*c,
  struct ssx3_vk_runtime_draw_batch*b,unsigned index,uint64_t *samples,unsigned *available){
@@ -2433,6 +3015,8 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_batch_close(struct ssx3_vk_context*c,
   p->batch_pool_owner=NULL;
   b->owns_batch_pool=0;
  }else free(b->samples);
+ if(b->stat_queries){vkDestroyQueryPool(c->device,b->stat_queries,NULL);b->stat_queries=VK_NULL_HANDLE;}
+ free(b->stat_ranges);b->stat_ranges=NULL;
  b->samples=NULL;
  if(b->registered){st=ssx3_vk_child_close(c);if(st)return st;b->registered=0;}
  free(b);*slot=NULL;return SSX3_VK_OK;

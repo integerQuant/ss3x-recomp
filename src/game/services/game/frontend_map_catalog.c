@@ -103,7 +103,7 @@ int ssx3_frontend_map_catalog_decode(struct ssx3_frontend_map_catalog *out,const
     const unsigned char *course=p+courses+j*100;
     if(!memchr(course+0x34,0,16)||!memchr(course+0x44,0,16))return EINVAL;
     memcpy(value.course_section[j],course+0x34,16);memcpy(value.course_world[j],course+0x44,16);
-    uint32_t flag=u32(course+0x58);memcpy(&value.course_debug_enabled[j],&flag,4);
+    uint32_t flag=u32(course+0x58);memcpy(&value.course_station[j],&flag,4);
     flag=u32(course+0x60);memcpy(&value.course_difficulty[j],&flag,4);
    }
    for(unsigned j=0;j<23;j++){

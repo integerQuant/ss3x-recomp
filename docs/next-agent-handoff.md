@@ -7,6 +7,19 @@ and [plan](knowledge/Development%20plan.md). The owner handles gameplay.
 Handle frontend work personally. Preserve media,
 saves, installed title, recovery archives and unrelated sky notes. Local commits only.
 
+## Career race
+
+On Linux, [post-Metro-City travel, Happiness and timed Peak 1 Race](knowledge/behavior/Career%20race%20transitions.md)
+passed with earned medals. Next check a live course crossing with an
+unpublished Replay checkpoint and a heat change with outgoing speech
+still active. Preserve crash reports with their matching builds. Leave
+the Deck untouched pending owner direction.
+
+[Career inbox checks](knowledge/behavior/Course%20entry%20and%20rider%20timing.md#rival-invitations-and-the-inbox)
+covered both disciplines and a ten-rider profile round trip. Black Station
+had only FAQ folders. Check duplicate personal messages and later invitations
+with earned progress.
+
 ## Portable setup
 
 Check [Setup updates](knowledge/host/Native%20installation.md#update-setup)
@@ -16,11 +29,21 @@ downloaded files against v0.3.4. Use a release tag when packaging.
 
 ## Rendering performance
 
-The [lighting proposal](knowledge/presentation/Lighting%20modernization.md)
-is a design only. The first proposed checkpoint measures fragment work by
-material and depth state, with separate sky, scenery and beam counts.
-Preserve the reference path and current batch boundary. A separate earlier
-submission caused a GPU memory fault and was withdrawn. For [uncapped gameplay](knowledge/presentation/Frame%20pacing.md#uncapped-gameplay)
+The [lighting modernization](knowledge/presentation/Lighting%20modernization.md)
+Stages 1–3 (SD49–SD51) are implemented and measured on Linux Snow Jam.
+`SSX3_LIGHTING_MODE=beam_depth` cut Snow Jam gate `frag=21` GPU time by 71.9%
+(`0.516 → 0.145 ms`) and main GPU batch time by `-0.364..-0.377 ms`
+(`+16.7..+17.0 FPS` at 2× SSAA) across alternating pairs while keeping the
+reference renderer as default pending explicit owner visual review of matched
+stills and moving footage. Stage 3 (`SSX3_LIGHTING_MODE=beam_rate`, `2 × 2`
+pipeline fragment shading rate on 2× SSAA) cut beam invocations ~74% further
+(-20% total at gates) with clean AA-off fallback, but saved only `-0.010 ms` on
+desktop RX 9060 XT (remaining `0.14 ms` is full-resolution depth/blend ROP
+bound), so it stays experimental/opt-in pending Steam Deck measurement. Next
+checkpoints: matched visual review of `beam_depth` and Stage 4 conservative
+projection scissor bounds for racing (`terrain_projected` is `0.453 ms` / 35.1%
+of racing GPU). Preserve the reference path and current batch boundary. A
+separate earlier submission caused a GPU memory fault and was withdrawn. For [uncapped gameplay](knowledge/presentation/Frame%20pacing.md#uncapped-gameplay)
 check the local and chase view targets during opponent recovery before
 changing camera history. Preserve cuts and Replay timing.
 Check whether input service changes with the timing of fence waits. Check BC filtering

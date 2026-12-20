@@ -108,10 +108,31 @@ int ssx3_renderer_submit_patch(struct ssx3_renderer *r,
  q.indices=geometry.indices;q.index_count=strip->index_count;
  q.vertex_layout=SSX3_VK_VERTEX_PATCH;q.patch_uniforms=&u;q.shader_viewport=&viewport;
  q.topology=VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
+ q.profile_sky=command->is_sky;
+ r->graphics->patch_beam_ineligible_reason=0;
+ if(command->fragment_material==SSX3_PATCH_SPECIAL){
+  int beam_geom=0;
+  if(command->model_owner&&command->group&&command->part<command->group->admitted_count&&
+     command->group->strips[command->part]==strip){
+   uint32_t normal_first=command->variant>=0?(uint32_t)command->variant:command->first_vertex;
+   beam_geom=ssx3_patch_strip_classify_beam(command->group->strips[command->part],
+    command->model_owner->model_generation,selected->primary,selected->normal_color,
+    command->first_vertex,normal_first);
+  }
+  int main_target=!r->graphics->frame_candidate&&
+   r->graphics->color_target==r->default_color_target&&
+   r->graphics->depth_target==r->default_depth_target&&
+   r->graphics->target_samples==1u;
+  if(prepass||command->warped)r->graphics->patch_beam_ineligible_reason=1u;
+  else if(!main_target)r->graphics->patch_beam_ineligible_reason=2u;
+  else if(!beam_geom)r->graphics->patch_beam_ineligible_reason=3u;
+  else q.beam_classified=1u;
+ }
  int outside=!r->graphics->frame_candidate&&r->graphics->color_target==r->default_color_target&&
   ssx3_patch_outside_view(geometry.bounds,&q);
  if(ssx3_frame_profile_enabled())q.scenery_id=profile_strip(r,command,&q,outside);
  if(outside&&!q.scenery_id){
+  r->graphics->patch_beam_ineligible_reason=0;
   ssx3_native_patch_geometry_close(&geometry);
   return 1;
  }
@@ -125,5 +146,6 @@ int ssx3_renderer_submit_patch(struct ssx3_renderer *r,
  ssx3_native_patch_geometry_close(&geometry);
  return 1;
 failed:
+ r->graphics->patch_beam_ineligible_reason=0;
  ssx3_native_patch_geometry_close(&geometry);return 0;
 }

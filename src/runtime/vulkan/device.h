@@ -34,7 +34,7 @@ struct ssx3_vk_error {enum ssx3_vk_status status;VkResult result;
  * API does not make arbitrary pointers safe or provide concurrent raw access. */
 struct ssx3_vk_context;
 struct ssx3_vk_runtime_pipeline_cache;
-enum { SSX3_VK_DRAW_STAMPS=256 };
+enum { SSX3_VK_DRAW_STAMPS=256, SSX3_VK_FRAGMENT_STAT_SLOTS=512 };
 struct ssx3_vk_timing {
  struct ssx3_vk_context *owner;uintptr_t cookie;VkQueryPool pool;
  uint64_t record_start,record_end,submit_ns,wait_ns,serial,generation,samples,total_ticks,max_ticks;
@@ -65,7 +65,7 @@ struct ssx3_vk_context {
 #endif
  struct ssx3_vk_context *original_self;
  VkInstance instance;VkPhysicalDevice physical;VkDevice device;
- VkQueue queue;uint32_t queue_family,queue_timestamp_valid_bits;unsigned profiling_enabled,profile_draw_groups,draw_group_sequence;VkCommandPool command_pool;
+ VkQueue queue;uint32_t queue_family,queue_timestamp_valid_bits;unsigned profiling_enabled,profile_draw_groups,draw_group_sequence,profile_fragments,profile_fragment_stride,fragment_stat_sequence,fragment_stat_unavailable_logged,profile_lighting;VkCommandPool command_pool;
  VkCommandBuffer command;VkFence fence;
  VkPhysicalDeviceProperties properties;
  VkPhysicalDeviceMemoryProperties memory;
@@ -89,6 +89,8 @@ struct ssx3_vk_context {
  PFN_vkCreateRenderPass2 create_render_pass2;
  VkResolveModeFlags depth_resolve_modes,stencil_resolve_modes;
  uint32_t msaa_mask;unsigned msaa_mask_known;
+ unsigned fragment_shading_rate_enabled;
+ uint32_t single_sample_shading_rate_mask;
  struct ssx3_vk_runtime_pipeline_cache *runtime_caches;
  unsigned fence_spin_us;
  uint64_t fence_spin_ready,fence_spin_fallback;

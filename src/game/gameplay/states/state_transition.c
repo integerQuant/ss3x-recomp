@@ -1,3 +1,4 @@
+#include "services/errors/diagnostics.h"
 #include "gameplay/ui/replay_ui.h"
 #include "frontend/ui/engine.h"
 #include "gameplay/states/state_five.h"
@@ -51,6 +52,7 @@
 #include "audio/process/sound_process.h"
 #include "audio/movie/owner.h"
 #include "frontend/riders/character_process.h"
+#include <stdio.h>
 #include <stdatomic.h>
 #include <limits.h>
 #include "frontend/ui/first_state_context.h"
@@ -62,6 +64,7 @@ int ssx3_gameplay_state_request_deferred(struct ssx3_native_gameplay_state *g,in
  if(!g||!g->state_service.initialized)return EINVAL;
  if((g->replay_restore_active||g->state_service.module_snapshot_active)||(g->replay_restore_damaged||g->state_service.module_snapshot_damaged))return EBUSY;
  if(g->state_service.entry_incomplete||g->state_service.hud_closing||g->state_service.course_transition_stage||g->state_service.state_one_stage||g->state_service.state_one_update_stage||g->state_three_update.stage||g->state_service.state_four_stage||g->state_service.state_six_stage)return EBUSY;
+ ssx3_diagnostic("transition from=%d to=%d argument=%d",g->state_service.current,state,argument);
  g->state_service.pending=state;g->state_service.pending_argument=argument;return 0;
 }
 
@@ -275,10 +278,12 @@ static int request_eleven(struct ssx3_native_gameplay_state *g)
  if(g->state_service.course_entry_stage==3){
   int native=0;if(!ssx3_game_services_select_provider(f->services,0,&native))return native?native:EIO;
   g->state_service.course_entry_stage=4;
+  ssx3_diagnostic("course recording state=%d tick=%u steps=%u events=%d pending=%d writer=%d",
+   g->replay->state,g->replay->reset_3c4,(unsigned)g->players->physics_since_legacy,
+   !!g->replay->events,!!g->replay->recording_pending,!!g->replay->physical_writer);
  }
  if(g->state_service.course_entry_stage==4){
-  if(!g->players)return ENODATA;
-  e=ssx3_native_replay_reset_recording(g->replay,g->players->human_count);if(e)return e;
+  e=ssx3_native_replay_reset_course_recording(g);if(e)return e;
   g->state_service.course_entry_stage=5;
  }
  if(g->state_service.course_entry_stage==5){
@@ -336,6 +341,7 @@ int ssx3_native_gameplay_course_transition_entry(struct ssx3_native_gameplay_sta
  }
  if(g->state_service.course_transition_stage==3){
   /* DFD78 writes the real339228 selection before kind0 virtual-zero. */
+  ssx3_diagnostic("course transition from=%d to=%d event=%d",g->process->game_mode.selection.course,course,g->process->game_mode.selection.event);
   g->process->game_mode.selection.course=course;
   g->process->game_mode.event_selected=1;g->state_service.course_transition_stage=4;
  }
@@ -1081,6 +1087,10 @@ static int state_request_thirteen_immediate(struct ssx3_native_gameplay_state *g
   if(!g->state_service.pending){e=ssx3_gameplay_state_request_deferred(g,13,0);if(e)return e;}
   e=ssx3_game_services_kind_existing(services,7,&present);if(e)return e;
   if(!g->process->game_mode.replay_active&&g->state_service.state_block_214)return 0;
+  if(g->state_service.current==7&&g->ui&&g->ui->pending_primary&&
+     g->ui->pending_primary->input_pending&&g->restart_request.owner==g->ui->pending_primary){
+   *completed=1;return 0;
+  }
   if(g->state_service.current==7&&g->state_seven.ready){e=ssx3_gameplay_state_request_deferred(g,14,2);if(e)return e;
    e=select_fourteen(g);if(!e&&!g->state_fourteen.select_stage)*completed=1;return e;}
   if(g->state_service.current==2){e=ssx3_gameplay_state_update_two(g);if(e)return e;if(g->state_service.pending!=13)return EBUSY;g->state_thirteen.stage=10;}
@@ -1159,6 +1169,11 @@ static int state_thirteen_update(struct ssx3_native_gameplay_state *g)
  struct ssx3_game_services_owner *services=g->process->frontend->services;
  unsigned *stage=&g->state_thirteen.update_stage;int e=0;
  if(!r||!services||!g->views||!g->views->owned_views[0]||!g->world||!g->players)return ENODATA;
+ if(g->players->trace_race&&g->state_thirteen.ticks<40)
+  fprintf(stderr,"RACE_HEAT tick=%u phase=%u stage=%u players=%d retire=%u/%u rebuild=%u reset=%u/%u\n",
+   g->state_thirteen.ticks,g->state_thirteen.phase,*stage,g->players->player_count,
+   g->players->phase_retire_kind,g->players->phase_retire_index,g->players->phase_rebuild_stage,
+   g->players->course_reset_stage,g->players->course_reset_index);
  if(g->state_thirteen.error)return g->state_thirteen.error;g->state_thirteen.update_pending=0;
  if(!*stage){++g->state_thirteen.ticks;*stage=9;}
  if(*stage==9){int present=0;e=ssx3_game_services_kind_access(services,0,&present);if(e)return e;if(!present)return ENODATA;*stage=1;}

@@ -1,3 +1,4 @@
+#include "services/errors/diagnostics.h"
 #include "platform/common/time.h"
 #include "gameplay/session/simulation_frame.h"
 #include "gameplay/states/state_transition.h"
@@ -260,7 +261,7 @@ static int ssx3_gameplay_simulation_frame_run(struct ssx3_native_gameplay_state 
  if(g->simulation_frame.stage==2){SIMULATION_TIMING(2);
   int pending=0;e=ssx3_gameplay_schedule_before_state(g,&pending);if(e)return pending?e:simulation_error(g,e);
   e=ssx3_gameplay_state_scheduler_frame(g);
-  if(e){static unsigned reports;if(reports++<16)fprintf(stderr,"STATE2_SCHEDULER_FAILURE error=%d current=%d pending=%d pending_arg=%d entry=%u phase=%u/%d course=%d/%u timed=%u mode=%d category=%d session=%d event=%d replay=%d flags=%u two_active=%u two_stage=%u one_stage=%u\n",e,g->state_service.current,g->state_service.pending,g->state_service.pending_argument,g->state_service.entry_incomplete,g->state_service.phase_present,g->state_service.phase_pending,g->course_phase.state,g->course_phase.update_stage,g->schedule.active,g->state_service.state_one_mode,g->process->game_mode.selection.category,g->process->game_mode.selection.session,g->process->game_mode.selection.event,g->replay->state,g->process->camera.frame_flags,g->state_two.active,g->state_two.stage,g->state_service.state_one_update_stage);
+  if(e){
    if((e==EBUSY||e==EAGAIN)&&(ssx3_gameplay_state_sixteen_pending(g)||simulation_startgate_pending(g)||simulation_state_five_pending(g)||(g->state_three_update.stage==8&&!g->state_three_update.error&&!g->state_three_update.cleanup_error&&g->state_three_update.music_owned&&g->state_three_update.music_pending)||
    (g->state_service.state_one_source_owner&&g->state_service.state_one_update_pending&&!g->state_service.state_one_update_error)||
    (g->state_service.state_one_stage&&g->state_service.state_one_entry_pending)||
@@ -281,7 +282,25 @@ static int ssx3_gameplay_simulation_frame_run(struct ssx3_native_gameplay_state 
    (!g->state_thirteen.error&&g->state_thirteen.pending)||
    (!g->state_thirteen.error&&g->state_thirteen.stage==26&&g->state_thirteen.transition.pending&&!g->state_thirteen.transition.error&&!g->state_thirteen.transition.cleanup_error)||
    (((!g->state_fourteen.error&&g->state_fourteen.stage==4)||(!g->state_fifteen.error&&g->state_fifteen.entry_stage==4)||
-      (!g->state_thirteen.error&&g->state_thirteen.stage==7))&&!g->course_restart.error&&g->course_restart.pending)))return e;return simulation_error(g,e);}
+      (!g->state_thirteen.error&&g->state_thirteen.stage==7))&&!g->course_restart.error&&g->course_restart.pending)))return e;
+   static unsigned reports;if(reports++<16)fprintf(stderr,"STATE2_SCHEDULER_FAILURE error=%d current=%d pending=%d pending_arg=%d entry=%u phase=%u/%d course=%d/%u timed=%u mode=%d category=%d session=%d event=%d replay=%d flags=%u two_active=%u two_stage=%u one_stage=%u\n",e,g->state_service.current,g->state_service.pending,g->state_service.pending_argument,g->state_service.entry_incomplete,g->state_service.phase_present,g->state_service.phase_pending,g->course_phase.state,g->course_phase.update_stage,g->schedule.active,g->state_service.state_one_mode,g->process->game_mode.selection.category,g->process->game_mode.selection.session,g->process->game_mode.selection.event,g->replay->state,g->process->camera.frame_flags,g->state_two.active,g->state_two.stage,g->state_service.state_one_update_stage);
+   ssx3_diagnostic("scheduler error=%d state=%d pending=%d phase=%d update=%u restart=%d",e,
+    g->state_service.current,g->state_service.pending,g->course_phase.state,g->course_phase.update_stage,g->course_restart.error);
+   if(g->state_service.current==13||g->state_thirteen.stage){
+    ssx3_diagnostic("heat entry=%u phase=%u update=%u ticks=%u pending=%u error=%d child=%d/%d",
+     g->state_thirteen.stage,g->state_thirteen.phase,g->state_thirteen.update_stage,g->state_thirteen.ticks,
+     g->state_thirteen.update_pending,g->state_thirteen.error,g->state_thirteen.retirement.operation_error,g->state_thirteen.retirement.cleanup_error);
+    const struct ssx3_player_manager *m=g->players;
+    if(m)ssx3_diagnostic("roster players=%d retire=%u/%u/%d rebuild=%u/%d construct=%u/%u/%d reset=%u/%u/%d",
+     m->player_count,m->phase_retire_kind,m->phase_retire_index,m->phase_retire_error,m->phase_rebuild_stage,m->phase_rebuild_error,
+     m->phase_construct.kind,m->phase_construct.stage,m->phase_construct.failure,m->course_reset_stage,m->course_reset_index,m->course_reset_error);
+   }
+   if(g->state_service.current==14||g->state_fourteen.stage)
+    ssx3_diagnostic("transport entry=%u phase=%u update=%u target=%d transfer=%u/%d/%d pending=%u",
+     g->state_fourteen.stage,g->state_fourteen.phase,g->state_fourteen.update_stage,g->state_fourteen.target,
+     g->state_fourteen.transition.stage,g->state_fourteen.transition.error,g->state_fourteen.transition.cleanup_error,g->state_fourteen.transition.pending);
+   return simulation_error(g,e);
+  }
   g->simulation_frame.stage=3;}
  if(g->simulation_frame.stage==3){SIMULATION_TIMING(3);if(g->simulation_frame.prior_three){e=ssx3_game_effect_bucket_merge(&g->process->effect_buckets,1);if(e)return simulation_error(g,e);}g->simulation_frame.stage=4;}
  if(g->simulation_frame.stage==4){SIMULATION_TIMING(4);if(!(g->process->camera.frame_flags&1u)){e=ssx3_native_replay_frame(g->replay,g);if(e){if((e==EBUSY||e==EAGAIN)&&g->replay->timeline&&(!g->replay->timeline->error||g->replay->timeline->recovering_loop))return e;return simulation_error(g,e);}}g->simulation_frame.stage=25;}

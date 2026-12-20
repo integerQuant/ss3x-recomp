@@ -34,11 +34,8 @@ int ssx3_fe_peak_construct(struct ssx3_fe_peak **slot,struct ssx3_native_first_s
  if(!error)return 0;*error=0;
  if(!slot||(*slot&&!(*slot)->context.base.registered)||!f||!f->process||!f->process->process_context||!f->ui_engine||!f->fe_delegate||!f->process->selected_cursor||player>=2||peak>=3){*error=EINVAL;return 0;}
  if(!ssx3_process_callbacks_is_actor(f->process->process_context->callbacks)){*error=EPERM;return 0;}
- /* 53620's active-gameplay collectibles branch needs its real world owner.
-  * Peak configures all four trophies on open, so admission waits for it. */
  struct ssx3_character_process *characters=NULL;struct ssx3_native_gameplay_state *gameplay=NULL;unsigned character=0;
  if(!ssx3_game_services_peak_room_inputs(f->process->services,player,&characters,&character,&gameplay,error))return 0;
- if(gameplay){*error=ENOTSUP;return 0;}
  struct ssx3_fe_peak *o=calloc(1,sizeof *o);if(!o){*error=ENOMEM;return 0;}
  ssx3_fe_ui_context_construct(&o->context,f->ui_engine);o->slot=slot;o->frontend=f;o->player=player;o->peak=peak;
  o->context.base.identity=44;o->context.base.equipment_category=(int8_t)player;o->context.base.ops=&ops;

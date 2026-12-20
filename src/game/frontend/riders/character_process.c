@@ -86,7 +86,7 @@ enum ssx3_bolt_result ssx3_character_profile_copy(
    d->enabled=s->enabled;
 #define COPY_FIELD(field) memcpy(&d->field,&s->field,sizeof d->field)
    COPY_FIELD(current);COPY_FIELD(previous);COPY_FIELD(records);
-   COPY_FIELD(descriptors);COPY_FIELD(selection_flags);COPY_FIELD(selection_count);
+   COPY_FIELD(descriptors);COPY_FIELD(selection_flags);COPY_FIELD(return_station);
    COPY_FIELD(progress);COPY_FIELD(scores);COPY_FIELD(counters);
    COPY_FIELD(secondary_counters);COPY_FIELD(mode_slots);COPY_FIELD(values);
    COPY_FIELD(options);COPY_FIELD(results);COPY_FIELD(challenges);

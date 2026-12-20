@@ -90,7 +90,7 @@ int ssx3_player_manager_dispatch_state(struct ssx3_player_manager *m)
  case 5:{ /*15650: state time is published before the actual12AA0. */
   uint32_t bits=(uint32_t)m->state_ticks+1u;memcpy(&m->state_ticks,&bits,4);
   int ready=0,e=ssx3_gameplay_ordering_competitors_ready(m,&ready);if(e)return e;
-  if(getenv("SSX3_NATIVE_TEST_HUD47_FINISH_TRACE")&&(ready||m->state_ticks==1))for(int i=0;i<m->human_count;i++){struct ssx3_player *p=m->humans[i];
+  if(m->trace_finish&&(ready||m->state_ticks==1))for(int i=0;i<m->human_count;i++){struct ssx3_player *p=m->humans[i];
    fprintf(stderr,"HUD47_FINISH_READY ready=%d tick=%u state_ticks=%d player=%d contact=%g disqualified=%u position=%g/%g/%g\n",ready,m->tick,m->state_ticks,p->selection_index,(double)p->contact_elapsed_4d0,(unsigned)p->score_disqualified_4e0,(double)p->motion.position[0],(double)p->motion.position[1],(double)p->motion.position[2]);}
   if(ready){ssx3_player_manager_set_state(m,6);return ssx3_gameplay_state_request_deferred(m->gameplay,5,0);}
   return 0;

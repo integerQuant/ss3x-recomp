@@ -16,13 +16,13 @@ int ssx3_rider_award_grant_other(struct ssx3_rider_award_services *s,int32_t p,i
  if(id<=4){
   if(!s->live_phase)return EINVAL;
   if(*s->live_phase==0||*s->live_phase>=10){
-   static const uint8_t tested[]={56,60,57,58,59},set[]={56,60,57,57,59};
+   static const uint8_t notice_bit[]={56,60,57,58,59};
    static const uint8_t notice[]={0xfb,0xff,0xfc,0xfd,0xfe};
    struct ssx3_character_settings *flags=NULL;
    e=ssx3_game_services_finish_notice_profile(s->services,&flags);if(e)return e;
-   if(!(flags->result_flags[1]&(UINT32_C(1)<<(tested[id]-32u)))){
+   if(!(flags->result_flags[1]&(UINT32_C(1)<<(notice_bit[id]-32u)))){
     e=ssx3_game_services_finish_notice_profile(s->services,&flags);if(e)return e;
-    flags->result_flags[1]|=UINT32_C(1)<<(set[id]-32u);
+    flags->result_flags[1]|=UINT32_C(1)<<(notice_bit[id]-32u);
     struct ssx3_character_settings *notices=NULL;
     e=ssx3_game_services_finish_notice_profile(s->services,&notices);if(e)return e;
     e=ssx3_rider_award_notice_enqueue(notices,s->random,s->ui,notice[id]);if(e)return e;

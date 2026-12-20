@@ -42,6 +42,7 @@
 #include "services/io/strm_owner.h"
 #include "services/io/async_file_load.h"
 #include "services/process/game_scheduler.h"
+#include <stdatomic.h>
 #include <limits.h>
 #include <errno.h>
 #include <stdlib.h>
@@ -1190,9 +1191,11 @@ int ssx3_native_sound_context_frame(struct ssx3_native_sound_context *owner,floa
  if(!ssx3_process_callbacks_is_actor(owner->process->callbacks))return EPERM;
  if(owner->source_frame_aborting)return ECANCELED;
  if(owner->source_frame_error)return owner->source_frame_error;
+ int tick_error=atomic_load(&owner->process->device.tick.error);
+ if(tick_error)return owner->source_frame_error=tick_error;
  if(owner->finish_deferred.error)return owner->finish_deferred.error;
  if(owner->finish_dispatch.error){if(!owner->source_frame_error)owner->source_frame_error=owner->finish_dispatch.error;return owner->source_frame_error;}
- int event_status=0;int status_error=ssx3_sound_gameplay_events_status(owner,&event_status);if(status_error)return status_error;if(event_status)return event_status;
+ int event_status=0;int status_error=ssx3_sound_gameplay_events_status(owner,&event_status);if(status_error)return status_error;if(event_status)return owner->source_frame_error=event_status;
  if(owner->process->retiring||owner->source_stopped||owner->source_executing||owner->transition_music.stage||owner->low_pause_stage||owner->low_pause_cleanup_stage||owner->low_pause_error||
     (owner->sound_pause.stage&&!(owner->source_update_active&&owner->source_update_phase==8&&owner->gameplay_frame_phase==9))||
     (owner->countdown_one.stage&&!(owner->script_music.consuming==1&&owner->source_update_active&&owner->source_update_phase==8)))return EBUSY;
@@ -1267,7 +1270,12 @@ int ssx3_native_sound_context_frame(struct ssx3_native_sound_context *owner,floa
    * argument, and the live high-level pause selector can replace it by 0. */
   elapsed=owner->source_update_elapsed;
   if(owner->monitor_pause_selector)elapsed=0.0f;
-  error=ssx3_sound_inherited_update_monitors(&owner->inherited,elapsed);if(error)goto done;
+  error=ssx3_sound_inherited_update_monitors(&owner->inherited,elapsed);
+  if(error){
+   if(owner->rider_monitor.error)owner->source_frame_error=owner->rider_monitor.error;
+   else if(owner->inherited.spatial_phase==7)owner->source_frame_error=owner->inherited.spatial_error;
+   goto done;
+  }
   owner->source_update_phase=3;
  }
  if(owner->source_update_phase==3){error=update_music_sequence(owner);if(error)goto done;owner->source_update_phase=4;}

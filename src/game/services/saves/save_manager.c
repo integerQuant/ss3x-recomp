@@ -1,3 +1,4 @@
+#include "services/errors/diagnostics.h"
 #include "platform/common/install.h"
 #include "services/saves/save_manager.h"
 #include "replay/replay_file.h"
@@ -1104,6 +1105,7 @@ int ssx3_native_save_manager_update(struct ssx3_native_save_manager *m)
    if(!done)return 0;
    if(!ssx3_autoload_context_retire_io(m->context,&result,&accepted,&error))return save_error(m,error?error:EIO);
    m->io_owned=0;m->io_result=result;m->write_final_done=1;
+   ssx3_diagnostic("save kind=%u slot=%u profile=%u accepted=%d",m->kind,m->selected,m->profile,accepted);
    if(!accepted){
     retain_io_error(m,&result);
     ssx3_native_save_manager_set_mode(m,0);

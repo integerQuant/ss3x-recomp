@@ -93,7 +93,7 @@ static int open_channel(struct ssx3_native_microtalk_channel *c,
 {
  if(!c||!bytes||size<=prefix||samples>INT32_MAX)return EINVAL;
  if(c->failure)return c->failure;if(c->remaining)return EBUSY;
- c->next=bytes+prefix;c->end=bytes+size;c->pcm=mode>2;
+ c->next=bytes+prefix;c->end=bytes+size;c->pcm=mode>2;c->static_sample=prefix==0;
  /*19E333 clears the cached-frame count on every new SCDl span, after
   *19B468 has selected which settings/histories the packet retains. */
  c->frame_at=c->frame_count=0;
@@ -228,14 +228,9 @@ static int frame(struct ssx3_native_microtalk_channel *c,size_t remaining)
   }
   if(c->next==c->end)return ENODATA;
   c->pcm_next=*c->next++==0xee;
-  int error;
-  if(c->next==c->end&&remaining<=432&&c->terminal_lookahead==c->end){
-   /* 19E6DA preloads the next frame after completing this frame. A byte
-    * from the retained following member is admissible only when no future
-    * frame can consume it; no missing semantic input is synthesized. */
-   c->bits=*c->next++;c->bit_count=8;error=0;
-  }else error=begin_bits(c);
-  if(error)return error;
+  if(c->static_sample&&remaining<=432&&c->next==c->end){
+   c->bits=0;c->bit_count=0;
+  }else {int error=begin_bits(c);if(error)return error;}
  }
  c->frame_at=0;c->frame_count=432;return 0;
 }

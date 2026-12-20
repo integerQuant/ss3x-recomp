@@ -1,6 +1,7 @@
 #include "platform/common/install.h"
 #include "services/saves/game_save_restore.h"
 #include "services/modes/game_mode_selection.h"
+#include "services/modes/mode_notice.h"
 #include <errno.h>
 #include <string.h>
 
@@ -66,7 +67,7 @@ static void mode_values(struct ssx3_character_settings *s,const unsigned char *p
   s->records[i].value[0]=u32(v+4);s->records[i].value[1]=u32(v+8);
  }
  for(unsigned i=0;i<88;i++)s->descriptors[i]=u32(p+0x118+4*i);
- s->selection_flags=u32(p+0x278);s->selection_count=u32(p+0x27c);
+ s->selection_flags=u32(p+0x278);s->return_station=u32(p+0x27c);
  s->current[0]=u16(p+0x280);s->previous[0]=u16(p+0x282);
  s->current[1]=u16(p+0x284);s->previous[1]=u16(p+0x286);
  for(unsigned i=0;i<3;i++)s->progress[i]=u32(p+0xac4+4*i);
@@ -85,10 +86,15 @@ static void mode_values(struct ssx3_character_settings *s,const unsigned char *p
   s->options[i]=(struct ssx3_character_option){v[0],v[1],u16(v+2),u16(v+4)};
  }
  for(unsigned i=0;i<21;i++)s->results[i]=u32(p+0xde4+4*i);
- for(unsigned i=0;i<25;i++){
+ for(unsigned i=0;i<SSX3_INBOX_CAPACITY;i++){
   s->challenges[i].value=u32(p+0xe38+8*i);s->challenges[i].retained=u32(p+0xe3c+8*i);
  }
  s->challenge_flags=u32(p+0xf00);s->result_enabled=p[0xf04];
+ /* A valid checksum does not guarantee a valid inbox. Only inspect
+  * occupied slots, preserving the opaque data in unused records. */
+ if(s->result_enabled>SSX3_INBOX_CAPACITY)s->result_enabled=SSX3_INBOX_CAPACITY;
+ for(unsigned i=s->result_enabled;i>0;i--)
+  if(s->challenges[i-1].value>=256)ssx3_mode_notice_remove_at(s,i-1);
  for(unsigned i=0;i<8;i++)s->result_flags[i]=u32(p+0xf08+4*i);
  s->summary=u32(p+0xf28);s->retained_summary=u32(p+0xf2c);
  for(unsigned i=0;i<20;i++)s->detail[i]=u32(p+0xf30+4*i);

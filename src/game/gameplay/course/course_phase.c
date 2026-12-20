@@ -1,3 +1,4 @@
+#include "services/errors/diagnostics.h"
 #include "gameplay/course/course_phase.h"
 #include "gameplay/session/owner.h"
 #include "gameplay/course/course.h"
@@ -178,6 +179,11 @@ int ssx3_gameplay_course_phase_acquire(struct ssx3_native_gameplay_state *g,stru
  else {p->script=process->script_runtime;++p->script->phase_borrowers;}
  int unlock=pthread_mutex_unlock(&process->script_lock);return e?e:unlock;
 }
+static void phase_retire_result(struct ssx3_gameplay_course_phase *p,const struct ssx3_sound_cancel_outcome *out)
+{
+ if(out->operation_error&&!p->retirement_operation_error)p->retirement_operation_error=out->operation_error;
+ if(out->cleanup_error&&!p->retirement_error)p->retirement_error=out->cleanup_error;
+}
 int ssx3_gameplay_course_phase_ready(const struct ssx3_gameplay_course_phase *p,int *out)
 {if(!p||!out)return EINVAL;*out=p->state==5;return 0;}
 int ssx3_gameplay_course_phase_update(struct ssx3_native_gameplay_state *g,struct ssx3_gameplay_course_phase *p)
@@ -283,8 +289,15 @@ int ssx3_gameplay_course_phase_update(struct ssx3_native_gameplay_state *g,struc
    p->update_stage=10;
   }
   if(p->update_stage==10){if(!ssx3_game_services_commit_current_selection(services,&native))return native?native:EIO;p->update_stage=11;}
-  if(p->update_stage==11){e=ssx3_player_manager_retire_computers_for_phase(g->players,0);if(e)return e;p->update_stage=12;}
-  if(p->update_stage==12){e=ssx3_player_manager_retire_computers_for_phase(g->players,1);if(e)return e;p->update_stage=13;}
+  while(p->update_stage==11||p->update_stage==12){
+   struct ssx3_sound_cancel_outcome child={0};int retained=0;
+   e=ssx3_player_manager_retire_computers_for_phase_owned_continue(g->players,p->update_stage==12,p,&retained,&child);
+   phase_retire_result(p,&child);
+   p->rebuild_pending=!child.completed&&child.pending&&!p->retirement_operation_error&&!p->retirement_error;
+   if(!child.completed||e||child.operation_error||child.cleanup_error)
+    return child.operation_error?child.operation_error:child.cleanup_error?child.cleanup_error:e?e:EBUSY;
+   ++p->update_stage;
+  }
   if(p->update_stage==13){p->append_after_rebuild=!mode->selection.category&&!mode->selection.session;p->update_stage=14;}
   if(p->update_stage==14){int retained=0;struct ssx3_sound_cancel_outcome child={0};e=ssx3_player_manager_rebuild_computers_owned_continue(g->players,services,p,&retained,&child);
    p->rebuild_pending=child.pending;if(child.operation_error&&!p->retirement_operation_error)p->retirement_operation_error=child.operation_error;if(child.cleanup_error&&!p->retirement_error)p->retirement_error=child.cleanup_error;
@@ -374,15 +387,15 @@ int ssx3_gameplay_course_phase_enter(struct ssx3_native_gameplay_state *g,struct
  * This is shutdown, not D4090: F8C30 runs later at CC96D/FB530.
  * Drop the scheduler's native phase loan only after cancellation; the
  * GameModule's script_channels owner retains the archive through World. */
-static void phase_retire_result(struct ssx3_gameplay_course_phase *p,const struct ssx3_sound_cancel_outcome *out)
-{
- if(out->operation_error&&!p->retirement_operation_error)p->retirement_operation_error=out->operation_error;
- if(out->cleanup_error&&!p->retirement_error)p->retirement_error=out->cleanup_error;
-}
 static int phase_retire_players(struct ssx3_native_gameplay_state *g,struct ssx3_gameplay_course_phase *p)
 {
  p->retire_pending=0;struct ssx3_sound_cancel_outcome child={0};int e=ssx3_player_manager_cancel_course_reset_continue(g->players,&child);
  phase_retire_result(p,&child);if(!child.completed){p->retire_pending=child.pending&&!p->retirement_operation_error&&!p->retirement_error;return e?e:EBUSY;}
+ if(g->players->phase_retire_owner==p){
+  e=ssx3_player_manager_retire_computers_for_phase_join_owned_continue(g->players,p,&child);
+  phase_retire_result(p,&child);
+  if(!child.completed){p->retire_pending=child.pending&&!p->retirement_operation_error&&!p->retirement_error;return e?e:EBUSY;}
+ }
  e=g->players->phase_rebuild_owner==p?ssx3_player_manager_cancel_phase_construction_owned_continue(g->players,p,&child):ssx3_player_manager_cancel_phase_construction_continue(g->players,&child);
  phase_retire_result(p,&child);if(!child.completed)p->retire_pending=child.pending&&!p->retirement_operation_error&&!p->retirement_error;else p->rebuild_pending=0;return child.completed?0:e?e:EBUSY;
 }
@@ -509,7 +522,7 @@ int ssx3_gameplay_course_state10_enter(struct ssx3_native_gameplay_state *g,stru
  if(p->state10_entry_stage==8){
   int32_t course=process->game_mode.selection.course;
   if(course<0||course>=22)return ERANGE;
-  p->state10_entry_stage=process->game_mode.map_catalog.course_peak[course]==1?9:12;
+  p->state10_entry_stage=process->game_mode.map_catalog.course_station[course]==1?9:12;
  }
  if(p->state10_entry_stage==9){e=ssx3_game_services_kind_access(services,1,&present);if(e)return e;if(!present)return ENODATA;p->state10_entry_stage=10;}
  if(p->state10_entry_stage==10){
@@ -520,7 +533,8 @@ int ssx3_gameplay_course_state10_enter(struct ssx3_native_gameplay_state *g,stru
   int32_t profile;if(!ssx3_character_selected_category(characters,0,&profile)||profile<0||profile>=3)return ERANGE;
   int32_t character=data->current_selections[characters->active_selections[0]].character;
   if(character<0||character>=10)return ERANGE;
-  characters->profiles[profile][character].selection_count=(uint32_t)process->game_mode.selection.course;
+  characters->profiles[profile][character].return_station=(uint32_t)process->game_mode.selection.course;
+  ssx3_diagnostic("station profile=%d rider=%d course=%d",profile,character,process->game_mode.selection.course);
   p->state10_entry_stage=11;
  }
  if(p->state10_entry_stage==11){

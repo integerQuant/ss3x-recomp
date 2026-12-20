@@ -50,7 +50,7 @@ static void encode_mode(unsigned char *p,const struct ssx3_character_settings *s
   put32(v+4,s->records[i].value[0]);put32(v+8,s->records[i].value[1]);
  }
  for(unsigned i=0;i<88;i++)put32(p+0x118+4*i,s->descriptors[i]);
- put32(p+0x278,s->selection_flags);put32(p+0x27c,s->selection_count);
+ put32(p+0x278,s->selection_flags);put32(p+0x27c,s->return_station);
  put16(p+0x280,s->current[0]);put16(p+0x282,s->previous[0]);
  put16(p+0x284,s->current[1]);put16(p+0x286,s->previous[1]);
  /*+288 was a serialized Xbox allocation identity. Both original54D90 and
@@ -77,7 +77,7 @@ static void encode_mode(unsigned char *p,const struct ssx3_character_settings *s
   put16(v+2,s->options[i].available);put16(v+4,s->options[i].unlocked);
  }
  for(unsigned i=0;i<21;i++)put32(p+0xde4+4*i,s->results[i]);
- for(unsigned i=0;i<25;i++){
+ for(unsigned i=0;i<SSX3_INBOX_CAPACITY;i++){
   put32(p+0xe38+8*i,s->challenges[i].value);put32(p+0xe3c+8*i,s->challenges[i].retained);
  }
  put32(p+0xf00,s->challenge_flags);p[0xf04]=s->result_enabled;

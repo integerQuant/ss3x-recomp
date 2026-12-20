@@ -41,9 +41,6 @@ int ssx3_audio_bank_voice_open(struct ssx3_audio_bank_voice *voice,
    int e=next.speech[i]?ssx3_native_microtalk_sample_open(next.speech[i],data,bytes,
     next.looping?next.loop_start:sample->frames,next.looping?3:sample->version):ENOMEM;
    if(e){for(unsigned j=0;j<=i;j++)free(next.speech[j]);*native_error=e;return 0;}
-   /* Only the unused final-frame bitreader preload may touch a following
-    * retained archive byte. Other decoder reads remain within the BNK. */
-   if(backing>bank->bytes_count)next.speech[i]->terminal_lookahead=bank->bytes+bank->bytes_count;
    continue;
   }
   if(!bytes||(sample->version==3&&*data!=0xee)||ssx3_native_eaxa_channel_open(&next.channel[i],data,bytes,next.looping?next.loop_limit:sample->frames,0)!=SSX3_NATIVE_EAXA_OK){*native_error=ENOTSUP;return 0;}
@@ -136,9 +133,6 @@ int ssx3_audio_bank_voice_pull_channel(struct ssx3_audio_bank_voice *voice,unsig
      voice->position[channel]==(voice->speech_looping[channel]?voice->loop_limit:voice->loop_start)){
    int e=ssx3_native_microtalk_sample_open(voice->speech[channel],voice->speech_loop[channel],voice->speech_loop_bytes[channel],
     voice->loop_limit-voice->loop_start,3);if(e)return 0;
-   size_t backing=ssx3_script_sound_bank_sample_backing(voice->bank);
-   voice->speech[channel]->terminal_lookahead=backing>voice->bank->bytes_count?
-    voice->bank->bytes+voice->bank->bytes_count:NULL;
    voice->position[channel]=voice->loop_start;voice->speech_looping[channel]=1;
   }else if(voice->looping&&voice->codec!=4&&voice->position[channel]==voice->loop_limit){
    voice->channel[channel]=voice->loop_channel[channel];voice->position[channel]=voice->loop_start;

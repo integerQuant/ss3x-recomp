@@ -8,6 +8,7 @@
 #include "services/game/game_services.h"
 #include "services/game/game_services_data.h"
 #include "frontend/riders/character_process.h"
+#include "services/modes/mode_notice.h"
 #include "services/process/game_loop.h"
 #include "services/process/game_process_input.h"
 #include "frontend/ui/first_state_context.h"
@@ -43,7 +44,9 @@ static int profile_access(struct ssx3_native_gameplay_state *g,struct ssx3_chara
  unsigned selection=characters->active_selections[0];int32_t profile=-1;
  if(selection>=6||!ssx3_character_selected_category(characters,0,&profile)||profile<0||profile>=3)return ERANGE;
  int32_t character=data->current_selections[selection].character;if(character<0||character>=10)return ERANGE;
- *out=&characters->profiles[profile][character];return 0;
+ struct ssx3_character_settings *settings=&characters->profiles[profile][character];
+ if(settings->result_enabled>SSX3_INBOX_CAPACITY)return ERANGE;
+ *out=settings;return 0;
 }
 int ssx3_gameplay_message_center_user_count(struct ssx3_native_gameplay_state *g,uint8_t *count)
 {
@@ -199,7 +202,7 @@ struct message_context {
  int32_t mode,scroll;uint8_t delete_available,delete_known;
  unsigned activate_stage,close_stage,viewport_resume,hud_inhibited;
 };
-static int message_open_popup(struct message_context *,uint32_t,uint32_t);
+static int message_open_popup(struct message_context *,uint32_t,uint32_t,struct ssx3_character_settings *,int32_t);
 static int message_configure(struct ssx3_ui_context *base,struct ssx3_ui_object *object,int *error)
 {
  if(!base||!object||!error)return 0;*error=0;struct message_context *m=(void *)base;
@@ -339,7 +342,6 @@ static int message_populate(struct message_context *m)
  struct ssx3_native_gameplay_state *g=m->game;struct ssx3_message_center_data *state=&g->process->message_center;
  int32_t families=0;int e=ssx3_gameplay_message_center_family_count(g,4,state->expanded,&families);if(e)return e;
  struct ssx3_character_settings *profile=NULL;e=profile_access(g,&profile);if(e)return e;unsigned users=profile->result_enabled;
- if(users>25)return ERANGE;
  const char *groups[]={"MessageNumbers","MessageFroms","MessageSubjects","UnreadMailBitmaps","MessageHighlights"};
  if((int32_t)users+families==0){for(unsigned i=0;i<5;i++)message_named_visible(m,groups[i],0);
   message_named_visible(m,"NoMessages",1);message_visible(m->xba,0);message_visible(m->btext1,0);message_visible(m->xby,0);message_visible(m->btext3,0);
@@ -361,7 +363,7 @@ static int message_populate(struct message_context *m)
 static int message_labels(struct message_context *m)
 {
  struct ssx3_character_settings *profile=NULL;int e=profile_access(m->game,&profile);if(e)return e;
- unsigned count=profile->result_enabled;if(count>25)return ERANGE;unsigned unread=0;
+ unsigned count=profile->result_enabled,unread=0;
  for(unsigned i=0;i<count;i++)if(!(profile->challenge_flags&(UINT32_C(1)<<i)))++unread;
  e=message_text_count(m,m->total,"kT_OVRCMNTotalMsg",count);if(e)return e;
  return message_text_count(m,m->unread_total,"kT_OVRCMNUnread",unread);
@@ -422,7 +424,7 @@ static int message_apply(struct ssx3_ui_context *base,int requested,int *error)
    if(id==37){position=(int32_t)i;break;}}
   if(!ssx3_ui_menu_select_index(menu,position<0?255:(uint8_t)position,error))return 0;
   if(!ssx3_ui_node_set_active(m->menu,1,error))return 0;
-  e=message_open_popup(m,37,UINT32_MAX);
+  e=message_open_popup(m,37,UINT32_MAX,NULL,-1);
   if(ssx3_frame_profile_enabled())ssx3_frame_profile_log("NATIVE_MESSAGE_POPUP mode=%d item=37 error=%d\n",m->mode,e);
   if(e){*error=e;return 0;}return 1;
  }
@@ -435,7 +437,8 @@ static int message_poll(struct ssx3_ui_context *base,int *complete,int *error)
 static void message_deactivate(struct ssx3_ui_context *base,int requested){(void)base;(void)requested;}
 static int message_parent(struct ssx3_ui_context *base,struct ssx3_ui_context *child,uint32_t event,int *error)
 {
- (void)child;struct message_context *m=(void *)base;*error=0;if(event==20){int e=message_populate(m);if(!e)e=message_labels(m);if(e){*error=e;return 0;}
+ (void)child;struct message_context *m=(void *)base;*error=0;if(event==20){int e=message_populate(m);if(!e)e=message_labels(m);
+  if(!e)e=message_arrows(m);if(!e)e=message_buttons(m);if(e){*error=e;return 0;}
   if(ssx3_ui_engine_request_close_primary(base->engine,1)!=SSX3_UI_ENGINE_OK){*error=EINVAL;return 0;}}
  return 1;
 }
@@ -469,6 +472,9 @@ struct message_popup {
  struct ssx3_ui_object *from,*subject,*number,*number_label,*body,*remove,*keep,*keep_text;
  float wrap_margin;
  uint32_t item,display_number;
+ /* A repeated descriptor can carry a different randomized subject. */
+ int32_t slot;
+ uint32_t retained;
 };
 static void message_wrap(struct ssx3_ui_object *o,float width,int changed)
 {
@@ -537,9 +543,9 @@ static int popup_content(struct ssx3_ui_context *base,int active,int *error)
    e=message_text_count(m,p->number,"kT_MSGFAQNumber",(unsigned)ordinal);
   }else{char text[32];int n=snprintf(text,sizeof text,"%u",p->display_number);e=n<0||(size_t)n>=sizeof text?EOVERFLOW:message_text_ascii(m,p->number,text);}if(e){*error=e;return 0;}}
  int e=message_text_key(p->from,message_sender_key(item->field_c));if(e){*error=e;return 0;}
- uint8_t parameter=0xff;if(item->kind==1){if(state->expanded){e=message_item_parameter(state,p->item,1,0,&parameter);if(e){*error=e;return 0;}}
-  else{struct ssx3_character_settings *profile=NULL;e=profile_access(m->game,&profile);if(e){*error=e;return 0;}
-   int found=0;for(unsigned i=0;i<profile->result_enabled&&i<25;i++)if(profile->challenges[i].value==p->item){parameter=(uint8_t)profile->challenges[i].retained;found=1;break;}if(!found){*error=ENODATA;return 0;}}}
+ uint8_t parameter=0xff;
+ if(p->slot>=0)parameter=(uint8_t)p->retained;
+ else if(item->kind==1){e=message_item_parameter(state,p->item,state->expanded,0,&parameter);if(e){*error=e;return 0;}}
  uint32_t key=0;e=message_subject_key(m,p->item,parameter,&key);if(!e)e=message_text_key(p->subject,key);if(!e&&item->kind<=1)e=message_text_key(p->body,item->field_14);
  if(e){*error=e;return 0;}if(item->kind<=1&&p->body){p->body->flags|=0x80u;message_visible(p->body,1);}return 1;
 }
@@ -555,7 +561,13 @@ static int popup_notify(struct ssx3_ui_context *base,struct ssx3_ui_object *obje
  (void)object;if(!base||!error)return 0;*error=0;struct message_popup *p=(void *)base;struct message_context *m=p->parent;
  if(event==7){struct ssx3_message_center_data *s=&m->game->process->message_center;if(p->item>=256||s->items[p->item].family>=61){*error=ERANGE;return 0;}
   if(s->families[s->items[p->item].family].kind==4)return 1;struct ssx3_character_settings *profile=NULL;int e=profile_access(m->game,&profile);if(e){*error=e;return 0;}
-  unsigned count=profile->result_enabled;if(count>25){*error=ERANGE;return 0;}for(unsigned i=0;i<count;i++)if(profile->challenges[i].value==p->item){for(unsigned j=i;j+1<count;j++){profile->challenges[j]=profile->challenges[j+1];uint32_t bit=UINT32_C(1)<<j;if(profile->challenge_flags&(bit<<1))profile->challenge_flags|=bit;else profile->challenge_flags&=~bit;}--profile->result_enabled;break;}}
+  if(p->slot>=0&&p->slot<profile->result_enabled){
+   const struct ssx3_character_pair *entry=&profile->challenges[p->slot];
+   if(entry->value==p->item&&entry->retained==p->retained){
+    e=ssx3_mode_notice_remove_at(profile,(unsigned)p->slot);if(e){*error=e;return 0;}
+   }
+  }
+ }
  if(event==5||event==6||event==7)return message_parent(&m->base,base,20,error);
  return 1;
 }
@@ -572,12 +584,18 @@ static int popup_poll(struct ssx3_ui_context *base,int *complete,int *error)
 {(void)base;*complete=1;*error=0;return 1;}
 static const struct ssx3_ui_context_ops popup_ops={.activate=popup_activate,.transition=popup_transition,.apply_activation=popup_apply,.poll_deactivation=popup_poll,.deactivate=message_deactivate,.close_screens=popup_close,
  .update_input=ssx3_native_ui_input_fe_update,.draw=popup_draw,.configure_node=popup_configure,.menu_query=popup_query,.menu_notify=popup_notify};
-static int message_open_popup(struct message_context *m,uint32_t item,uint32_t number)
+static int message_open_popup(struct message_context *m,uint32_t item,uint32_t number,
+ struct ssx3_character_settings *profile,int32_t slot)
 {
+ if(slot>=0&&(!profile||slot>=profile->result_enabled||slot>=SSX3_INBOX_CAPACITY))return ERANGE;
  if(m->popup)return EBUSY;struct message_popup *p=calloc(1,sizeof *p);if(!p)return ENOMEM;
+ p->slot=slot;
+ if(slot>=0){item=profile->challenges[slot].value;p->retained=profile->challenges[slot].retained;}
  ssx3_fe_ui_context_construct((struct ssx3_fe_ui_context *)&p->base,m->base.engine);p->base.ops=&popup_ops;p->base.parent=&m->base;
  p->base.allocation_owner=&p->allocation;p->base.destroy_allocation=popup_destroy;p->parent=m;p->item=item;p->display_number=number;m->popup=p;
- enum ssx3_ui_engine_status status=ssx3_ui_engine_register_modal(m->base.engine,&p->base);if(status!=SSX3_UI_ENGINE_OK){m->popup=NULL;free(p);return EIO;}return 0;
+ enum ssx3_ui_engine_status status=ssx3_ui_engine_register_modal(m->base.engine,&p->base);if(status!=SSX3_UI_ENGINE_OK){m->popup=NULL;free(p);return EIO;}
+ if(slot>=0)profile->challenge_flags|=UINT32_C(1)<<(unsigned)slot;
+ return 0;
 }
 static int message_query(struct ssx3_ui_context *base,struct ssx3_ui_object *item,uint32_t event,uint32_t value,uint32_t *result,int *error)
 {
@@ -600,17 +618,14 @@ static int message_notify(struct ssx3_ui_context *base,struct ssx3_ui_object *it
  if(event==7){m->delete_available=0;m->delete_known=1;struct ssx3_character_settings *profile=NULL;int e=profile_access(m->game,&profile);if(e){*error=e;return 0;}
   if(profile->result_enabled){if(!m->menu||!m->menu->definition||m->menu->definition->node_kind!=3){*error=ENODATA;return 0;}
    struct ssx3_ui_menu *menu=(void *)m->menu;int32_t user=(int32_t)profile->result_enabled-menu->selected_index-1;
-   if(user>=0){unsigned count=profile->result_enabled;if(count>25){*error=ERANGE;return 0;}
-    for(unsigned i=(unsigned)user;i+1<count;i++){profile->challenges[i]=profile->challenges[i+1];uint32_t bit=UINT32_C(1)<<i;
-     if(profile->challenge_flags&(bit<<1))profile->challenge_flags|=bit;else profile->challenge_flags&=~bit;}
-    --profile->result_enabled;int32_t families=0;e=ssx3_gameplay_message_center_family_count(m->game,4,1,&families);if(e){*error=e;return 0;}
-    if((int32_t)profile->result_enabled+families<=menu->selected_index)--menu->selected_index;
+   if(user>=0){
+    e=ssx3_mode_notice_remove_at(profile,(unsigned)user);if(e){*error=e;return 0;}
     e=message_populate(m);if(!e)e=message_labels(m);if(!e)e=message_arrows(m);if(e){*error=e;return 0;}m->delete_available=1;
    }
    e=message_buttons(m);if(e){*error=e;return 0;}
   }return 1;}
  if(event==5){struct ssx3_character_settings *profile=NULL;int e=profile_access(m->game,&profile);if(e){*error=e;return 0;}
-  int32_t families=0;e=ssx3_gameplay_message_center_family_count(m->game,4,1,&families);if(e){*error=e;return 0;}
+  int32_t families=0;e=ssx3_gameplay_message_center_family_count(m->game,4,m->game->process->message_center.expanded,&families);if(e){*error=e;return 0;}
   if((int32_t)profile->result_enabled+families<=0)return 1;
   if(!m->menu||!m->menu->definition||m->menu->definition->node_kind!=3){*error=ENODATA;return 0;}
   struct ssx3_ui_menu *menu=(void *)m->menu;int32_t user=(int32_t)profile->result_enabled-menu->selected_index-1;
@@ -620,9 +635,8 @@ static int message_notify(struct ssx3_ui_context *base,struct ssx3_ui_object *it
     profile->result_flags[family/32]^=UINT32_C(1)<<(family%32);e=message_populate(m);if(!e)e=message_arrows(m);if(!e)e=message_buttons(m);
     if(e){*error=e;return 0;}return 1;}
   }
-  uint32_t id;if(user>=0){if(user>=25){*error=ERANGE;return 0;}id=profile->challenges[user].value;profile->challenge_flags|=UINT32_C(1)<<(unsigned)user;}
-  else if(user+families>=0)id=item->command;else return 1;
-  e=message_open_popup(m,id,(uint32_t)menu->selected_index+1);if(e){*error=e;return 0;}return 1;
+  if(user+families<0)return 1;
+  e=message_open_popup(m,item->command,(uint32_t)menu->selected_index+1,profile,user);if(e){*error=e;return 0;}return 1;
  }return 1;
 }
 static const struct ssx3_ui_context_ops message_ops={.activate=message_activate,.transition=message_transition,.apply_activation=message_apply,.poll_deactivation=message_poll,.deactivate=message_deactivate,.parent_notify=message_parent,.close_screens=message_close_screens,

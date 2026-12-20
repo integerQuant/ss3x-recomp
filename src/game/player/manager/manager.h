@@ -99,6 +99,7 @@ struct ssx3_player_manager {
  int32_t state_ticks; /*+10; real state-time producer remains in manager update. */
  int32_t state_three_field_b4; /* Source state3 +4, cleared by 15600. */
  int32_t source_18,source_1c; /* 12710 reset. */
+ uint8_t trace_race,trace_finish;
  uint8_t state_flag_14,state_flag_8d; /* 13860 reset. */
  unsigned state3_prefix_stage;int state3_prefix_error,proximity_failure;
  struct ssx3_native_sound_context *proximity_rank_launch,*proximity_queue_evict;

@@ -9,11 +9,11 @@
  * reflection and synthesis cells; do not clamp them to a different sample. */
 struct ssx3_native_microtalk_channel {
  float cells[64+12+12+324+432];
- const uint8_t *next,*end,*terminal_lookahead;
+ const uint8_t *next,*end;
  uint32_t bits;
  unsigned bit_count,threshold,reduced,frame_at,frame_count;
  size_t remaining;
- bool pcm,pcm_next;
+ bool pcm,pcm_next,static_sample;
  int failure;
 };
 /*19B3C0/19E300: a real SCDl channel span, including its leading byte.

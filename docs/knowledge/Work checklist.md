@@ -73,6 +73,21 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] SD46 — Break down the [moving Snow Jam intro](presentation/Frame%20pacing.md#snow-jam-opening-sequence) by shot, GPU work and CPU preparation.
 - [x] SD47 — Identify [Snow Jam lighting and overdraw](presentation/Frame%20pacing.md#snow-jam-gate-lighting-and-scenery-clipping), clip offscreen scenery and measure uncapped SSAA.
 - [x] SD48 — Scope the [lighting rewrite](presentation/Lighting%20modernization.md) and define performance and image checks.
+- [x] SD49 — Implement Stage 1 [fragment invocation and CPU lighting profiling](presentation/Lighting%20modernization.md#1-measure-work-by-material-and-state-implemented), verify offscreen pool lifecycle/truncation/secondary skipping and measure Linux Snow Jam under 2× SSAA and AA off.
+- [x] SD50 — Implement Stage 2 [forward shader specialization and opt-in beam depth experiment](presentation/Lighting%20modernization.md#2-specialize-the-existing-forward-renderer-implemented) with generation-bound beam classification, `SSX3_LIGHTING_MODE` override and fallback reporting. Offscreen exact/beam checks and 3-pair Linux 2× SSAA Snow Jam runs passed (reference default preserved pending explicit visual review of approximate beam depth).
+- [x] SD51 — Implement Stage 3 optional [pipeline fragment shading rate (`2 × 2` VRS on 2× SSAA)](presentation/Lighting%20modernization.md#3-try-coarse-shading-before-a-separate-light-buffer-implemented-experimental) with `SSX3_LIGHTING_MODE=beam_rate_alpha_off` / `beam_rate`, capability query and fallback reporting. Invocations dropped ~74% further on beams (-20% total at gates), while desktop RX 9060 XT GPU time changed only `-0.010 ms` (kept experimental/opt-in per qualification bar; ready for Deck evaluation).
+- [x] SD52 — Correct [career course select and rival progression](behavior/Course%20entry%20and%20rider%20timing.md#career-race-after-metro-city). Linux title compiled. All 208 isolated profile cases passed.
+- [x] SD53 — Reproduce and fix [post-Metro-City crashes](behavior/Career%20race%20transitions.md) on Linux with earned medals. Checked results Transport, pause Transport, Happiness entry, ride, results, automatic Replay and Restart.
+- [x] SD54 — Repair [career arrivals, return stations and rider awards](behavior/Course%20entry%20and%20rider%20timing.md#career-visits-and-return-stations). Checked the three peaks, Green Station repair, Black Station reload, manual saves and autosave on Linux.
+- [x] SD55 — Record [local crash reports](behavior/Course%20entry%20and%20rider%20timing.md#local-crash-reports) and exclude expected loading waits from scheduler failures. Linux subprocess checks passed.
+- [ ] SD56 — Check late career awards and live trophy counts with earned progress. Qualify exception reports on Windows.
+- [x] SD57 — Fix [rival invitation stalls and message selection](behavior/Course%20entry%20and%20rider%20timing.md#rival-invitations-and-the-inbox). Checked inbox deletion, read status, full eviction, profile round trip and live FAQ navigation.
+- [ ] SD58 — Verify repeated personal messages and later rival invitations in an earned career.
+- [x] SD59 — Distinguish [window closure during rendering](behavior/Course%20entry%20and%20rider%20timing.md#local-crash-reports) from a failed frame. Checked mixed errors and an active Linux ride.
+- [x] SD60 — Verify [Happiness audio and Replay](behavior/Career%20race%20transitions.md#happiness-audio) with original world banks, truncation checks, trigger publication and a full ride.
+- [ ] SD61 — Repeat Next Heat while an outgoing rider still has speech references. Check cancellation while that voice is active.
+- [x] SD62 — Complete the [timed Peak 1 Race](behavior/Career%20race%20transitions.md#timed-peak-1-race) at 90 Hz, reload all four checkmarks and cover Replay checkpoint retirement in the input test.
+- [ ] SD63 — Capture a live connected course switch with an unpublished Replay checkpoint. Verify the outgoing group, continued riding and subsequent Replay.
 
 ## Native installation
 
@@ -102,6 +117,7 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] N5h — Add opt-in [Setup updates](host/Native%20installation.md#update-setup) from stable releases. Verified the Linux wizard and Windows CLI under Wine against public release bytes. Component checks cover version selection, integrity and cancellation.
 - [x] N5i — Prepare the [v0.3.5 release notes](../release-notes.md#v035), installer version and Classic download links for both platforms.
 - [x] N5j — Prepare the [v0.3.6 release notes](../release-notes.md#v036), installer version and Classic download links for both platforms.
+- [x] N5k — Prepare [v0.3.7](../release-notes.md#v037) Classic installer versions, patch notes and update links for Linux and Windows.
 - [ ] N5a — **Open.** Qualify desktop dialogs, cancellation, Play and offline relocation on Windows and SteamOS. Check updates and repair separately under [L2](Port%20backlog.md#release-preparation).
 
 See [native installation](host/Native%20installation.md) for usage and evidence limits.

@@ -1,5 +1,28 @@
 # Patch notes
 
+## v0.3.7
+
+### Conquer the Mountain
+
+- Fixed crashes when using **Transport** after Metro-City, entering the Happiness rival race, advancing heats and restarting from results. Fixed a sound effect that could stop the game partway down Happiness and a camera trigger that could break automatic Replay at the finish.
+- Restored course checkboxes and earned checkmarks on the results map. Rival challenges now load the intended opponents. Loading an eligible save can unlock a peak event that stayed locked after a rival win.
+- Fixed return stations, Lodge location and first visits to later peaks. Rider awards now use the correct rider’s progress.
+- Fixed stalled rival invitations. Opening or deleting a duplicate subject now targets the selected message, and read markers stay with the right messages.
+- Fixed a Replay recording conflict that could block a course change at 90 Hz.
+
+### Diagnostics and rendering
+
+- The game now keeps a local crash report in `userdata/crash.log` for supported failures. If you hit a crash, copy the report before trying again and include the game version, course and last action. A normal exit leaves the previous report intact.
+- Added Vulkan lighting measurements and experimental spotlight rendering options. The default lighting remains unchanged.
+
+### Updating
+
+Close the game and back up `userdata`. In Setup v0.3.5 or later, choose **Check for updates** and **Update Setup**, or download the new installer directly. Choose **Update existing game** and select the folder containing `portable.txt`. Updating does not require an ISO.
+
+### Testing and known limitations
+
+On Linux at 90 Hz physics, Zoe beat Mac on Happiness and completed the timed Peak 1 Race in **12:31** against **13:20**. All four race checkmarks survived an autosave reload. The successful race crossed into Metro-City between Replay checkpoints. The checkpoint overlap passed a separate input test. Peak 2, Peak 3 and All Mountain still need full runs. Native Windows and Steam Deck Gaming Mode gameplay remain unverified for this version.
+
 ## v0.3.6
 
 ### Career saves

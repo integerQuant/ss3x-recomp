@@ -98,6 +98,20 @@ enum ssx3_vk_fragment_kind {
  SSX3_VK_FRAGMENT_PARTICLE_COLORS=24
 };
 enum ssx3_vk_fog_curve {SSX3_VK_FOG_LINEAR,SSX3_VK_FOG_EXPONENTIAL,SSX3_VK_FOG_EXPONENTIAL_SQUARED};
+enum ssx3_vk_fragment_variant {
+ SSX3_VK_FRAG_VARIANT_REFERENCE=0,
+ SSX3_VK_FRAG_VARIANT_EXACT_NO_ALPHA=1,
+ SSX3_VK_FRAG_VARIANT_EXACT_NO_DEPTH=2,
+ SSX3_VK_FRAG_VARIANT_EXACT_NO_ALPHA_NO_DEPTH=3,
+ SSX3_VK_FRAG_VARIANT_BEAM_DEPTH_NO_ALPHA=4,
+ SSX3_VK_FRAG_VARIANT_BEAM_DEPTH_ALPHA=5
+};
+enum ssx3_vk_shading_rate {
+ SSX3_VK_SHADING_RATE_1X1=0,
+ SSX3_VK_SHADING_RATE_2X1=1,
+ SSX3_VK_SHADING_RATE_1X2=2,
+ SSX3_VK_SHADING_RATE_2X2=3
+};
 struct ssx3_vk_runtime_draw_request {
  const void *vertices;uint32_t vertex_count;
  const uint16_t *indices;uint32_t index_count;
@@ -137,6 +151,8 @@ struct ssx3_vk_runtime_draw_request {
  unsigned texture_quality_eligible;
  struct ssx3_vk_draw_sampler lightmap_sampler,reflection_sampler;
  enum ssx3_vk_fragment_kind fragment_kind;uint32_t alpha_discard;
+ enum ssx3_vk_fragment_variant fragment_variant;
+ enum ssx3_vk_shading_rate shading_rate;
  uint32_t alpha_test,alpha_reference;VkCompareOp alpha_compare;
  uint8_t blend_constant_rgba[4];
  struct ssx3_material_operand operands[SSX3_MAT_OPERAND_COUNT];float fog_color[4];
@@ -144,6 +160,7 @@ struct ssx3_vk_runtime_draw_request {
  unsigned source_readback;
  unsigned measure_visibility; /* Actual precise samples-passed query around this draw. */
  unsigned scenery_id;
+ unsigned profile_view,profile_sky,beam_classified;
  unsigned defer_submit; /* accepted/prepared only; explicit batch flush required */
 };
 #define SSX3_SDK_PACKET_LIMIT 8u
@@ -189,6 +206,8 @@ enum ssx3_vk_status ssx3_vk_runtime_draw_batch_rearm(struct ssx3_vk_context *,
 enum ssx3_vk_status ssx3_vk_runtime_draw_batch_visibility(struct ssx3_vk_context *,
  struct ssx3_vk_runtime_draw_batch *,unsigned draw_index,uint64_t *,unsigned *available);
 void ssx3_vk_runtime_draw_batch_info(const struct ssx3_vk_runtime_draw_batch *,uint64_t *,uint64_t *,unsigned *,size_t *,unsigned *);
+void ssx3_vk_runtime_draw_batch_fragment_stats_info(const struct ssx3_vk_runtime_draw_batch *,
+ unsigned *ranges,unsigned *total_ranges,unsigned *truncated_draws,unsigned *missing,unsigned *skipped_secondary,uint64_t *invocations);
 enum ssx3_vk_status ssx3_vk_runtime_draw_batch_close(struct ssx3_vk_context *,
  struct ssx3_vk_runtime_draw_batch **);
 int ssx3_vk_runtime_draw_capture_setup_failed(const struct ssx3_vk_runtime_draw *);

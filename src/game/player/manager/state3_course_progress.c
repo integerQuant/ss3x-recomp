@@ -25,7 +25,7 @@
 #include "audio/process/sound_process.h"
 #include "services/numeric/renderer_numeric.h"
 #include <stdio.h>
-#include <stdlib.h>
+#include "services/errors/diagnostics.h"
 #include <errno.h>
 #include <string.h>
 #include <xmmintrin.h>
@@ -63,11 +63,30 @@ static int course_reselect(struct ssx3_player *p,const struct ssx3_player_reset_
  p->track.course_path=selected;return 0;
 }
 
-/* 23E00: completed substeps remain committed across a native wait/error. */
+static void race_progress(const struct ssx3_player_manager *m,const struct ssx3_player *p)
+{
+ if(p->local_human_index<0||!m->gameplay||!m->gameplay->process)return;
+ const struct ssx3_game_mode_selection *mode=&m->gameplay->process->game_mode.selection;
+ const struct ssx3_player_track_state *t=&p->track;
+ if(m->tick%900==0)
+  ssx3_diagnostic("ride course=%d event=%d rider=%d tick=%u left=%.0f segment=%d rank=%d",
+   mode->course,mode->event,p->selection_index,m->tick,t->course_remaining,t->course_cursor.segment,p->course_rank_164);
+ if(!m->trace_race||m->tick%2)return;
+ const float *x=p->motion.position,*v=p->velocity,*nearby=t->other_nearest,*ahead=t->other_ahead;
+ fprintf(stderr,"RACE_POSITION tick=%u state=%d course=%d event=%d rider=%d rank=%d left=%.1f segment=%d "
+  "xyz=%.2f,%.2f,%.2f velocity=%.3f,%.3f,%.3f nearest=%.2f,%.2f ahead=%.2f,%.2f contact=%.2f surface=%d\n",
+  m->tick,m->gameplay->state_service.current,mode->course,mode->event,p->selection_index,
+  p->course_rank_164,t->course_remaining,t->course_cursor.segment,x[0],x[1],x[2],v[0],v[1],v[2],
+  nearby[0],nearby[1],ahead[0],ahead[1],p->contact_elapsed_4d0,p->surface_kind);
+}
 static int finish_player(struct ssx3_player_manager *m,struct ssx3_player *p,
  const struct ssx3_player_reset_services *services)
 {
- int e=0;if(!m->state3_course_progress.finish_stage)m->state3_course_progress.finish_stage=1;
+ int e=0;if(!m->state3_course_progress.finish_stage){
+  ssx3_diagnostic("finish rider=%d tick=%u time=%d rank=%d dq=%u",p->selection_index,m->tick,m->state_ticks,
+   p->course_rank_164,(unsigned)p->score_disqualified_4e0);
+  m->state3_course_progress.finish_stage=1;
+ }
  if(m->state3_course_progress.finish_stage==1){e=ssx3_player_metrics_finish_chain(p);if(e)return e;m->state3_course_progress.finish_stage=2;}
  if(m->state3_course_progress.finish_stage==2){
   p->reset.value_4d8=(uint32_t)m->state_ticks+p->reset.value_4dc;
@@ -90,6 +109,12 @@ static int finish_player(struct ssx3_player_manager *m,struct ssx3_player *p,
  if(m->state3_course_progress.finish_stage==6){if(p->score_disqualified_4e0==1)p->score_winner_178=0;m->state3_course_progress.finish_stage=0;return 0;}
  return EINVAL;
 }
+static int replacing_field(const struct ssx3_native_gameplay_state *g)
+{
+ return g&&(g->state_service.current==13||
+  (g->state_service.current==14&&g->state_fourteen.ready)||
+  (g->state_service.current==11&&g->course_phase.transport_loan));
+}
 /* 2F290 calls kind-0 before inspecting either region kind. */
 static int course_region_callback(struct ssx3_player_manager *m,struct ssx3_player *p,
  const struct ssx3_player_track_region *r,const struct ssx3_player_reset_services *services)
@@ -106,13 +131,15 @@ static int course_region_callback(struct ssx3_player_manager *m,struct ssx3_play
   e=ssx3_game_mode_script_gates(mode,&flag,&other);if(e)return e;admitted=flag!=0;
  }
  if(id==1||(id>=5&&id<=13)||session)admitted=1;
- if(r->kind==1&&admitted){enum ssx3_numeric_order contact=ssx3_native_original_compare_f32(p->contact_elapsed_4d0,0.0f);
+ if(r->kind==1&&admitted&&!replacing_field(m->gameplay)){enum ssx3_numeric_order contact=ssx3_native_original_compare_f32(p->contact_elapsed_4d0,0.0f);
   if(contact==SSX3_NUM_LESS||contact==SSX3_NUM_UNORDERED){
-   if(getenv("SSX3_NATIVE_TEST_HUD47_FINISH_TRACE"))fprintf(stderr,"HUD47_FINISH_REASON reason=region tick=%u state_ticks=%d manager_state=%d game_state=%d player=%d contact=%g disqualified=%u course=%d id=%d category=%d session=%d kind=%d value=%d begin=%g end=%g path=%p length=%g previous=%g current=%g position=%g/%g/%g separation=%g travelled=%g\n",m->tick,m->state_ticks,m->state,m->gameplay->state_service.current,p->selection_index,(double)p->contact_elapsed_4d0,(unsigned)p->score_disqualified_4e0,course,id,category,session,r->kind,r->value,(double)r->begin,(double)r->end,(void *)p->track.course_path,p->track.course_path?(double)p->track.course_path->length:0.0,(double)m->state3_course_progress.previous_remaining,(double)p->track.course_remaining,(double)p->motion.position[0],(double)p->motion.position[1],(double)p->motion.position[2],(double)m->state3_course_progress.separation,(double)m->state3_course_progress.travelled);
+   if(m->trace_finish)fprintf(stderr,"HUD47_FINISH_REASON reason=region tick=%u state_ticks=%d manager_state=%d game_state=%d player=%d contact=%g disqualified=%u course=%d id=%d category=%d session=%d kind=%d value=%d begin=%g end=%g path=%p length=%g previous=%g current=%g position=%g/%g/%g separation=%g travelled=%g\n",m->tick,m->state_ticks,m->state,m->gameplay->state_service.current,p->selection_index,(double)p->contact_elapsed_4d0,(unsigned)p->score_disqualified_4e0,course,id,category,session,r->kind,r->value,(double)r->begin,(double)r->end,(void *)p->track.course_path,p->track.course_path?(double)p->track.course_path->length:0.0,(double)m->state3_course_progress.previous_remaining,(double)p->track.course_remaining,(double)p->motion.position[0],(double)p->motion.position[1],(double)p->motion.position[2],(double)m->state3_course_progress.separation,(double)m->state3_course_progress.travelled);
    return finish_player(m,p,services);
   }
  }
  if(r->kind==11){if(!m->gameplay->replay)return ENODATA;
+  if(m->trace_race)fprintf(stderr,"RACE_CHECKPOINT tick=%u course=%d event=%d rider=%d value=%d\n",
+   m->tick,course,mode->selection.event,p->selection_index,r->value);
   return ssx3_native_replay_checkpoint(m->gameplay->replay,m,p->selection_index,r->value);
  }
  return 0;
@@ -180,7 +207,7 @@ course_update_after_reselect:
    p->reset.value_5fc=(uint32_t)ssx3_player_track_enumerate_course_regions(p->track.course_path,previous,current,p->track.course_regions);
    p->track.course_remaining_previous=current;
   }else p->reset.value_5fc=(uint32_t)ssx3_player_track_enumerate_course_regions(p->track.course_path,previous,previous,p->track.course_regions);
-  if(getenv("SSX3_NATIVE_TEST_HUD47_FINISH_TRACE")&&m->tick==0&&m->gameplay->process->game_mode.selection.course==11){
+  if(m->trace_finish&&m->tick==0&&m->gameplay->process->game_mode.selection.course==11){
    unsigned end_marker=0;for(uint32_t i=0;i<p->reset.value_5fc;i++)if(p->track.course_regions[i].kind==1)++end_marker;
    fprintf(stderr,"HUD47_COURSE_START player=%d game_state=%d length=%g previous=%g current=%g travelled=%g regions=%u finish_regions=%u\n",p->selection_index,m->gameplay->state_service.current,(double)p->track.course_path->length,(double)previous,(double)current,(double)m->state3_course_progress.travelled,p->reset.value_5fc,end_marker);
   }
@@ -227,6 +254,7 @@ course_update_after_reselect:
    ++m->state3_course_progress.region_index;
   }
   e=ssx3_player_track_frame(p,&s);if(e){m->state3_course_progress.error=e;return e;}
+  if(m->trace_race||m->tick%900==0)race_progress(m,p);
   m->state3_course_progress.stage=8;
  }
  if(m->state3_course_progress.stage==8){
@@ -234,7 +262,7 @@ course_update_after_reselect:
   enum ssx3_numeric_order contact=ssx3_native_original_compare_f32(p->contact_elapsed_4d0,0.0f);
   int resumed=m->state3_course_progress.finish_stage!=0;
   if(resumed){e=finish_player(m,p,&s);if(e){if(e!=EBUSY||m->state3_course_progress.finish_stage!=5)m->state3_course_progress.error=e;return e;}}
-  if(!resumed&&!m->state3_course_progress.finish_speech&&p->view_icon_class&&(contact==SSX3_NUM_LESS||contact==SSX3_NUM_UNORDERED)){
+  if(!resumed&&!m->state3_course_progress.finish_speech&&!replacing_field(m->gameplay)&&p->view_icon_class&&(contact==SSX3_NUM_LESS||contact==SSX3_NUM_UNORDERED)){
    if(!m->gameplay||!m->gameplay->process||!m->gameplay->process->frontend){m->state3_course_progress.error=ENODATA;return ENODATA;}
    struct ssx3_native_game_process_context *process=m->gameplay->process;
    int present=0;e=ssx3_player_service_kind_access(p,0,&present);
@@ -254,7 +282,7 @@ course_update_after_reselect:
    }
    if(!finish&&p->score_disqualified_4e0==1&&m->gameplay->state_service.current==4)finish=1;
    if(finish){
-    if(getenv("SSX3_NATIVE_TEST_HUD47_FINISH_TRACE"))fprintf(stderr,"HUD47_FINISH_REASON reason=%s tick=%u state_ticks=%d manager_state=%d game_state=%d player=%d contact=%g disqualified=%u category=%d current=%d round=%d flag_a=%u elapsed=%d flags=%08x position=%g/%g/%g\n",timed_out?"timeout":"disqualified",m->tick,m->state_ticks,m->state,m->gameplay->state_service.current,p->selection_index,(double)p->contact_elapsed_4d0,(unsigned)p->score_disqualified_4e0,process->game_mode.selection.category,current,round,(unsigned)flag_a,elapsed,process->frontend->frontend_rules.flags,(double)p->motion.position[0],(double)p->motion.position[1],(double)p->motion.position[2]);
+    if(m->trace_finish)fprintf(stderr,"HUD47_FINISH_REASON reason=%s tick=%u state_ticks=%d manager_state=%d game_state=%d player=%d contact=%g disqualified=%u category=%d current=%d round=%d flag_a=%u elapsed=%d flags=%08x position=%g/%g/%g\n",timed_out?"timeout":"disqualified",m->tick,m->state_ticks,m->state,m->gameplay->state_service.current,p->selection_index,(double)p->contact_elapsed_4d0,(unsigned)p->score_disqualified_4e0,process->game_mode.selection.category,current,round,(unsigned)flag_a,elapsed,process->frontend->frontend_rules.flags,(double)p->motion.position[0],(double)p->motion.position[1],(double)p->motion.position[2]);
     if(timed_out){p->score_disqualified_4e0=1;m->state3_course_progress.finish_speech=1;}
     e=finish_player(m,p,&s);if(e){if(e!=EBUSY||m->state3_course_progress.finish_stage!=5)m->state3_course_progress.error=e;return e;}
    }

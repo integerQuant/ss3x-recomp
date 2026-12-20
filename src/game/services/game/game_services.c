@@ -1,8 +1,10 @@
+#include "services/errors/diagnostics.h"
 #include "services/saves/autosave.h"
 #include "replay/replay_file.h"
 #include "player/manager/selection.h"
 #include "services/game/game_services_internal.h"
 #include "services/modes/game_mode.h"
+#include "services/modes/mode_rank_award.h"
 #include "services/process/game_process_context.h"
 #include "services/process/system_manager.h"
 #include "services/game/game_services_data.h"
@@ -59,6 +61,17 @@ int ssx3_game_services_restore_profile(struct ssx3_game_services_owner *owner,
  if(!owner->ready||owner->closing||!owner->characters){*error=EBUSY;return 0;}
  ++owner->active_calls;
  int okay=ssx3_game_save_restore_profile(owner->characters,owner->data,profile,bytes,length,accepted,error);
+ ssx3_diagnostic("profile load index=%u accepted=%d error=%d",profile,*accepted,*error);
+ if(okay&&*accepted){
+  const struct ssx3_frontend_map_catalog *catalog=&owner->mode->map_catalog;
+  for(unsigned rider=0;rider<10;rider++){
+   struct ssx3_character_settings *settings=&owner->characters->profiles[profile][rider];
+   uint32_t station=settings->return_station;
+   ssx3_mode_restore_career(catalog,settings);
+   if(station!=settings->return_station)
+    ssx3_diagnostic("restore default station profile=%u rider=%u invalid_course=%u",profile,rider,station);
+  }
+ }
  --owner->active_calls;return okay;
 }
 int ssx3_game_services_restore_state(struct ssx3_game_services_owner *owner,
@@ -716,7 +729,7 @@ int ssx3_game_services_equipment_filter_value(struct ssx3_game_services_owner *o
  uint32_t selection=characters->active_selections[slot];if(selection>=6){*error=EINVAL;return 0;}
  int32_t character=owner->data->current_selections[selection].character;
  if(category<0||category>=3||character<0||character>=10){*error=EINVAL;return 0;}
- *value=characters->profiles[category][character].selection_count;return 1;
+ *value=characters->profiles[category][character].return_station;return 1;
 }
 
 int ssx3_game_services_peak_available(struct ssx3_game_services_owner *owner,unsigned profile,unsigned character,int32_t peak,int *available,int *error)
@@ -935,7 +948,7 @@ int ssx3_game_services_selection_filter_value(struct ssx3_game_services_owner *o
  struct ssx3_character_process *c=NULL;if(!ssx3_game_services_characters(owner,&c,error))return 0;
  int32_t profile;if(!ssx3_character_selected_category(c,slot,&profile)||profile<0||profile>=3||c->active_selections[slot]>=6){*error=EINVAL;return 0;}
  int32_t ch=owner->data->current_selections[c->active_selections[slot]].character;
- if(ch<0||ch>=10){*error=EINVAL;return 0;}*value=c->profiles[profile][ch].selection_count;return 1;
+ if(ch<0||ch>=10){*error=EINVAL;return 0;}*value=c->profiles[profile][ch].return_station;return 1;
 }
 
 int ssx3_game_services_peak_room_inputs(struct ssx3_game_services_owner *owner,unsigned player,
@@ -1588,7 +1601,7 @@ static void finish_result_on_source(void *context)
   e=ssx3_game_services_kind_access(owner,13,&present);if(e)goto done;
   awards.characters=characters;int complete;
   stage="all-perfect query";e=ssx3_game_services_finish_all_perfect(owner,awards.catalog,characters,profile,character,&complete);if(e)goto done;
-  if(complete&&!(characters->profiles[profile][profile].summary&1)){
+  if(complete&&!(characters->profiles[profile][character].summary&1)){
    stage="all-perfect reward";e=ssx3_rider_award_grant_other(&awards,profile,character,0);if(e)goto done;
   }
  }
@@ -1599,7 +1612,8 @@ static void finish_result_on_source(void *context)
  }
 
  if(!e&&p->selection_index==0&&process->game_mode.selection.session==0)ssx3_autosave_request(process->frontend);
-done:if(e)fprintf(stderr,"FINISH_RESULT_FAILURE stage=%s handler=%d player=%d error=%d\n",stage,selected,p?p->selection_index:-1,e);
+done:if(e)ssx3_diagnostic("results stage=%s handler=%d player=%d error=%d",stage,selected,p?p->selection_index:-1,e);
+ if(e)fprintf(stderr,"FINISH_RESULT_FAILURE stage=%s handler=%d player=%d error=%d\n",stage,selected,p?p->selection_index:-1,e);
  call->base.native_error=e;call->base.result=!e;--owner->active_calls;
 }
 int ssx3_game_services_finish_result(struct ssx3_game_services_owner *owner,struct ssx3_player *player)

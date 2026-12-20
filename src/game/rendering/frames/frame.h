@@ -6,6 +6,7 @@
 /* Real owner/device operations required by the original frame. These must be
  * connected to actual graphics, OS mutex, stream and scene-manager effects
  * before this frame routine may run. None is a success-only audit stub. */
+int ssx3_renderer_frame_window_closed(const struct ssx3_renderer *);
 uint32_t ssx3_renderer_frame_height(struct ssx3_renderer *);
 uint32_t ssx3_renderer_frame_width(struct ssx3_renderer *);
 int ssx3_renderer_frame_viewport(struct ssx3_renderer *,float,float);

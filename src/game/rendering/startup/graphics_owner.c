@@ -4,8 +4,195 @@
 #include "rendering/display/graphics_display.h"
 #include "rendering/buffers/targets.h"
 #include "platform/common/video_quality.h"
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <errno.h>
+
+enum lighting_mode {
+    LIGHTING_MODE_REFERENCE=0,
+    LIGHTING_MODE_EXACT=1,
+    LIGHTING_MODE_BEAM_DEPTH_ALPHA_OFF=2,
+    LIGHTING_MODE_BEAM_DEPTH=3,
+    LIGHTING_MODE_BEAM_RATE_ALPHA_OFF=4,
+    LIGHTING_MODE_BEAM_RATE=5
+};
+enum lighting_fallback_reason {
+    LIGHTING_FB_MODE_REF=0,
+    LIGHTING_FB_UNSUPPORTED_SHADER=1,
+    LIGHTING_FB_DISABLED_STAGE=2,
+    LIGHTING_FB_UNKNOWN_GEOMETRY=3,
+    LIGHTING_FB_PREPASS_OR_WARP=4,
+    LIGHTING_FB_TARGET_OR_MSAA=5,
+    LIGHTING_FB_RASTER_STATE=6,
+    LIGHTING_FB_ALPHA_TEST=7,
+    LIGHTING_FB_DEPTH_OR_STENCIL=8,
+    LIGHTING_FB_VISIBILITY_QUERY=9,
+    LIGHTING_FB_UNSUPPORTED_VIEW=10,
+    LIGHTING_FB_VRS_UNSUPPORTED=11,
+    LIGHTING_FB_NOT_SSAA=12
+};
+static const char *lighting_mode_name(unsigned mode)
+{
+    switch(mode){
+    case LIGHTING_MODE_EXACT:return "exact";
+    case LIGHTING_MODE_BEAM_DEPTH_ALPHA_OFF:return "beam_depth_alpha_off";
+    case LIGHTING_MODE_BEAM_DEPTH:return "beam_depth";
+    case LIGHTING_MODE_BEAM_RATE_ALPHA_OFF:return "beam_rate_alpha_off";
+    case LIGHTING_MODE_BEAM_RATE:return "beam_rate";
+    default:return "reference";
+    }
+}
+static void resolve_lighting_mode(struct ssx3_graphics *g)
+{
+    if(g->lighting_mode_ready)return;
+    int saved=errno;
+    const char *env=getenv("SSX3_LIGHTING_MODE");
+    if(env&&!strcmp(env,"exact"))g->lighting_mode=LIGHTING_MODE_EXACT;
+    else if(env&&!strcmp(env,"beam_depth_alpha_off"))g->lighting_mode=LIGHTING_MODE_BEAM_DEPTH_ALPHA_OFF;
+    else if(env&&!strcmp(env,"beam_depth"))g->lighting_mode=LIGHTING_MODE_BEAM_DEPTH;
+    else if(env&&!strcmp(env,"beam_rate_alpha_off"))g->lighting_mode=LIGHTING_MODE_BEAM_RATE_ALPHA_OFF;
+    else if(env&&!strcmp(env,"beam_rate"))g->lighting_mode=LIGHTING_MODE_BEAM_RATE;
+    else g->lighting_mode=LIGHTING_MODE_REFERENCE;
+    errno=saved;
+    g->lighting_mode_ready=1;
+}
+static void maybe_select_beam_rate(struct ssx3_graphics *g,struct ssx3_vk_runtime_draw_request *s,int allow_rate)
+{
+    if(!allow_rate)return;
+    if(!(g->vrs_single_sample_mask&(1u<<SSX3_VK_SHADING_RATE_2X2))){
+        ++g->lighting_fallback_counts[LIGHTING_FB_VRS_UNSUPPORTED];
+        return;
+    }
+    struct ssx3_host_video_quality quality;
+    ssx3_startup_native_graphics_texture_quality(g->producer,&quality);
+    if(quality.antialiasing!=SSX3_HOST_AA_SSAA_2X||g->target_samples!=1u){
+        ++g->lighting_fallback_counts[LIGHTING_FB_NOT_SSAA];
+        return;
+    }
+    s->shading_rate=SSX3_VK_SHADING_RATE_2X2;
+    ++g->lighting_rate_2x2_count;
+}
+static void select_fragment_variant(struct ssx3_graphics *g,struct ssx3_vk_runtime_draw_request *s)
+{
+    unsigned beam_ineligible=g->patch_beam_ineligible_reason;
+    g->patch_beam_ineligible_reason=0;
+    s->fragment_variant=SSX3_VK_FRAG_VARIANT_REFERENCE;
+    s->shading_rate=SSX3_VK_SHADING_RATE_1X1;
+    resolve_lighting_mode(g);
+    if(g->lighting_mode==LIGHTING_MODE_REFERENCE){
+        ++g->lighting_variant_counts[SSX3_VK_FRAG_VARIANT_REFERENCE];
+        ++g->lighting_fallback_counts[LIGHTING_FB_MODE_REF];
+        return;
+    }
+    if(s->vertex_layout!=SSX3_VK_VERTEX_PATCH){
+        ++g->lighting_variant_counts[SSX3_VK_FRAG_VARIANT_REFERENCE];
+        ++g->lighting_fallback_counts[LIGHTING_FB_UNSUPPORTED_SHADER];
+        return;
+    }
+    if(s->patch_disabled_textures){
+        ++g->lighting_variant_counts[SSX3_VK_FRAG_VARIANT_REFERENCE];
+        ++g->lighting_fallback_counts[LIGHTING_FB_DISABLED_STAGE];
+        return;
+    }
+    int surface_or_special=s->fragment_kind==SSX3_VK_FRAGMENT_PATCH_SURFACE||
+        s->fragment_kind==SSX3_VK_FRAGMENT_PATCH_SPECIAL;
+    int no_alpha=!s->alpha_discard&&!s->alpha_test;
+    int no_depth=(!s->depth_enable||s->depth_func==VK_COMPARE_OP_ALWAYS)&&
+        !s->depth_write&&!s->stencil_enable&&!s->measure_visibility&&!s->scenery_id;
+    int recorded_fallback=0;
+    if(s->fragment_kind==SSX3_VK_FRAGMENT_PATCH_SPECIAL&&
+       g->lighting_mode>=LIGHTING_MODE_BEAM_DEPTH_ALPHA_OFF){
+        int full_vp=s->viewport.x==0.0f&&s->viewport.y==0.0f&&
+            s->viewport.width==(float)s->width&&s->viewport.height==(float)s->height&&
+            s->viewport.minDepth==0.0f&&s->viewport.maxDepth==1.0f;
+        if(beam_ineligible==1u){
+            ++g->lighting_fallback_counts[LIGHTING_FB_PREPASS_OR_WARP];
+            recorded_fallback=1;
+        }else if(beam_ineligible==2u||!g->depth_target||g->target_samples!=1u||g->frame_candidate){
+            ++g->lighting_fallback_counts[LIGHTING_FB_TARGET_OR_MSAA];
+            recorded_fallback=1;
+        }else if(!s->beam_classified){
+            ++g->lighting_fallback_counts[LIGHTING_FB_UNKNOWN_GEOMETRY];
+            recorded_fallback=1;
+        }else if(s->profile_view>=2u){
+            ++g->lighting_fallback_counts[LIGHTING_FB_UNSUPPORTED_VIEW];
+            recorded_fallback=1;
+        }else if(s->measure_visibility||s->scenery_id){
+            ++g->lighting_fallback_counts[LIGHTING_FB_VISIBILITY_QUERY];
+            recorded_fallback=1;
+        }else if(!(s->depth_enable&&!s->depth_write&&s->depth_func==VK_COMPARE_OP_LESS_OR_EQUAL&&!s->stencil_enable)){
+            ++g->lighting_fallback_counts[LIGHTING_FB_DEPTH_OR_STENCIL];
+            recorded_fallback=1;
+        }else if(!(s->cull_mode==VK_CULL_MODE_NONE&&s->blend_enable&&
+                   s->blend_equation==VK_BLEND_OP_ADD&&
+                   s->blend_src==VK_BLEND_FACTOR_SRC_ALPHA&&
+                   s->blend_dst==VK_BLEND_FACTOR_ONE&&
+                   (s->color_mask==7u||s->color_mask==15u)&&full_vp)){
+            ++g->lighting_fallback_counts[LIGHTING_FB_RASTER_STATE];
+            recorded_fallback=1;
+        }else if(s->alpha_discard){
+            ++g->lighting_fallback_counts[LIGHTING_FB_ALPHA_TEST];
+            recorded_fallback=1;
+        }else if(!s->alpha_test){
+            s->fragment_variant=SSX3_VK_FRAG_VARIANT_BEAM_DEPTH_NO_ALPHA;
+            maybe_select_beam_rate(g,s,g->lighting_mode>=LIGHTING_MODE_BEAM_RATE_ALPHA_OFF);
+            ++g->lighting_variant_counts[s->fragment_variant];
+            return;
+        }else if(g->lighting_mode>=LIGHTING_MODE_BEAM_DEPTH){
+            s->fragment_variant=SSX3_VK_FRAG_VARIANT_BEAM_DEPTH_ALPHA;
+            maybe_select_beam_rate(g,s,g->lighting_mode>=LIGHTING_MODE_BEAM_RATE);
+            ++g->lighting_variant_counts[s->fragment_variant];
+            return;
+        }else{
+            ++g->lighting_fallback_counts[LIGHTING_FB_ALPHA_TEST];
+            recorded_fallback=1;
+        }
+    }
+    if(surface_or_special&&no_alpha&&no_depth)
+        s->fragment_variant=SSX3_VK_FRAG_VARIANT_EXACT_NO_ALPHA_NO_DEPTH;
+    else if(surface_or_special&&no_depth)
+        s->fragment_variant=SSX3_VK_FRAG_VARIANT_EXACT_NO_DEPTH;
+    else if(no_alpha)
+        s->fragment_variant=SSX3_VK_FRAG_VARIANT_EXACT_NO_ALPHA;
+    else if(!recorded_fallback){
+        if(s->alpha_discard||s->alpha_test)++g->lighting_fallback_counts[LIGHTING_FB_ALPHA_TEST];
+        else if(s->measure_visibility||s->scenery_id)++g->lighting_fallback_counts[LIGHTING_FB_VISIBILITY_QUERY];
+        else ++g->lighting_fallback_counts[LIGHTING_FB_DEPTH_OR_STENCIL];
+    }
+    ++g->lighting_variant_counts[s->fragment_variant];
+}
+static void emit_lighting_variants(const struct ssx3_graphics *g,int use_profile_log)
+{
+    const char *fmt="NATIVE_LIGHTING_VARIANTS mode=%s ref=%llu exact_no_alpha=%llu exact_no_depth=%llu exact_no_alpha_no_depth=%llu beam_no_alpha=%llu beam_alpha=%llu rate_2x2=%llu fb_mode_ref=%llu fb_unsupported=%llu fb_disabled=%llu fb_unknown_geom=%llu fb_prepass_warp=%llu fb_target_msaa=%llu fb_raster=%llu fb_alpha=%llu fb_depth_stencil=%llu fb_visibility=%llu fb_view=%llu fb_vrs_unsupported=%llu fb_not_ssaa=%llu\n";
+    if(use_profile_log){
+        ssx3_frame_profile_log(fmt,lighting_mode_name(g->lighting_mode),
+         (unsigned long long)g->lighting_variant_counts[0],(unsigned long long)g->lighting_variant_counts[1],
+         (unsigned long long)g->lighting_variant_counts[2],(unsigned long long)g->lighting_variant_counts[3],
+         (unsigned long long)g->lighting_variant_counts[4],(unsigned long long)g->lighting_variant_counts[5],
+         (unsigned long long)g->lighting_rate_2x2_count,
+         (unsigned long long)g->lighting_fallback_counts[0],(unsigned long long)g->lighting_fallback_counts[1],
+         (unsigned long long)g->lighting_fallback_counts[2],(unsigned long long)g->lighting_fallback_counts[3],
+         (unsigned long long)g->lighting_fallback_counts[4],(unsigned long long)g->lighting_fallback_counts[5],
+         (unsigned long long)g->lighting_fallback_counts[6],(unsigned long long)g->lighting_fallback_counts[7],
+         (unsigned long long)g->lighting_fallback_counts[8],(unsigned long long)g->lighting_fallback_counts[9],
+         (unsigned long long)g->lighting_fallback_counts[10],(unsigned long long)g->lighting_fallback_counts[11],
+         (unsigned long long)g->lighting_fallback_counts[12]);
+    }else{
+        fprintf(stderr,fmt,lighting_mode_name(g->lighting_mode),
+         (unsigned long long)g->lighting_variant_counts[0],(unsigned long long)g->lighting_variant_counts[1],
+         (unsigned long long)g->lighting_variant_counts[2],(unsigned long long)g->lighting_variant_counts[3],
+         (unsigned long long)g->lighting_variant_counts[4],(unsigned long long)g->lighting_variant_counts[5],
+         (unsigned long long)g->lighting_rate_2x2_count,
+         (unsigned long long)g->lighting_fallback_counts[0],(unsigned long long)g->lighting_fallback_counts[1],
+         (unsigned long long)g->lighting_fallback_counts[2],(unsigned long long)g->lighting_fallback_counts[3],
+         (unsigned long long)g->lighting_fallback_counts[4],(unsigned long long)g->lighting_fallback_counts[5],
+         (unsigned long long)g->lighting_fallback_counts[6],(unsigned long long)g->lighting_fallback_counts[7],
+         (unsigned long long)g->lighting_fallback_counts[8],(unsigned long long)g->lighting_fallback_counts[9],
+         (unsigned long long)g->lighting_fallback_counts[10],(unsigned long long)g->lighting_fallback_counts[11],
+         (unsigned long long)g->lighting_fallback_counts[12]);
+    }
+}
 
 enum profile_flush_reason { PROFILE_FLUSH_OTHER, PROFILE_FLUSH_CAPACITY, PROFILE_FLUSH_TARGET, PROFILE_FLUSH_EVICTION, PROFILE_FLUSH_IMAGE, PROFILE_FLUSH_EARLY, PROFILE_FLUSH_PREFIX };
 static int graphics_flush_reason(struct ssx3_graphics *,enum profile_flush_reason);
@@ -212,7 +399,10 @@ int ssx3_renderer_initialize_pipeline_resources(struct ssx3_renderer *r)
 {
  if(!r||!r->graphics||r->native_error)return 0;
  struct ssx3_native_image_call call={.operation=SSX3_IMAGE_PROGRAMS_PREPARE};
- if(image_call(r->graphics,&call))return 1;
+ if(image_call(r->graphics,&call)){
+  r->graphics->vrs_single_sample_mask=call.single_sample_shading_rate_mask;
+  return 1;
+ }
  ssx3_renderer_native_fail(r);return 0;
 }
 
@@ -608,6 +798,7 @@ static void snapshot_draw(struct ssx3_graphics *g,const struct ssx3_vk_runtime_d
     snapshot.alpha_compare=g->raster.alpha_compare;
     snapshot.alpha_reference=g->raster.alpha_reference;
     memcpy(snapshot.blend_constant_rgba,g->raster.blend_constant_rgba,4);
+    select_fragment_variant(g,&snapshot);
     *out=snapshot;
 }
 static void discard_packets(struct ssx3_graphics *g)
@@ -822,6 +1013,7 @@ void ssx3_graphics_profile_snapshot(struct ssx3_graphics *g,const struct ssx3_re
   g->frame_geometry.patch_prepasses,g->frame_geometry.patch_shadows,
   (unsigned long long)g->frame_geometry.patch_vertices,(unsigned long long)g->frame_geometry.patch_skipped);
  memset(&g->frame_geometry,0,sizeof g->frame_geometry);
+ emit_lighting_variants(g,1);
 }
 /* The producer needs the actual failing flush outcome, including an exact
  * host-close refusal, rather than a boolean that erases its origin. */
@@ -1060,6 +1252,13 @@ int ssx3_graphics_retry_cleanup(struct ssx3_graphics *g)
   if(g->shadow_count||g->packet_clear.aspects||g->packet_count||g->packet_active||g->packet_flushing)ok=0;
   else {ok=ssx3_startup_native_graphics_unbind_frame(g->producer,g);if(ok)g->frame_bound=0;}
  }
- if(ok&&!g->shadow_count&&!g->packet_clear.aspects&&!g->packet_count&&!g->packet_active&&!g->packet_flushing)ssx3_native_frame_packet_arena_close(&g->packet_arena);
+ if(ok&&!g->shadow_count&&!g->packet_clear.aspects&&!g->packet_count&&!g->packet_active&&!g->packet_flushing){
+  if(!g->lighting_stats_emitted&&g->lighting_mode_ready&&
+     (ssx3_frame_profile_enabled()||g->lighting_mode!=LIGHTING_MODE_REFERENCE)){
+   g->lighting_stats_emitted=1;
+   emit_lighting_variants(g,ssx3_frame_profile_enabled());
+  }
+  ssx3_native_frame_packet_arena_close(&g->packet_arena);
+ }
  g->cleanup_active=0;return ok;
 }

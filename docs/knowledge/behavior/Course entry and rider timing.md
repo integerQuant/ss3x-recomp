@@ -16,6 +16,116 @@ unapplied display edit and a confirmed frame limit change all allowed further
 navigation. The reported loss of input did not reproduce locally before the
 change. Check again with Steam Input.
 
+## Career visits and return stations
+
+The world map checked timed race locks to decide whether to play a peak
+arrival. The [Transport menu](../../../src/game/gameplay/world/world_map.c)
+now checks the selected rider's visit history for Ruthless and The Throne.
+A first visit can play the arrival even if events are unlocked. Visiting again
+opens the goals even if the timed race is still locked.
+
+The [course entry code](../../../src/game/gameplay/course/course_phase.c)
+mistook the peak number for the station flag. Any Peak 2 course could
+replace the rider's return station, while stations on the other two peaks
+could not. This affected the Lodge heading, store inventory and the next
+career start. The original game records only the five stations. Course entry
+now uses that same field. After a successful [profile load](../../../src/game/services/game/game_services.c),
+an invalid return point falls back to Green Station, the original starting
+station. The save has no reliable history of the last station. Valid station
+IDs stay unchanged. The repair happens in memory and is included in the
+next save. File layout, access flags and scores are independent of this repair.
+
+A Linux run using a private all-peaks profile went through the Peak 2 and
+Peak 3 arrivals and back into their goals. At Green Station, the Lodge said
+Peak 3 and two manual saves contained the Peak 2 summit. Loading a copy
+with the fix returned Zoe to Green Station with $504 and one collectible.
+The Lodge showed Peak 1. In a second slot only the station byte changed
+within the career payload. The autosave returned to Green Station, then
+recorded Black Station on Quit. Reloading that autosave resumed there.
+The [component checks](../../../tests/native/player/peak_unlocks.inc) cover
+all 23 course indices and an out-of-range station, including repeated loads.
+
+### Trophy and award ownership
+
+Peak and Exploration trophy screens used to reject requests with an active
+world. The [live counts](../../../src/game/frontend/mountain/mountain_data.c)
+use the selected rider's mapped collectibles and the lead rider's challenge
+flags, matching the original world queries. The Lodge normally retires the
+world first. That route still uses local profile data.
+
+Two award corrections intentionally differ from the Xbox code. Both result
+paths now check perfect completion for the rider receiving the award. The
+old check used the profile number as the rider index too, so one rider could
+suppress another's award. The Peak 2 notice now sets the same flag it tests.
+Previously it marked the Peak 1 notice as seen. Existing earned awards and
+message history are left alone.
+
+If an authored freestyle rival title is absent, the map now uses the event's
+course for the fallback Jam label. The old fallback treated the event type
+as a course index. Named events keep their supplied titles.
+
+### Rival invitations and the inbox
+
+The game checks for [rival invitations](../../../src/game/services/modes/mode_progress_notice.c)
+before applying a new medal. A rider who goes straight to the rival and
+wins can finish without ever receiving an invitation. The Xbox routine
+stopped at that unissued invitation on every subsequent check. A locked
+earlier rival could also block a later one, since any of the four goals can
+open the next peak. The port now skips completed and locked stages. It still
+checks in peak order and sends at most one invitation per discipline per
+eligible result. This changes which messages can arrive and can consume a
+random draw when the original would have stalled. Medal and lock rules stay
+the same.
+
+The original [group removal](../../../src/game/services/modes/mode_notice.c)
+loop counted removals against a shrinking inbox and could leave old challenges
+at the end. The port walks backwards and moves read markers with surviving
+messages. The [Message Center](../../../src/game/gameplay/hud/message_center.c)
+used to find the oldest copy of a subject by message ID when opening or
+deleting it. It now keeps the selected slot and its subject parameter. The
+list and popup use the same deletion routine. Loading a checksum-valid
+record limits the inbox to its 25 physical slots and drops invalid message
+IDs from occupied slots. The file layout stays unchanged.
+
+The [component checks](../../../tests/native/player/career_inbox.inc) cover
+all 5,525 combinations of inbox size, deleted position and one read marker,
+plus full eviction, group replacement and both disciplines across three
+peaks. A local ten-rider profile round trip reproduced the entire payload
+byte for byte. A separate malformed profile retained the valid messages
+and read markers. On Linux an isolated career at Black Station opened FAQ
+entries 1 and 19, returned to the list, reopened Messages and resumed riding.
+That save had no personal mail. Opening duplicate personal messages and
+receiving later invitations still need a live check with earned progress.
+
+### Local crash reports
+
+After startup the [recorder](../../../src/game/services/errors/diagnostics.c)
+holds up to 48 events in memory. A handled title failure or a supported
+fatal signal or exception writes `crash.log` next to `settings.toml`
+(`userdata/crash.log` in a portable installation). A clean exit leaves the
+previous report intact. Copy it before reproducing another failure. Include
+the exact build, course and last action with a bug report.
+
+The report can include menu commands, profile and rider numbers, transport,
+mode and roster, state changes, award and save operations, errors and code
+addresses. It stays local. Linux fatal signals record the instruction pointer
+without unwinding in the signal handler. A forced kill, power loss, hang or
+failure before startup may leave no report.
+
+Closing the window during a ride can cancel an in-flight frame. The
+[renderer](../../../src/game/rendering/frames/frame.c), scene and gameplay
+module previously reported three failures for that single normal exit.
+A matching host close and frame cancellation now go through retirement
+without those warnings. Graphics, image and cleanup errors still report.
+A Linux check covered 64 combinations of error conditions. Closing the
+window during a Black Station ride exited successfully without the warnings.
+
+Linux subprocess checks covered a handled error, an abort with the original
+termination signal, history wrap, a clean subsequent exit and refusal to
+follow a symbolic link. Expected waits during a course transfer no longer
+print a scheduler failure before the pending operation finishes. Windows
+exception handling still needs native verification.
+
 ## Transport and Lodge
 
 A [course sound transition](../../../src/game/audio/gameplay/sound_gameplay_events.c)
@@ -207,6 +317,45 @@ The final build passed both Happiness checks. A separate run measured 90.02 FPS 
 entering Green Station and 90 FPS over the first 20 seconds of riding after
 leaving the Lodge. A brief transition into Career stayed near 60 FPS.
 These samples measure timing. They cannot rule out all visible stutter.
+
+## Career race after Metro-City
+
+Career Continue after a Metro-City win opens a different map context from
+pause Transport. [Course select](../../../src/game/frontend/mountain/map_ui.c)
+previously hid every box outside pause Transport. It now refreshes the
+boxes and earned ticks after a race, at stations and in pause Transport.
+Freeride and unused rows stay clear. The visibility change leaves scores
+alone.
+
+Snow Jam and Metro-City medals unlock the **Happiness Race** rival.
+[World map confirmation](../../../src/game/gameplay/world/world_map.c)
+now uses the event category to start challenges. Checking the event number
+instead could send the rival to Freeride and skip the opponent setup. This
+also affected later peak races and all three peak jams. The timed **Peak 1
+Race** already passed the old selection test.
+
+[Rank awards](../../../src/game/services/modes/mode_rank_award.c) now unlock
+the peak event after the rival win, even when the following event has no
+result yet. Previously that missing result kept the event locked. After a
+successful [profile load](../../../src/game/services/game/game_services.c),
+a rider with an unlocked rival and valid medals for every prerequisite and
+the rival can recover a stuck peak lock. This only updates the lock in memory.
+Normal saving persists it without granting rewards again. Replay state and
+the file format are unchanged.
+
+[Briefings](../../../src/game/gameplay/ui/screen9.c) use the current course
+to identify the rival and the saved event and peak locks to select the
+second objective and peak pass text. The reserved course word and unrelated
+progress bits could select the wrong rival or hide instructions.
+
+Linux component checks used the original course catalog. The
+[208 isolated cases](../../../tests/native/player/peak_unlocks.inc) cover
+all six series, missing medals, locked rivals and repeated recovery.
+
+[Post-Metro-City crashes](Career%20race%20transitions.md) also reproduced
+in Linux gameplay after earning both medals. The results map showed both
+checkmarks. The crashes affected transport, rider loading, an effect on
+Happiness and automatic Replay at the finish.
 
 ## All three peaks
 

@@ -1,3 +1,4 @@
+#include "services/errors/diagnostics.h"
 #include "scripts/runtime/script_runtime.h"
 #include "audio/process/sound_cancel_outcome.h"
 #include "gameplay/session/owner.h"
@@ -358,7 +359,10 @@ close:
  return 1;
 failed:
  task->updating=task->resetting=0;
- if(!*error)*error=EIO;task->scheduled_error=*error;task->retiring=1;return 0;
+ if(!*error)*error=EIO;
+ ssx3_diagnostic("script task=%d state=%u time=%.2f context=%u error=%d",task->script_id,
+  task->scheduled_state,task->scheduled_time,c->ordinal,*error);
+ task->scheduled_error=*error;task->retiring=1;return 0;
 }
 /* F2CB0 consumes the queued frame index before the optional step queue. */
 static int scheduled_seek(struct ssx3_native_script_runtime *r,struct ssx3_native_script_task *task,

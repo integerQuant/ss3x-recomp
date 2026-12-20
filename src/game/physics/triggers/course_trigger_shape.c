@@ -6,17 +6,20 @@
 #include "services/numeric/renderer_numeric.h"
 #include "player/state/process.h"
 #include <errno.h>
+#include <math.h>
 #include <string.h>
 #include <xmmintrin.h>
 int ssx3_course_trigger_shape_bounds(const struct ssx3_course_trigger_record_data *v,struct ssx3_scene_spatial_box *out)
 {
  if(!v||!out)return EINVAL;
  if(v->shape!=0&&v->shape!=1)return ENOTSUP;
+ float extent[3];
+ for(unsigned i=0;i<3;i++)extent[i]=v->shape==0?fabsf(v->scale[i]):v->scale[i];
  /* 6D490 retains the selected operand for equal and unordered tests. */
- float radius=v->scale[2];
- if(ssx3_native_original_compare_f32(v->scale[0],v->scale[1])==SSX3_NUM_GREATER){
-  if(ssx3_native_original_compare_f32(v->scale[0],v->scale[2])==SSX3_NUM_GREATER)radius=v->scale[0];
- }else if(ssx3_native_original_compare_f32(v->scale[1],v->scale[2])==SSX3_NUM_GREATER)radius=v->scale[1];
+ float radius=extent[2];
+ if(ssx3_native_original_compare_f32(extent[0],extent[1])==SSX3_NUM_GREATER){
+  if(ssx3_native_original_compare_f32(extent[0],extent[2])==SSX3_NUM_GREATER)radius=extent[0];
+ }else if(ssx3_native_original_compare_f32(extent[1],extent[2])==SSX3_NUM_GREATER)radius=extent[1];
  for(unsigned i=0;i<3;i++){
   out->minimum[i]=ssx3_native_original_sub_f32(v->center[i],radius);
   out->maximum[i]=ssx3_native_original_add_f32(v->center[i],radius);
