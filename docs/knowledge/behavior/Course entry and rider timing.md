@@ -208,6 +208,43 @@ entering Green Station and 90 FPS over the first 20 seconds of riding after
 leaving the Lodge. A brief transition into Career stayed near 60 FPS.
 These samples measure timing. They cannot rule out all visible stutter.
 
+## Career race after Metro-City
+
+Career Continue after a Metro-City win opens a different map context from
+pause Transport. [Course select](../../../src/game/frontend/mountain/map_ui.c)
+previously hid every box outside pause Transport. It now refreshes the
+boxes and earned ticks after a race, at stations and in pause Transport.
+Freeride and unused rows stay clear. The visibility change leaves scores
+alone.
+
+Snow Jam and Metro-City medals unlock the **Happiness Race** rival.
+[World map confirmation](../../../src/game/gameplay/world/world_map.c)
+now uses the event category to start challenges. Checking the event number
+instead could send the rival to Freeride and skip the opponent setup. This
+also affected later peak races and all three peak jams. The timed **Peak 1
+Race** already passed the old selection test.
+
+[Rank awards](../../../src/game/services/modes/mode_rank_award.c) now unlock
+the peak event after the rival win, even when the following event has no
+result yet. Previously that missing result kept the event locked. After a
+successful [profile load](../../../src/game/services/game/game_services.c),
+a rider with an unlocked rival and valid medals for every prerequisite and
+the rival can recover a stuck peak lock. This only updates the lock in memory.
+Normal saving persists it without granting rewards again. Replay state and
+the file format are unchanged.
+
+[Briefings](../../../src/game/gameplay/ui/screen9.c) use the current course
+to identify the rival and the saved event and peak locks to select the
+second objective and peak pass text. The reserved course word and unrelated
+progress bits could select the wrong rival or hide instructions.
+
+Linux component checks used the original course catalog. The
+[208 isolated cases](../../../tests/native/player/peak_unlocks.inc) cover
+all six series, missing medals, locked rivals and repeated recovery. They
+do not establish gameplay stability. The Deck crash on entry or during
+riding remains unconfirmed. Verify both events from earned career progress,
+including the return from Metro-City, the course transitions and a reload.
+
 ## All three peaks
 
 The isolated PEAK slot uses the [all-peaks setting](../../../src/game/services/game/game_services.c)

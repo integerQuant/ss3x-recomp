@@ -7,6 +7,13 @@ and [plan](knowledge/Development%20plan.md). The owner handles gameplay.
 Handle frontend work personally. Preserve media,
 saves, installed title, recovery archives and unrelated sky notes. Local commits only.
 
+## Career race
+
+[Career selection and unlocks](knowledge/behavior/Course%20entry%20and%20rider%20timing.md#career-race-after-metro-city)
+have component coverage. Check Happiness Race and timed Peak 1 Race from
+earned progress after Metro-City. Capture the first error if entry or riding
+fails. Leave the Deck untouched pending owner direction.
+
 ## Portable setup
 
 Check [Setup updates](knowledge/host/Native%20installation.md#update-setup)

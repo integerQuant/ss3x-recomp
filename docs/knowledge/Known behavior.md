@@ -8,7 +8,7 @@ still requires investigation before removing its guard.
 ## Corrections by subject
 
 - [Widescreen Message Center](presentation/HUD%20and%20frontend.md#message-center)
-- [Course entry, Lodge and rider timing](behavior/Course%20entry%20and%20rider%20timing.md)
+- [Course entry, Lodge and rider timing](behavior/Course%20entry%20and%20rider%20timing.md), including [career race selection and rival unlocks](behavior/Course%20entry%20and%20rider%20timing.md#career-race-after-metro-city)
 - [Host and installation fixes](behavior/Host%20and%20installation%20fixes.md)
 - [Presentation and audio fixes](behavior/Presentation%20and%20audio%20fixes.md)
 - [Save and playback fixes](behavior/Save%20and%20playback%20fixes.md), including [automatic conversion](behavior/Save%20and%20playback%20fixes.md#local-save-conversion) and [career autosave](behavior/Save%20and%20playback%20fixes.md#career-autosave-and-manual-slots)

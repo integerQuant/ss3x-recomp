@@ -488,8 +488,8 @@ static int populate_rival(struct screen9 *s,int *error)
  if(!primary){*error=ENODATA;return 0;}
  if(!ascii9(s,"name",primary,0,error))return 0;
  uint16_t out[800];size_t used=0;const uint16_t *value=NULL;
+ int32_t course=m->selection.course;if(course<0||course>=23){*error=ERANGE;return 0;}
  if(event==4||event==5){
-  int32_t course=m->selection.course;if(course<0||course>=23){*error=ERANGE;return 0;}
   if(!append20(out,&used,NULL,m->map_catalog.course_name[course],error)||
      !append20(out,&used,NULL,event==4?" - ":" - Jam",error))return 0;
   if(event==4){if(!locale20(s,"kT_cmnRaceCaps",&value,error)||!append20(out,&used,value,NULL,error))return 0;}
@@ -501,7 +501,6 @@ static int populate_rival(struct screen9 *s,int *error)
  }
  struct ssx3_ui_text *obj1,*obj2;if(!text9(s,"obj1",&obj1,error)||!text9(s,"obj2",&obj2,error))return 0;
  if(!key9(s,"title1","kT_TITLERivalChallenge",error))return 0;
- uint32_t course=m->selection.reserved_word;if(course>=23){*error=ERANGE;return 0;}
  int32_t peak=m->map_catalog.course_peak[course],character=d->current_selections[mapped].character;
  int32_t rival=peak==0?(character==3?5:3):peak==1?(character==7?4:7):peak==2?(character==8?6:8):3;
  const char *rival_name=c->characters[rival].primary;
@@ -510,12 +509,12 @@ static int populate_rival(struct screen9 *s,int *error)
   if(!key9(s,"obj1",event==4?"kT_HELPFirstToBottom":"kT_HELPGetToBottomPoints",error)||
      !key9(s,"obj2",event==4?"kT_HELPBeatChallengePeakRace":"kT_HELPBeatChallPeakJam",error))return 0;
   int hide=m->selection.session==1;
-  if(!hide&&m->selection.course>=14&&m->selection.course<=16){
+  if(!hide&&course>=14&&course<=16){
    struct ssx3_character_settings *settings;if(!settings20(c,0,&settings,error))return 0;
-   unsigned bit=(unsigned)(m->selection.course-14)+(event==4?14u:17u);
-   hide=(settings->progress[2]&(UINT32_C(1)<<bit))==0;
+   unsigned bit=(unsigned)(course-14)+(event==4?14u:17u);
+   hide=(settings->selection_flags&(UINT32_C(1)<<bit))==0;
   }
-  if(hide){show9(s,"obj2",0);show9(s,"bullet2",0);}show9(s,"timescoretobeat",0);
+  show9(s,"obj2",!hide);show9(s,"bullet2",!hide);show9(s,"timescoretobeat",0);
  }else if(event>=6&&event<=11){
   used=0;char number[64];
   if(event<=8){
@@ -538,7 +537,7 @@ static int populate_rival(struct screen9 *s,int *error)
   if(!key9(s,"obj1",event<=8?"kT_HELPRaceToBottom":event==9?"kT_HELPMakeWayDnSlope":"kT_HELPMakeWayDnMtn",error))return 0;
   int passed=0;
   if(event!=8&&event!=11){struct ssx3_character_settings *settings;if(!settings20(c,0,&settings,error))return 0;
-   unsigned bit=event==6||event==9?12u:13u;passed=(settings->progress[2]&(UINT32_C(1)<<bit))!=0;}
+   unsigned bit=event==6||event==9?12u:13u;passed=(settings->selection_flags&(UINT32_C(1)<<bit))!=0;}
   if(!key9(s,"obj2",event<=8?(passed?"kT_HELPBeatPostedTimePass":"kT_HELPBeatPostedTime"):
        (passed?"kT_HELPBeatPostedScorePass":"kT_HELPBeatPostedScore"),error))return 0;
  }

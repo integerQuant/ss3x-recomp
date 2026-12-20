@@ -620,11 +620,12 @@ static int map_refresh_location(struct ssx3_ui_screen *screen,struct ssx3_ui_scr
  if(stage==2&&context_kind>=2)map_select_prompt(background,hidden||unavailable[peak][group][index]);
  const struct ssx3_frontend_map_event *event=group==0?&catalog->first[peak*4+(int)index]:
   group==1?&catalog->second[peak*5+(int)index]:&catalog->third[peak*8+(int)index];
- for(unsigned i=0;i<8;i++){char name[24];unsigned rows=group==0?(peak==2?3u:4u):group==1?5u:0u;
-  if(group==2){snprintf(name,sizeof name,"SE_check%u",i);visible(context_node(background,name),0);
-   snprintf(name,sizeof name,"SE_box%u",i);visible(context_node(background,name),0);}
-  else {snprintf(name,sizeof name,"SE_box%u",i);visible(context_node(background,name),context_kind==2&&i<rows);
-   snprintf(name,sizeof name,"SE_check%u",i);visible(context_node(background,name),context_kind==2&&i<rows&&completed[peak][group][i]);}}
+ unsigned rows=group==0?(peak==2?3u:4u):group==1?5u:0u;
+ for(unsigned i=0;i<8;i++){
+  char name[24];int show=context_kind>=2&&i<rows;
+  snprintf(name,sizeof name,"SE_box%u",i);visible(context_node(background,name),show);
+  snprintf(name,sizeof name,"SE_check%u",i);visible(context_node(background,name),show&&completed[peak][group][i]);
+ }
  if(event->id<0||event->id>=22){*error=EINVAL;return 0;}
  if(!map_literal(screen,"SE_Run",catalog->course_name[event->id],error))return 0;
  if(event->id>=17&&event->id<=21){if(stage==2&&!text(help,"kT_CMNHELPStations",error))return 0;}

@@ -29,6 +29,38 @@ static uint32_t amount(const struct ssx3_frontend_map_catalog *catalog,int cours
  if(event>=6&&event<=11){unsigned row=3u*(unsigned)(event-6)+(unsigned)(medal<=1?2:3-medal);return catalog->competition_events[row][9]*100u;}
  uint32_t result=0;for(unsigned i=0;i<17;i++)if(catalog->competition_awards[i][0]==(uint32_t)course)result=catalog->competition_awards[i][medal+1]*100u;return result;
 }
+struct challenge_progress {int rival_available,peak_available,notice;};
+
+static struct challenge_progress challenge_progress(const struct ssx3_frontend_map_catalog *catalog,
+ struct ssx3_character_settings *v,unsigned peak,unsigned row,int restoring)
+{
+ struct challenge_progress progress={0};
+ for(unsigned i=0;i<5;i++){
+  int event=catalog->score_requirements[peak][row][i][0];
+  if(event==-1){progress.notice=1;break;}
+  int course=catalog->score_requirements[peak][row][i][1];
+  struct ssx3_character_score *entry=ssx3_character_score_for_event(v,course,event);
+  int rival=event==4||event==5;
+  if(rival)progress.rival_available=1;
+  if(!entry||entry->selection==-1||
+     (restoring&&(!entry->state||entry->selection<0||entry->selection>(rival?1:3)))){
+   progress.notice=!progress.rival_available;
+   break;
+  }
+  if(rival)progress.peak_available=1;
+ }
+ return progress;
+}
+
+void ssx3_mode_restore_peak_unlocks(const struct ssx3_frontend_map_catalog *catalog,struct ssx3_character_settings *v)
+{
+ for(unsigned row=0;row<2;row++)for(unsigned peak=0;peak<3;peak++){
+  uint32_t rival=UINT32_C(1)<<(6+3*row+peak),challenge=UINT32_C(1)<<(14+3*row+peak);
+  if((v->selection_flags&(rival|challenge))!=challenge)continue;
+  if(challenge_progress(catalog,v,peak,row,1).peak_available)v->selection_flags&=~challenge;
+ }
+}
+
 int ssx3_mode_result_apply_rank_award(struct ssx3_rider_award_services *s,struct ssx3_game_services_data *data,const struct ssx3_native_replay *replay,int32_t profile,int32_t character,int32_t course,int32_t event,int32_t medal)
 {
  if(!s||!s->characters||!s->catalog||!s->services||!data||!replay||profile<0||profile>=3||character<0||character>=10||course<0||course>=23)return EINVAL;
@@ -61,16 +93,13 @@ int ssx3_mode_result_apply_rank_award(struct ssx3_rider_award_services *s,struct
  struct ssx3_mode_award_words *words=NULL;e=ssx3_game_services_award_words_borrow_marshaled(s->services,&words);if(e)return rank_award_error(__LINE__,e);if(!words)return ENODATA;
  words->amount=award;words->medal=medal;words->initialized=1;
  if(medal==-1)return 0;
- int special=0,completed=1;
- for(unsigned i=0;i<5;i++){
-  int ev=s->catalog->score_requirements[peak][row][i][0],co=s->catalog->score_requirements[peak][row][i][1];
-  if(ev==-1){if(saved.session==0){e=ssx3_mode_result_peak_notice(s,data,replay,(unsigned)peak);if(e)return rank_award_error(__LINE__,e);}break;}
-  int is_special=ev==4||ev==5;if(is_special)special=1;
-  struct ssx3_character_score *entry=ssx3_character_score_for_event(v,co,ev);int rank=entry?entry->selection:-1;
-  if(rank==-1){if(!special){if(saved.session==0)return ssx3_mode_result_peak_notice(s,data,replay,(unsigned)peak);return 0;}completed=0;break;}
+ struct challenge_progress progress=challenge_progress(s->catalog,v,(unsigned)peak,(unsigned)row,0);
+ if(progress.notice&&saved.session==0){
+  e=ssx3_mode_result_peak_notice(s,data,replay,(unsigned)peak);if(e)return rank_award_error(__LINE__,e);
  }
+ if(!progress.rival_available)return 0;
  v->selection_flags&=~(UINT32_C(1)<<((row==0?6:9)+peak));
  if(saved.session==0){e=ssx3_mode_result_mark_peak_notice(s,replay,(unsigned)peak);if(e)return rank_award_error(__LINE__,e);}
- if(completed)v->selection_flags&=~(UINT32_C(1)<<((row==0?14:17)+peak));
+ if(progress.peak_available)v->selection_flags&=~(UINT32_C(1)<<((row==0?14:17)+peak));
  return 0;
 }

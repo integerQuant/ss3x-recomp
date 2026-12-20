@@ -3,6 +3,7 @@
 #include "player/manager/selection.h"
 #include "services/game/game_services_internal.h"
 #include "services/modes/game_mode.h"
+#include "services/modes/mode_rank_award.h"
 #include "services/process/game_process_context.h"
 #include "services/process/system_manager.h"
 #include "services/game/game_services_data.h"
@@ -59,6 +60,10 @@ int ssx3_game_services_restore_profile(struct ssx3_game_services_owner *owner,
  if(!owner->ready||owner->closing||!owner->characters){*error=EBUSY;return 0;}
  ++owner->active_calls;
  int okay=ssx3_game_save_restore_profile(owner->characters,owner->data,profile,bytes,length,accepted,error);
+ if(okay&&*accepted){
+  for(unsigned rider=0;rider<10;rider++)
+   ssx3_mode_restore_peak_unlocks(&owner->mode->map_catalog,&owner->characters->profiles[profile][rider]);
+ }
  --owner->active_calls;return okay;
 }
 int ssx3_game_services_restore_state(struct ssx3_game_services_owner *owner,
