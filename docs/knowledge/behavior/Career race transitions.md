@@ -90,5 +90,30 @@ golds, Zoe finished Happiness five times, restarted after four losses
 and beat Mac by a second. The prize, third checkmark and new timed
 event appeared. All three checkmarks survived a fresh launch.
 
-The timed **Peak 1 Race** is a separate event. It passed through Happiness,
-the station and Snow Jam, then stopped while entering Metro-City.
+## Timed Peak 1 Race
+
+The timed **Peak 1 Race** is a separate event. Linux reproduced a stall
+and exit between the station below Snow Jam and Metro-City. Course entry
+had begun, the selected course had not changed yet and the input queue
+filled. The timing pointed to a Replay checkpoint. The original report
+did not capture the recording state, so the link to this particular
+exit remains provisional.
+
+A 90 Hz physics step can open a recording checkpoint before the 60 Hz
+update publishes it. A course switch during that gap waits for Replay
+to reset, preventing the update that would finish the checkpoint.
+[Replay](../../../src/game/replay/replay_owner.c) now cancels an
+unpublished group during connected travel only after matching the
+outgoing rider and world steps, recording generation, epoch and tick.
+It leaves physics running. The crash history records the recording state,
+tick, pending frame and writer at course entry.
+
+The [input delivery check](../../../tests/native/input/test_input_delivery.c)
+reproduced the blocked reset and verified that the course reset can retire
+the matching group. A mismatched tick or a checkpoint due for publication
+still prevents cancellation.
+
+At 90 Hz, Zoe finished in **12:31** against **13:20**, collected $10,000
+and received the race goal. All four checkmarks survived closing the game
+and loading the autosave. The successful crossing into Metro-City fell
+between checkpoints. A live crossing at the exact overlap remains open.

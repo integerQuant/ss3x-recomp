@@ -715,8 +715,6 @@ static int player_state3_authored_sound_frame(struct player_speech_fixture *f)
   int unlock=ssx3_native_audio_actor_unlock(sound->inherited.clock.actor);if(!error)error=unlock;
  }
  if(error){natural_site="bank_backing";goto done;}
- /* The complete leaf has the final marker but no next-frame preload.
-  * Removing the marker or asking for another frame must still fail. */
  for(unsigned boundary=0;boundary<3;boundary++){
   struct ssx3_native_microtalk_channel *decoder=calloc(1,sizeof *decoder);float samples[432];size_t total=0;
   if(!decoder){error=ENOMEM;goto done;}

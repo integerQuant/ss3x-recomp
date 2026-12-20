@@ -1190,8 +1190,6 @@ int ssx3_native_sound_context_frame(struct ssx3_native_sound_context *owner,floa
  if(!ssx3_process_callbacks_is_actor(owner->process->callbacks))return EPERM;
  if(owner->source_frame_aborting)return ECANCELED;
  if(owner->source_frame_error)return owner->source_frame_error;
- /* The device stops servicing the ring on its first tick failure. A
-  * pending monitor mutation can no longer progress after that point. */
  int tick_error=atomic_load(&owner->process->device.tick.error);
  if(tick_error)return owner->source_frame_error=tick_error;
  if(owner->finish_deferred.error)return owner->finish_deferred.error;
@@ -1273,8 +1271,6 @@ int ssx3_native_sound_context_frame(struct ssx3_native_sound_context *owner,floa
   if(owner->monitor_pause_selector)elapsed=0.0f;
   error=ssx3_sound_inherited_update_monitors(&owner->inherited,elapsed);
   if(error){
-   /* A failed replacement or a consumed spatial launch must be aborted.
-    * Pending fades, partial voices and I/O still use their continuations. */
    if(owner->rider_monitor.error)owner->source_frame_error=owner->rider_monitor.error;
    else if(owner->inherited.spatial_phase==7)owner->source_frame_error=owner->inherited.spatial_error;
    goto done;

@@ -13,10 +13,6 @@ int ssx3_course_trigger_shape_bounds(const struct ssx3_course_trigger_record_dat
 {
  if(!v||!out)return EINVAL;
  if(v->shape!=0&&v->shape!=1)return ENOTSUP;
- /* The ellipsoid test squares each scaled coordinate. A reflected
-  * axis therefore has the same extent. Using the signed maximum for
-  * all-negative scales inverts the box when Replay publishes it.
-  * Leave the authored transform and box-trigger comparisons intact. */
  float extent[3];
  for(unsigned i=0;i<3;i++)extent[i]=v->shape==0?fabsf(v->scale[i]):v->scale[i];
  /* 6D490 retains the selected operand for equal and unordered tests. */

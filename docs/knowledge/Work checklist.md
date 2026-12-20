@@ -86,7 +86,8 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] SD59 — Distinguish [window closure during rendering](behavior/Course%20entry%20and%20rider%20timing.md#local-crash-reports) from a failed frame. Checked mixed errors and an active Linux ride.
 - [x] SD60 — Verify [Happiness audio and Replay](behavior/Career%20race%20transitions.md#happiness-audio) with original world banks, truncation checks, trigger publication and a full ride.
 - [ ] SD61 — Repeat Next Heat while an outgoing rider still has speech references. Check cancellation while that voice is active.
-- [ ] SD62 — Diagnose and repeat the timed Peak 1 Race from the rival victory through the station into Metro-City at 90 Hz.
+- [x] SD62 — Complete the [timed Peak 1 Race](behavior/Career%20race%20transitions.md#timed-peak-1-race) at 90 Hz, reload all four checkmarks and cover Replay checkpoint retirement in the input test.
+- [ ] SD63 — Capture a live connected course switch with an unpublished Replay checkpoint. Verify the outgoing group, continued riding and subsequent Replay.
 
 ## Native installation
 

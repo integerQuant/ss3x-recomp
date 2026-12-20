@@ -277,10 +277,12 @@ static int request_eleven(struct ssx3_native_gameplay_state *g)
  if(g->state_service.course_entry_stage==3){
   int native=0;if(!ssx3_game_services_select_provider(f->services,0,&native))return native?native:EIO;
   g->state_service.course_entry_stage=4;
+  ssx3_diagnostic("course recording state=%d tick=%u steps=%u events=%d pending=%d writer=%d",
+   g->replay->state,g->replay->reset_3c4,(unsigned)g->players->physics_since_legacy,
+   !!g->replay->events,!!g->replay->recording_pending,!!g->replay->physical_writer);
  }
  if(g->state_service.course_entry_stage==4){
-  if(!g->players)return ENODATA;
-  e=ssx3_native_replay_reset_recording(g->replay,g->players->human_count);if(e)return e;
+  e=ssx3_native_replay_reset_course_recording(g);if(e)return e;
   g->state_service.course_entry_stage=5;
  }
  if(g->state_service.course_entry_stage==5){
@@ -1084,10 +1086,6 @@ static int state_request_thirteen_immediate(struct ssx3_native_gameplay_state *g
   if(!g->state_service.pending){e=ssx3_gameplay_state_request_deferred(g,13,0);if(e)return e;}
   e=ssx3_game_services_kind_existing(services,7,&present);if(e)return e;
   if(!g->process->game_mode.replay_active&&g->state_service.state_block_214)return 0;
-  /* Restart can resume inside its confirmation menu after waiting for
-   * automatic Replay to return. The primary list still owns that input.
-   * Hand the queued request to the results scheduler, which runs after
-   * the callback releases the menu. Never consume another owner's wait. */
   if(g->state_service.current==7&&g->ui&&g->ui->pending_primary&&
      g->ui->pending_primary->input_pending&&g->restart_request.owner==g->ui->pending_primary){
    *completed=1;return 0;

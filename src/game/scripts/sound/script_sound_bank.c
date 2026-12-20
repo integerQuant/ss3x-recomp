@@ -35,8 +35,6 @@ void ssx3_script_sound_bank_operation_release(struct ssx3_script_sound_bank *ban
 {if(bank&&bank->operation_uses){--bank->operation_uses;dispose_detached(bank);}}
 void ssx3_script_sound_bank_detach_slot(struct ssx3_script_sound_bank *bank)
 {if(bank){bank->slot_owned=0;dispose_detached(bank);}}
-/* Protect the retained archive from aliased mixer writes. Metadata and
- * decoder reads, including the final marker, stay within bytes_count. */
 size_t ssx3_script_sound_bank_sample_backing(const struct ssx3_script_sound_bank *bank)
 {
  /* Some direct, non-owning test banks initialize only their leaf extent. */

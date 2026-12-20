@@ -392,8 +392,6 @@ static int scene_sound_continue(struct ssx3_native_gameplay_state *g,struct ssx3
  if(g->scene_frame.stage==1){
   sound->gameplay_frame_pause_pending=0;
   e=ssx3_native_sound_context_frame(sound,g->scene_frame.elapsed);
-  /* A latched error will be returned on every call. It cannot make
-   * progress by retrying draw until the input timeline fills up. */
   if(e&&!g->production_draw_error&&(sound->source_frame_error||sound->finish_deferred.error||
      sound->finish_dispatch.error||sound->gameplay_frame_error||
      ((sound->gameplay_frame_phase==5||sound->gameplay_frame_phase==9)&&!sound->gameplay_frame_pause_pending)))

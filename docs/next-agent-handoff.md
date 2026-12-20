@@ -9,10 +9,11 @@ saves, installed title, recovery archives and unrelated sky notes. Local commits
 
 ## Career race
 
-On Linux, [post-Metro-City travel and Happiness](knowledge/behavior/Career%20race%20transitions.md)
-passed with earned medals. Check the timed Peak 1 Race into Metro-City
-and voice retirement between heats. Preserve crash reports with their
-matching builds. Leave the Deck untouched pending owner direction.
+On Linux, [post-Metro-City travel, Happiness and timed Peak 1 Race](knowledge/behavior/Career%20race%20transitions.md)
+passed with earned medals. Next check a live course crossing with an
+unpublished Replay checkpoint and a heat change with outgoing speech
+still active. Preserve crash reports with their matching builds. Leave
+the Deck untouched pending owner direction.
 
 [Career inbox checks](knowledge/behavior/Course%20entry%20and%20rider%20timing.md#rival-invitations-and-the-inbox)
 covered both disciplines and a ten-rider profile round trip. Black Station

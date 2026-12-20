@@ -14,6 +14,7 @@
 #include "replay/replay_timeline.h"
 #include "replay/replay_timed_state.h"
 #include "gameplay/session/owner.h"
+#include "rendering/frames/gameplay_actor_registry.h"
 #include "player/manager/manager.h"
 #include <errno.h>
 #include <stdlib.h>
@@ -418,6 +419,37 @@ done:
  if(replay.constructed&&ssx3_native_replay_close(&replay))ok=0;
  return ok;
 }
+static int connected_course_recording(struct ssx3_native_replay *r,uint64_t generation)
+{
+ struct ssx3_native_gameplay_state *g=calloc(1,sizeof *g);
+ struct ssx3_player_manager *m=calloc(1,sizeof *m);
+ struct ssx3_gameplay_actor_registry *a=calloc(1,sizeof *a);
+ int ok=0;
+ if(!g||!m||!a||r->physical_inputs.count!=2)goto done;
+ const struct ssx3_replay_timing_step *last=&r->physical_inputs.steps[1];
+ struct ssx3_replay_frame *pending=r->recording_pending;
+ g->replay=r;g->players=m;g->actor_registry=a;
+ g->state_service.previous=4;g->state_service.current=11;g->state_service.course_entry_stage=4;
+ g->schedule.active=g->schedule.row_active=1;g->schedule.committed=last->step;
+ a->actors.physics_completed=last->world_step;
+ m->human_count=1;m->tick=last->legacy_tick;m->physics_steps=last->step;m->physics_since_legacy=2;
+ m->domain_timing.owner=&g->schedule;m->domain_timing.clock.paused=1;
+ m->physics_generation=m->domain_timing.generation=r->physical_generation=generation;
+ m->physics_epoch=m->domain_timing.epoch=last->epoch;
+ g->schedule.checkpoint_due=1;
+ if(ssx3_native_replay_reset_course_recording(g)!=EBUSY||r->recording_pending!=pending)goto done;
+ g->schedule.checkpoint_due=0;
+ ++m->tick;
+ if(ssx3_native_replay_reset_course_recording(g)!=ESTALE||r->recording_pending!=pending)goto done;
+ --m->tick;
+ if(ssx3_native_replay_reset_course_recording(g)||r->recording_pending||r->events||
+    r->physical_inputs.count||r->physical_generation||r->state!=10||r->frames.available.count!=10||
+    m->physics_steps!=g->schedule.committed||m->physics_since_legacy!=2)goto done;
+ ok=1;
+done:
+ free(a);free(m);free(g);return ok;
+}
+
 int ssx3_test_replay_input_origin(void)
 {
  struct ssx3_native_replay replay={0};struct ssx3_replay_input_channel *channel=NULL,*second_channel=NULL;
@@ -497,6 +529,14 @@ int ssx3_test_replay_input_origin(void)
     ssx3_replay_timing_record_input(stream,0,&live)||ssx3_replay_timing_commit(stream)||stream->count!=2)goto done;
  if(ssx3_native_replay_frame_abort(&replay)||replay.recording_pending||replay.events||stream->count||
     replay.frames.available.count!=10||replay.frames.recorded.count||ssx3_native_replay_reset_recording(&replay,1))goto done;
+ if(ssx3_native_replay_start_recording(&replay)||ssx3_native_replay_frame(&replay,NULL)||
+    ssx3_native_replay_record_entry(&replay,1,1))goto done;
+ --first.step;--first.world_step;
+ for(unsigned i=0;i<2;i++,first.step++,first.world_step++){
+  if(ssx3_replay_timing_begin(stream,&first)||ssx3_native_replay_record_begin(&replay,3)||
+     ssx3_replay_timing_record_input(stream,0,&live)||ssx3_replay_timing_commit(stream))goto done;
+ }
+ if(ssx3_native_replay_reset_recording(&replay,1)!=EBUSY||!connected_course_recording(&replay,3))goto done;
  ok=1;
 done:
  ssx3_replay_timing_cancel(&replay.physical_inputs);

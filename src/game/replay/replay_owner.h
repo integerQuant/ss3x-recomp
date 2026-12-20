@@ -60,6 +60,7 @@ int ssx3_native_replay_stop(struct ssx3_native_replay *,struct ssx3_native_gamep
 /* CCD60 -> EF2A0: allocate the real ten recording frames, then EE890. */
 int ssx3_native_replay_initialize_recording(struct ssx3_native_replay *,int32_t human_count);
 /* EE890 / EEA70 bounded to empty frame users and actual live input channels. */
+int ssx3_native_replay_reset_course_recording(struct ssx3_native_gameplay_state *);
 int ssx3_native_replay_reset_recording(struct ssx3_native_replay *,int32_t human_count);
 int ssx3_native_replay_human_channel(struct ssx3_native_replay *,struct ssx3_native_gameplay_state *,unsigned,struct ssx3_replay_input_channel **);
 int ssx3_native_replay_record_entry(struct ssx3_native_replay *,int32_t,int);

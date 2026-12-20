@@ -1008,9 +1008,6 @@ static int player_close_common_continue(struct ssx3_player_lifetime *life,struct
  }
  if(life->close_phase==7){
   if(life->speech_started){
-   /* A race can replace the field while an opponent's last line is
-    * still mapped. Subject sounds were stopped in phase 4, but speech
-    * timers, voices and their attachments own separate references. */
    int retiring_field=life->is_computer==1&&game&&game->players&&game->players->phase_retire_kind;
    size_t loans=0;
    if(retiring_field){

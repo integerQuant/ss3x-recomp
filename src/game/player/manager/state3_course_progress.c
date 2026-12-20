@@ -63,8 +63,6 @@ static int course_reselect(struct ssx3_player *p,const struct ssx3_player_reset_
  p->track.course_path=selected;return 0;
 }
 
-/* Sample only committed progress. Track pointers stay on the player actor
- * and the normal crash history needs no file writes while riding. */
 static void race_progress(const struct ssx3_player_manager *m,const struct ssx3_player *p)
 {
  if(p->local_human_index<0||!m->gameplay||!m->gameplay->process)return;
@@ -81,8 +79,6 @@ static void race_progress(const struct ssx3_player_manager *m,const struct ssx3_
   p->course_rank_164,t->course_remaining,t->course_cursor.segment,x[0],x[1],x[2],v[0],v[1],v[2],
   nearby[0],nearby[1],ahead[0],ahead[1],p->contact_elapsed_4d0,p->surface_kind);
 }
-
-/* 23E00: completed substeps remain committed across a native wait/error. */
 static int finish_player(struct ssx3_player_manager *m,struct ssx3_player *p,
  const struct ssx3_player_reset_services *services)
 {
@@ -113,10 +109,6 @@ static int finish_player(struct ssx3_player_manager *m,struct ssx3_player *p,
  if(m->state3_course_progress.finish_stage==6){if(p->score_disqualified_4e0==1)p->score_winner_178=0;m->state3_course_progress.finish_stage=0;return 0;}
  return EINVAL;
 }
-/* Results transport selects the new event before the previous field
- * stops moving. A crossing on the outgoing route cannot score in the
- * selected event. Keep ordinary connected-course travel and any already
- * admitted finish running to completion. */
 static int replacing_field(const struct ssx3_native_gameplay_state *g)
 {
  return g&&(g->state_service.current==13||

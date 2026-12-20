@@ -228,10 +228,6 @@ static int frame(struct ssx3_native_microtalk_channel *c,size_t remaining)
   }
   if(c->next==c->end)return ENODATA;
   c->pcm_next=*c->next++==0xee;
-  /* 19E6DA speculatively primes the next frame. A static sample can
-   * end exactly after the marker. All requested samples are then in
-   * this frame, and a loop restart reopens its own reader. Never read
-   * into an adjacent member or relax the payload and patch checks. */
   if(c->static_sample&&remaining<=432&&c->next==c->end){
    c->bits=0;c->bit_count=0;
   }else {int error=begin_bits(c);if(error)return error;}

@@ -318,9 +318,6 @@ static int channel_activate(struct ssx3_native_script_runtime *r,unsigned index,
  }
  return 0;
 }
-/* Stage 2 commits the next context and stays set during playback. The
- * results map can append a transfer to that live channel. Only the drop
- * and lookup steps are unfinished activation work. */
 static int channel_activation_pending(const struct ssx3_script_channel *ch)
 {return ch->activation_stage&&ch->activation_stage!=2;}
 int ssx3_script_course_activate(struct ssx3_native_script_runtime *r,unsigned index,const struct ssx3_script_selection_services *services)
@@ -812,10 +809,6 @@ static int transport_filter_pick(struct ssx3_native_script_runtime *r,int32_t in
  if(eligible)*script=candidates[ssx3_game_random_next(&services->render->random)%eligible]->script;
  free(candidates);return 0;
 }
-/* All three append paths inspect the head task's final update (F3900,
- * task +20). Context state 4 also covers ordinary playback, including a
- * looping transport shot. Forcing a pause there advances to the queued
- * intro as soon as its file arrives, before the course caller is ready. */
 static int channel_wait_if_ending(struct ssx3_native_script_runtime *r,struct ssx3_script_channel *ch,
  const struct ssx3_script_channel_item *head)
 {

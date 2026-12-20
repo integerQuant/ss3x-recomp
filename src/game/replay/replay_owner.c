@@ -474,6 +474,27 @@ static int release_playback_frames(struct ssx3_native_replay *r)
  e=ssx3_replay_timed_return_close(r);if(e)return e;
  return ssx3_replay_frames_can_close(&r->frames);
 }
+int ssx3_native_replay_reset_course_recording(struct ssx3_native_gameplay_state *g)
+{
+ if(!g||!g->players||!g->replay)return EINVAL;
+ struct ssx3_native_replay *r=g->replay;
+ const struct ssx3_gameplay_schedule *s=&g->schedule;
+ const struct ssx3_replay_event_stage *o=r->events;
+ if(o){
+  if(!r->constructed||r->state||r->input_gate_601||r->input_gate_602||r->input_capacity_stop||
+     r->timed_return||r->resume_epoch||r->statistics_gate_60c||s->legacy||s->finishing||
+     s->checkpoint_due||s->recording_row||s->suffix_complete||o->after_suffix||
+     g->state_service.current!=11||g->state_service.previous!=4||
+     g->state_service.course_entry_stage!=4)return EBUSY;
+  if(r->recording_frame_error)return r->recording_frame_error;
+  int e=recorded_row(g);if(e)return e;
+  if(o->generation!=r->physical_generation||o->epoch!=g->players->physics_epoch||
+     o->legacy_tick!=g->players->tick||o->frame.tick!=(int32_t)r->reset_3c4||
+     o->start!=r->physical_inputs.count-g->players->physics_since_legacy)return ESTALE;
+  e=cancel_events(r);if(e)return e;
+ }
+ return ssx3_native_replay_reset_recording(r,g->players->human_count);
+}
 int ssx3_native_replay_reset_recording(struct ssx3_native_replay *r,int32_t human_count)
 {
  if(!r||!r->constructed)return EINVAL;

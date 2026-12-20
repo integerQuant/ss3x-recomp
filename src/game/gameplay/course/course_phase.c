@@ -391,8 +391,6 @@ static int phase_retire_players(struct ssx3_native_gameplay_state *g,struct ssx3
 {
  p->retire_pending=0;struct ssx3_sound_cancel_outcome child={0};int e=ssx3_player_manager_cancel_course_reset_continue(g->players,&child);
  phase_retire_result(p,&child);if(!child.completed){p->retire_pending=child.pending&&!p->retirement_operation_error&&!p->retirement_error;return e?e:EBUSY;}
- /* Shutdown can interrupt a heat change while a departing rider still
-  * owns speech. Join only this phase's close before releasing the field. */
  if(g->players->phase_retire_owner==p){
   e=ssx3_player_manager_retire_computers_for_phase_join_owned_continue(g->players,p,&child);
   phase_retire_result(p,&child);
