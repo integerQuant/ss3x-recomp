@@ -39,7 +39,6 @@ int ssx3_fe_trophy_construct(struct ssx3_fe_trophy **slot,struct ssx3_native_fir
  if(!error)return 0;*error=0;
  if(!slot||(*slot&&!(*slot)->context.base.registered)||!f||!f->process||!f->process->process_context||!f->ui_engine||!f->fe_delegate||!f->process->selected_cursor||!f->process->files||!f->process->renderer||!f->process->file_priority||player>=2||peak>=3||kind>=4){*error=EINVAL;return 0;}
  if(!ssx3_process_callbacks_is_actor(f->process->process_context->callbacks)){*error=EPERM;return 0;}
- if(kind==2&&f->process->process_context->gameplay){*error=ENOTSUP;return 0;}
  struct ssx3_fe_trophy *o=calloc(1,sizeof *o);if(!o){*error=ENOMEM;return 0;}
  ssx3_fe_ui_context_construct(&o->context,f->ui_engine);ssx3_mountain_trophy_images_init(&o->images);o->slot=slot;o->frontend=f;o->player=player;o->peak=peak;o->kind=kind;o->selected=-1;
  o->context.base.identity=45;o->context.base.equipment_category=(int8_t)player;o->context.base.ops=&ops;o->context.base.allocation_owner=&f->context_owner;o->context.base.destroy_allocation=destroy;

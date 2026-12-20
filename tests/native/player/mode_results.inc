@@ -22,6 +22,7 @@ static int player_fixture_mode_results(struct player_speech_fixture *f,struct ss
  if(!process->frontend||!p->metrics||!characters||!data)return ENODATA;
  f->stage="detached peak unlock and map completion checks";
  int unlock_error=check_peak_unlocks(&m->map_catalog,characters);if(unlock_error)return unlock_error;
+ unlock_error=check_live_peak_profiles();if(unlock_error)return unlock_error;
  struct ssx3_game_mode_selection saved=m->selection;
  uint32_t active[19];memcpy(active,characters->active_selections,sizeof active);
  struct ssx3_frontend_rules *rules=&process->frontend->frontend_rules,old_rules=*rules;

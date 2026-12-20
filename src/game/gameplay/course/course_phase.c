@@ -1,3 +1,4 @@
+#include "services/errors/diagnostics.h"
 #include "gameplay/course/course_phase.h"
 #include "gameplay/session/owner.h"
 #include "gameplay/course/course.h"
@@ -509,7 +510,7 @@ int ssx3_gameplay_course_state10_enter(struct ssx3_native_gameplay_state *g,stru
  if(p->state10_entry_stage==8){
   int32_t course=process->game_mode.selection.course;
   if(course<0||course>=22)return ERANGE;
-  p->state10_entry_stage=process->game_mode.map_catalog.course_peak[course]==1?9:12;
+  p->state10_entry_stage=process->game_mode.map_catalog.course_station[course]==1?9:12;
  }
  if(p->state10_entry_stage==9){e=ssx3_game_services_kind_access(services,1,&present);if(e)return e;if(!present)return ENODATA;p->state10_entry_stage=10;}
  if(p->state10_entry_stage==10){
@@ -520,7 +521,8 @@ int ssx3_gameplay_course_state10_enter(struct ssx3_native_gameplay_state *g,stru
   int32_t profile;if(!ssx3_character_selected_category(characters,0,&profile)||profile<0||profile>=3)return ERANGE;
   int32_t character=data->current_selections[characters->active_selections[0]].character;
   if(character<0||character>=10)return ERANGE;
-  characters->profiles[profile][character].selection_count=(uint32_t)process->game_mode.selection.course;
+  characters->profiles[profile][character].return_station=(uint32_t)process->game_mode.selection.course;
+  ssx3_diagnostic("station profile=%d rider=%d course=%d",profile,character,process->game_mode.selection.course);
   p->state10_entry_stage=11;
  }
  if(p->state10_entry_stage==11){

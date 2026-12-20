@@ -29,7 +29,7 @@ struct ssx3_frontend_map_catalog {
  uint32_t descriptor_name[88],descriptor_detail[88]; /* 4F0B0/4F110 locale keys */
  int32_t course_id[23],course_peak[23];char course_name[23][32];int8_t course_collectibles[23];
  /* 4FD80/4FDC0 title fields used by the real alternate menu. */
- char course_section[22][16],course_world[22][16];int32_t course_debug_enabled[22],course_difficulty[22];
+ char course_section[22][16],course_world[22][16];int32_t course_station[22],course_difficulty[22];
  char track_section[50][16]; /* Distinct mutable 4FE20 source table. */
  /*Actual shared mutable title records:50090/500B0 read different words
   *of the SAME20-byte event record. No6x4 timing/prize snapshot. */
@@ -60,6 +60,8 @@ int ssx3_frontend_map_career_stats(const struct ssx3_frontend_map_catalog *,
  struct ssx3_frontend_map_career_stats *out);
 /* 4E680/4E7A0 and 4EA50/4F480 career totals. The mapped profile and
  * raw player-zero score profile are distinct original inputs. */
+int ssx3_frontend_map_world_profiles(const struct ssx3_character_process *characters,unsigned player,
+ const struct ssx3_character_settings **mapped,const struct ssx3_character_settings **raw);
 int ssx3_frontend_map_career_group(const struct ssx3_frontend_map_catalog *,
  const struct ssx3_character_settings *mapped,const struct ssx3_character_settings *raw,
  int32_t peak,int32_t *items,int32_t *item_total,int32_t *challenges,int32_t *challenge_total);

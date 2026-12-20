@@ -78,6 +78,9 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] SD51 — Implement Stage 3 optional [pipeline fragment shading rate (`2 × 2` VRS on 2× SSAA)](presentation/Lighting%20modernization.md#3-try-coarse-shading-before-a-separate-light-buffer-implemented-experimental) with `SSX3_LIGHTING_MODE=beam_rate_alpha_off` / `beam_rate`, capability query and fallback reporting. Invocations dropped ~74% further on beams (-20% total at gates), while desktop RX 9060 XT GPU time changed only `-0.010 ms` (kept experimental/opt-in per qualification bar; ready for Deck evaluation).
 - [x] SD52 — Correct [career course select and rival progression](behavior/Course%20entry%20and%20rider%20timing.md#career-race-after-metro-city). Linux title compiled. All 208 isolated profile cases passed.
 - [ ] SD53 — **Open**. Reproduce the reported Peak 1 crash on entry or during riding. Check results Continue, pause Transport and station checkboxes, both race starts, transitions and reload with earned progress.
+- [x] SD54 — Repair [career arrivals, return stations and rider awards](behavior/Course%20entry%20and%20rider%20timing.md#career-visits-and-return-stations). Checked the three peaks, Green Station repair, Black Station reload, manual saves and autosave on Linux.
+- [x] SD55 — Record [local crash reports](behavior/Course%20entry%20and%20rider%20timing.md#local-crash-reports) and exclude expected loading waits from scheduler failures. Linux subprocess checks passed.
+- [ ] SD56 — Check late career awards and live trophy counts with earned progress. Qualify exception reports on Windows.
 
 ## Native installation
 

@@ -1,3 +1,4 @@
+#include "services/errors/diagnostics.h"
 #include "services/modes/game_mode.h"
 #include "gameplay/session/ordering.h"
 #include "player/manager/manager.h"
@@ -1014,6 +1015,8 @@ static int start_selected_dispatch(struct ssx3_game_mode_process *p,struct ssx3_
  struct ssx3_game_services_owner *services,const struct ssx3_character_process *characters,const struct ssx3_game_services_data *data)
 {
  if(!p||!p->published||p->partial||p->published!=p->manager||!players||!services||!characters||!data)return ENODATA;
+ ssx3_diagnostic("mode session=%d category=%d event=%d course=%d handler=%d",
+  p->selection.session,p->selection.category,p->selection.event,p->selection.course,p->manager->selected);
  int e=0;switch(p->manager->selected){
  case 0:e=handler_0_start_inner(p,players,services,characters,data);break;
  case 1:e=handler1_start_inner(p,players,services,characters,data);break;
@@ -1022,7 +1025,10 @@ static int start_selected_dispatch(struct ssx3_game_mode_process *p,struct ssx3_
  case 8:e=handler_8_start(p,services,data);break;
  case 9:e=handler_9_start(p,services,data);break;
  default:return ENOTSUP;}
- if(e)return e;p->counter_a=0;p->small_a=0;return 0;
+ if(e){ssx3_diagnostic("mode start error=%d",e);return e;}
+ const int32_t *r=p->manager->first_entries;
+ ssx3_diagnostic("mode roster=%d,%d,%d,%d,%d,%d limits=%d/%d",r[0],r[1],r[2],r[3],r[4],r[5],p->manager->first_limit,p->manager->second_limit);
+ p->counter_a=0;p->small_a=0;return 0;
 }
 int ssx3_game_mode_start_selected_owned_continue(struct ssx3_game_mode_process *p,struct ssx3_player_manager *players,
  struct ssx3_game_services_owner *services,const struct ssx3_character_process *characters,const struct ssx3_game_services_data *data,
@@ -1095,8 +1101,7 @@ int ssx3_game_mode_handler0_submit_result(struct ssx3_game_mode_process *p,struc
   e=ssx3_game_services_kind_access(awards->services,13,&present);if(e)return e;
   int complete;
   e=ssx3_game_services_finish_all_perfect(awards->services,awards->catalog,awards->characters,profile,character,&complete);if(e)return e;
-  /* Source 53840 receives profile twice, deliberately retaining its bug. */
-  if(complete&&!(awards->characters->profiles[profile][profile].summary&1)){
+  if(complete&&!(awards->characters->profiles[profile][character].summary&1)){
    e=ssx3_rider_award_grant_other(awards,profile,character,0);if(e)return e;
   }
  }

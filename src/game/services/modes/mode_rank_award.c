@@ -1,3 +1,4 @@
+#include "services/errors/diagnostics.h"
 #include "services/modes/mode_rank_award.h"
 #include "services/modes/mode_trophy.h"
 #include "services/modes/mode_pending_notice.h"
@@ -52,8 +53,10 @@ static struct challenge_progress challenge_progress(const struct ssx3_frontend_m
  return progress;
 }
 
-void ssx3_mode_restore_peak_unlocks(const struct ssx3_frontend_map_catalog *catalog,struct ssx3_character_settings *v)
+void ssx3_mode_restore_career(const struct ssx3_frontend_map_catalog *catalog,struct ssx3_character_settings *v)
 {
+ if(v->return_station>=22||catalog->course_station[v->return_station]!=1)
+  v->return_station=SSX3_GREEN_STATION;
  for(unsigned row=0;row<2;row++)for(unsigned peak=0;peak<3;peak++){
   uint32_t rival=UINT32_C(1)<<(6+3*row+peak),challenge=UINT32_C(1)<<(14+3*row+peak);
   if((v->selection_flags&(rival|challenge))!=challenge)continue;
@@ -64,6 +67,7 @@ void ssx3_mode_restore_peak_unlocks(const struct ssx3_frontend_map_catalog *cata
 int ssx3_mode_result_apply_rank_award(struct ssx3_rider_award_services *s,struct ssx3_game_services_data *data,const struct ssx3_native_replay *replay,int32_t profile,int32_t character,int32_t course,int32_t event,int32_t medal)
 {
  if(!s||!s->characters||!s->catalog||!s->services||!data||!replay||profile<0||profile>=3||character<0||character>=10||course<0||course>=23)return EINVAL;
+ ssx3_diagnostic("award profile=%d rider=%d course=%d event=%d medal=%d",profile,character,course,event,medal);
  int e=kind(s,11);if(e)return rank_award_error(__LINE__,e);
  struct ssx3_character_settings *v=&s->characters->profiles[profile][character];
  struct ssx3_character_score *score=ssx3_character_score_for_event(v,course,event);if(!score){fprintf(stderr,"RANK_AWARD_SCORE_MISSING profile=%d character=%d course=%d event=%d\n",profile,character,course,event);return rank_award_error(__LINE__,ENODATA);}
@@ -94,6 +98,7 @@ int ssx3_mode_result_apply_rank_award(struct ssx3_rider_award_services *s,struct
  words->amount=award;words->medal=medal;words->initialized=1;
  if(medal==-1)return 0;
  struct challenge_progress progress=challenge_progress(s->catalog,v,(unsigned)peak,(unsigned)row,0);
+ ssx3_diagnostic("progress peak=%d group=%d rival=%d challenge=%d amount=%u",peak,row,progress.rival_available,progress.peak_available,award);
  if(progress.notice&&saved.session==0){
   e=ssx3_mode_result_peak_notice(s,data,replay,(unsigned)peak);if(e)return rank_award_error(__LINE__,e);
  }

@@ -342,7 +342,7 @@ static int ssx3_frontend_map_world_events(struct ssx3_ui_screen *screen,struct s
   if(event->flag[1]){if(event->id<0||event->id>=23){*error=ERANGE;return 0;}e=map_wide_ascii(value,511,&n,catalog->course_name[event->id]);}
   else if(event->title[0])e=map_wide_ascii(value,511,&n,event->title);
   else if(event->argument==(group?5:4)){
-   int32_t course=group?event->argument:event->id;if(course<0||course>=23){*error=ERANGE;return 0;}
+   int32_t course=event->id;if(course<0||course>=23){*error=ERANGE;return 0;}
    e=map_wide_ascii(value,511,&n,catalog->course_name[course]);if(!e)e=map_wide_ascii(value,511,&n," ");
    if(!e){if(group)e=map_wide_ascii(value,511,&n,"Jam");else if(!map_wide_locale(value,511,&n,locale,"kT_cmnRaceCaps",error))return 0;}
   }else {static const char *const keys[]={"kT_EventPk1Race","kT_EventPk2Race","kT_EventAllPeakRace","kT_EventPk1Jam","kT_EventPk2Jam","kT_EventAllPeakJam"};

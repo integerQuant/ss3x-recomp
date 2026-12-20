@@ -70,7 +70,7 @@ enum ssx3_bolt_result ssx3_character_settings_reset(
  s->summary=0;
  memset(s->detail,0,sizeof s->detail);
  s->detail_count=0;
- s->selection_count=17;
+ s->return_station=SSX3_GREEN_STATION;
  return SSX3_BOLT_OK;
 }
 

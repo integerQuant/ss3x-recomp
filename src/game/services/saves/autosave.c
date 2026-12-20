@@ -1,3 +1,4 @@
+#include "services/errors/diagnostics.h"
 #include "services/saves/autosave.h"
 #include "services/saves/save_container.h"
 #include "services/saves/game_save_encode.h"
@@ -22,6 +23,7 @@ struct ssx3_autosave {
 };
 static void report(struct ssx3_native_first_state_process *p,int error)
 {
+ ssx3_diagnostic("autosave finished error=%d",error);
  if(error)fprintf(stderr,"Career autosave failed (error %d)\n",error);
  uint64_t deadline=SDL_GetTicks64()+(error?5000:1600);
  atomic_store(&p->autosave_notice,(deadline<<2)|(error?3u:2u));
@@ -42,6 +44,7 @@ static void snapshot(void *context)
  if(!a){report(p,ENOMEM);return;}
  int e=ssx3_game_save_snapshot_profile(owner->characters,0,a->pending);
  if(e){report(p,e);return;}
+ ssx3_diagnostic("autosave queued rider=%d",rider);
  a->queued=1;
  atomic_store(&p->autosave_notice,1);
 }

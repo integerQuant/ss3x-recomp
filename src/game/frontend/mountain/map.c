@@ -241,6 +241,21 @@ int ssx3_frontend_map_refresh_peaks(struct ssx3_frontend_map_peaks *peaks,
  }
  *peaks=next;return 1;
 }
+int ssx3_frontend_map_world_profiles(const struct ssx3_character_process *characters,unsigned player,
+ const struct ssx3_character_settings **mapped,const struct ssx3_character_settings **raw)
+{
+ if(!characters||!mapped||!raw||player>=2)return EINVAL;
+ int32_t slot,profile;
+ if(!ssx3_character_find_selection(characters,(int32_t)player,&slot)||slot<0||slot>=6)return ENODATA;
+ unsigned active=characters->active_selections[slot],first=characters->active_selections[0];
+ if(active>=6||first>=6||!ssx3_character_selected_category(characters,(unsigned)slot,&profile)||
+    profile<0||profile>=3)return ERANGE;
+ int32_t rider=characters->selections[active].character,lead=characters->selections[first].character;
+ if(rider<0||rider>=10||lead<0||lead>=10)return ERANGE;
+ *mapped=&characters->profiles[profile][rider];
+ *raw=&characters->profiles[0][lead];
+ return 0;
+}
 int ssx3_frontend_map_score_complete(const struct ssx3_frontend_map_catalog *catalog,
  struct ssx3_character_process *characters,const struct ssx3_native_gameplay_state *gameplay,
  unsigned profile,unsigned character,unsigned peak,unsigned kind,int *complete,int *error)
@@ -265,11 +280,12 @@ int ssx3_frontend_map_score_complete(const struct ssx3_frontend_map_catalog *cat
   uint32_t progress=profile<=1?settings->progress[1]:0;
   *complete=progress>=(uint32_t)catalog->progress_thresholds[peak];return 1;
  }
- if(gameplay){if(profile!=0){*error=ENOTSUP;return 0;}int32_t mapped_profile;
-  if(!ssx3_character_selected_category(characters,0,&mapped_profile)||mapped_profile<0||mapped_profile>=3){*error=EINVAL;return 0;}
-  int failure=ssx3_rider_award_world_score_complete(catalog,&characters->profiles[mapped_profile][character],
-   &characters->profiles[0][character],(int32_t)peak,complete);
-  if(failure){*error=failure;return 0;}return 1;}
+ if(gameplay){
+  const struct ssx3_character_settings *mapped,*raw;
+  *error=ssx3_frontend_map_world_profiles(characters,profile,&mapped,&raw);
+  if(!*error)*error=ssx3_rider_award_world_score_complete(catalog,mapped,raw,(int32_t)peak,complete);
+  return !*error;
+ }
  uint32_t groups;if(!ssx3_character_local_group_count(characters,profile,character,(int32_t)peak,&groups)){*error=EINVAL;return 0;}
  int32_t marked=0;for(unsigned i=0;i<88;i++)if(catalog->descriptor_groups[i]==(int32_t)peak&&(settings->descriptors[i]&8u))marked++;
  int have_group=0,have_marked=0;

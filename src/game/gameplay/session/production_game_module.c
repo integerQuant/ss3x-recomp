@@ -1,3 +1,4 @@
+#include "services/errors/diagnostics.h"
 #include "gameplay/states/state_five.h"
 #include "audio/music/script_music.h"
 #include "rendering/frames/gameplay_scene_draw.h"
@@ -71,6 +72,8 @@ struct production_module {
  unsigned frame_host_cancelled;
  uint32_t physics_request;
  int timing_deferred;
+ int last_state,last_course,last_event,last_players;
+ unsigned logged_state;
  unsigned stop_admission_error,stop_error_operation,abort_renderer_failure,frame_abort_active;int frame_abort_operation_error,frame_abort_cleanup_error;
  struct ssx3_renderer_owner *stop_failed_renderer;
 };
@@ -90,6 +93,9 @@ static void load(struct ssx3_native_execution_task *task)
   if(ssx3_native_execution_manager_stopping(m->loader.prefix.worker_manager)){task->native_error=ECANCELED;return;}
   int e=ssx3_gameplay_loader_step(&m->loader,&ready);
   if(e){
+   ssx3_diagnostic("load error=%d loader=%u prefix=%u course=%u roster=%u post_menu=%u",e,m->loader.stage,
+    m->loader.prefix.stage,m->loader.prefix.course.stage,m->loader.roster.stage,m->loader.post_menu.stage);
+   ssx3_diagnostic_stack();
    fprintf(stderr,"native gameplay load failed: error=%d loader=%u prefix=%u course=%u roster=%u post_menu=%u initial_phase=%u\n",
     e,m->loader.stage,m->loader.prefix.stage,m->loader.prefix.course.stage,m->loader.roster.stage,m->loader.post_menu.stage,m->loader.post_menu.initial_phase_stage);
    fprintf(stderr,"native course phase failed: state=%d entry=%u update=%u script_entry=%u roster_rebuild=%u construction=%u reset=%u\n",
@@ -132,6 +138,12 @@ static void report_frame_failure(struct production_module *m,const char *method,
 {
  if(!error||m->frame_reported)return;m->frame_reported=1;
  struct ssx3_native_gameplay_state *g=&m->gameplay;
+ ssx3_diagnostic("frame method=%s owner=%s error=%d state=%d pending=%d update=%u stream=%u/%d ui=%u/%d simulation=%u/%d draw=%d player=%u/%d",
+  method,owner,error,g->state_service.current,g->state_service.pending,g->update_frame.stage,
+  g->stream_frame.stage,g->stream_frame.error,g->ui_frame.stage,g->ui_frame.error,
+  g->simulation_frame.stage,g->simulation_frame.error,g->production_draw_error,
+  g->players?g->players->frame.stage:0,g->players?g->players->frame.error:0);
+ ssx3_diagnostic_stack();
  fprintf(stderr,"native gameplay frame failed: method=%s owner=%s error=%d update=%u update_error=%d stream=%u/%d ui=%u/%d simulation=%u/%d view=%u scene=%u draw_error=%d state=%d pending=%d replay=%d player_stage=%u player_index=%u player_error=%d restore_active=%u restore_damaged=%u\n",
   method,owner,error,g->update_frame.stage,g->update_frame.error,
   g->stream_frame.stage,g->stream_frame.error,g->ui_frame.stage,g->ui_frame.error,
@@ -150,6 +162,16 @@ static int update_frame(struct production_module *m,int *completed)
  if(g->update_frame.error)return g->update_frame.error;
  struct ssx3_native_game_loop *loop=p->frontend->game_loop;int e=0,advance=0,done=0;
  if(!g->update_frame.stage){
+  const struct ssx3_game_mode_selection *sel=&p->game_mode.selection;
+  if(!m->logged_state||m->last_state!=g->state_service.current||m->last_course!=sel->course||
+     m->last_event!=sel->event||m->last_players!=g->players->player_count){
+   m->logged_state=1;m->last_state=g->state_service.current;m->last_course=sel->course;
+   m->last_event=sel->event;m->last_players=g->players->player_count;
+   int32_t handler=-1;ssx3_game_mode_selected_handler(&p->game_mode,&handler);
+   ssx3_diagnostic("game state=%d course=%d session=%d category=%d event=%d handler=%d players=%d humans=%d tick=%u physics=%u",
+    m->last_state,sel->course,sel->session,sel->category,sel->event,handler,m->last_players,g->players->human_count,
+    g->players->tick,m->physics_request);
+  }
   ssx3_gameplay_overlay_release(&g->scene_frame.interval_overlay);
   g->scene_frame.event_state=0;
   ssx3_player_start_shadows_release(g);
@@ -490,6 +512,9 @@ static struct ssx3_native_game_state_result start(struct ssx3_native_game_state 
   int native=0;
   if(!ssx3_native_file_pump_actor(m->gameplay.process->frontend->files,&native)){e=native?native:EIO;break;}
  }
+ ssx3_diagnostic("activation error=%d stage=%u state=%d pending=%d course_phase=%d",e,m->gameplay.activation.stage,
+  m->gameplay.state_service.current,m->gameplay.state_service.pending,m->gameplay.course_phase.state);
+ ssx3_diagnostic_stack();
  fprintf(stderr,"native gameplay activation failed: error=%d stage=%u loader=%u post_menu=%u current=%d/%u pending=%d phase=%d/%u phase_pending=%d course=%d/%u sound=%u/%d\n",
   e,m->gameplay.activation.stage,m->loader.stage,m->loader.post_menu.stage,m->gameplay.state_service.current,m->gameplay.state_service.current_present,
   m->gameplay.state_service.pending,m->gameplay.state_service.phase,m->gameplay.state_service.phase_present,m->gameplay.state_service.phase_pending,

@@ -1,3 +1,4 @@
+#include "services/errors/diagnostics.h"
 #include "gameplay/ui/replay_ui.h"
 #include "frontend/ui/engine.h"
 #include "gameplay/states/state_five.h"
@@ -62,6 +63,7 @@ int ssx3_gameplay_state_request_deferred(struct ssx3_native_gameplay_state *g,in
  if(!g||!g->state_service.initialized)return EINVAL;
  if((g->replay_restore_active||g->state_service.module_snapshot_active)||(g->replay_restore_damaged||g->state_service.module_snapshot_damaged))return EBUSY;
  if(g->state_service.entry_incomplete||g->state_service.hud_closing||g->state_service.course_transition_stage||g->state_service.state_one_stage||g->state_service.state_one_update_stage||g->state_three_update.stage||g->state_service.state_four_stage||g->state_service.state_six_stage)return EBUSY;
+ ssx3_diagnostic("transition from=%d to=%d argument=%d",g->state_service.current,state,argument);
  g->state_service.pending=state;g->state_service.pending_argument=argument;return 0;
 }
 
@@ -336,6 +338,7 @@ int ssx3_native_gameplay_course_transition_entry(struct ssx3_native_gameplay_sta
  }
  if(g->state_service.course_transition_stage==3){
   /* DFD78 writes the real339228 selection before kind0 virtual-zero. */
+  ssx3_diagnostic("course transition from=%d to=%d event=%d",g->process->game_mode.selection.course,course,g->process->game_mode.selection.event);
   g->process->game_mode.selection.course=course;
   g->process->game_mode.event_selected=1;g->state_service.course_transition_stage=4;
  }

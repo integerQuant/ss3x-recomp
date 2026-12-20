@@ -1,3 +1,4 @@
+#include "services/errors/diagnostics.h"
 #include "gameplay/world/world_map.h"
 #include "gameplay/session/owner.h"
 #include "gameplay/views/viewport_effect.h"
@@ -191,7 +192,11 @@ static int perform(struct world_map *s)
  struct ssx3_game_services_owner *services=g->process->frontend->services;struct ssx3_native_game_audio *audio=g->process->frontend->audio;
  if(!services||!audio||!audio->owner)return ENODATA;struct ssx3_native_sound_context *sound=audio->owner;int e=0,native=0,matched=0;
  const int challenge=!s->special&&(s->selected.mode==5||s->selected.mode==6);
- if(!s->action_stage)s->action_stage=1;
+ if(!s->action_stage){
+  ssx3_diagnostic("transport context=%d course=%d category=%d event=%d first_visit=%d",
+   s->kind,s->selected.id,s->selected.mode,s->selected.argument,s->special);
+  s->action_stage=1;
+ }
  if(s->action_stage==1){if(s->special)mode->selected_event=s->selected.id;if(s->special||challenge||mode->selection.category!=4){
    if(!ssx3_game_services_select_provider(services,0,&native))return native?native:EIO;s->action_mode_changed=1;}s->action_stage=2;}
  if(s->action_stage==2){if(s->action_mode_changed){int category=challenge?s->selected.mode:4;
@@ -252,7 +257,7 @@ static int notice(struct ssx3_ui_context *base,struct ssx3_ui_object *v,uint32_t
    int e=perform(s);if(e){if(!((e==EBUSY||e==EAGAIN)&&ssx3_gameplay_world_map_pending(base)))s->failure=e;*error=e==EAGAIN?EBUSY:e;return 0;}return 1;}
   if(stage==0){if(choice>=3||!m->unavailable_peaks[choice])return play(s,4,error);if(!play(s,6,error))return 0;
    if(choice==1||choice==2){struct ssx3_character_settings *mapped=NULL,*raw=NULL;if(!ssx3_game_services_map_profile(m->services,&mapped,&raw,error))return 0;
-    unsigned bit=choice==1?15u:16u;if(!(mapped->selection_flags&(UINT32_C(1)<<bit))){s->selected=m->catalog->third[choice==1?12:16];s->special=1;m->confirming=1;
+    unsigned bit=choice==1?15u:16u;if(!(mapped->progress[2]&(UINT32_C(1)<<bit))){s->selected=m->catalog->third[choice==1?12:16];s->special=1;m->confirming=1;
      if(!ssx3_frontend_map_set_tab(m->map,&m->tab,0,error)||!ssx3_frontend_map_refresh_world_peak(m->map,m->background,m->catalog,m->services,m->locale,m->unavailable_peaks,stage,m->confirming,error))return 0;
      return choose(s,stage,0,error)&&ssx3_frontend_map_refresh_world_confirmation(m,error);}}
    m->mode->map_peak=(int32_t)choice;return choose(s,1,1,error);}

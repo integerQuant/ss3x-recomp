@@ -16,6 +16,75 @@ unapplied display edit and a confirmed frame limit change all allowed further
 navigation. The reported loss of input did not reproduce locally before the
 change. Check again with Steam Input.
 
+## Career visits and return stations
+
+The world map checked timed race locks to decide whether to play a peak
+arrival. The [Transport menu](../../../src/game/gameplay/world/world_map.c)
+now checks the selected rider's visit history for Ruthless and The Throne.
+A first visit can play the arrival even if events are unlocked. Visiting again
+opens the goals even if the timed race is still locked.
+
+The [course entry code](../../../src/game/gameplay/course/course_phase.c)
+mistook the peak number for the station flag. Any Peak 2 course could
+replace the rider's return station, while stations on the other two peaks
+could not. This affected the Lodge heading, store inventory and the next
+career start. The original game records only the five stations. Course entry
+now uses that same field. After a successful [profile load](../../../src/game/services/game/game_services.c),
+an invalid return point falls back to Green Station, the original starting
+station. The save has no reliable history of the last station. Valid station
+IDs stay unchanged. The repair happens in memory and is included in the
+next save. File layout, access flags and scores are independent of this repair.
+
+A Linux run using a private all-peaks profile went through the Peak 2 and
+Peak 3 arrivals and back into their goals. At Green Station, the Lodge said
+Peak 3 and two manual saves contained the Peak 2 summit. Loading a copy
+with the fix returned Zoe to Green Station with $504 and one collectible.
+The Lodge showed Peak 1. In a second slot only the station byte changed
+within the career payload. The autosave returned to Green Station, then
+recorded Black Station on Quit. Reloading that autosave resumed there.
+The [component checks](../../../tests/native/player/peak_unlocks.inc) cover
+all 23 course indices and an out-of-range station, including repeated loads.
+
+### Trophy and award ownership
+
+Peak and Exploration trophy screens used to reject requests with an active
+world. The [live counts](../../../src/game/frontend/mountain/mountain_data.c)
+use the selected rider's mapped collectibles and the lead rider's challenge
+flags, matching the original world queries. The Lodge normally retires the
+world first. That route still uses local profile data.
+
+Two award corrections intentionally differ from the Xbox code. Both result
+paths now check perfect completion for the rider receiving the award. The
+old check used the profile number as the rider index too, so one rider could
+suppress another's award. The Peak 2 notice now sets the same flag it tests.
+Previously it marked the Peak 1 notice as seen. Existing earned awards and
+message history are left alone.
+
+If an authored freestyle rival title is absent, the map now uses the event's
+course for the fallback Jam label. The old fallback treated the event type
+as a course index. Named events keep their supplied titles.
+
+### Local crash reports
+
+After startup the [recorder](../../../src/game/services/errors/diagnostics.c)
+holds up to 48 events in memory. A handled title failure or a supported
+fatal signal or exception writes `crash.log` next to `settings.toml`
+(`userdata/crash.log` in a portable installation). A clean exit leaves the
+previous report intact. Copy it before reproducing another failure. Include
+the exact build, course and last action with a bug report.
+
+The report can include menu commands, profile and rider numbers, transport,
+mode and roster, state changes, award and save operations, errors and code
+addresses. It stays local. Linux fatal signals record the instruction pointer
+without unwinding in the signal handler. A forced kill, power loss, hang or
+failure before startup may leave no report.
+
+Linux subprocess checks covered a handled error, an abort with the original
+termination signal, history wrap, a clean subsequent exit and refusal to
+follow a symbolic link. Expected waits during a course transfer no longer
+print a scheduler failure before the pending operation finishes. Windows
+exception handling still needs native verification.
+
 ## Transport and Lodge
 
 A [course sound transition](../../../src/game/audio/gameplay/sound_gameplay_events.c)

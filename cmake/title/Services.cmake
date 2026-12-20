@@ -1,4 +1,5 @@
 set(abort
+  "${SSX3_NATIVE_GAME_DIR}/services/errors/diagnostics.c"
   "${SSX3_NATIVE_GAME_DIR}/services/errors/abort_console.c"
   "${SSX3_NATIVE_GAME_DIR}/services/errors/abort_text.c"
   "${SSX3_NATIVE_GAME_DIR}/services/errors/abort_texture.c"

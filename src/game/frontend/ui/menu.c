@@ -1,3 +1,4 @@
+#include "services/errors/diagnostics.h"
 #include "frontend/ui/menu.h"
 #include "frontend/ui/screen.h"
 #include "frontend/ui/context.h"
@@ -91,7 +92,11 @@ static int notify(struct ssx3_ui_menu *menu,struct ssx3_ui_object *object,unsign
 {
  struct ssx3_ui_context *context=menu->group.object.screen->context;
  if(!context||!context->ops||!context->ops->menu_notify){*error=ENOTSUP;return 0;}
- return context->ops->menu_notify(context,object,code,error);
+ if(code==5||code==6)ssx3_diagnostic("menu id=%x item=%x action=%u command=%u",
+  menu->group.object.identifier,object?object->identifier:0,code,object?object->command:0);
+ int ok=context->ops->menu_notify(context,object,code,error);
+ if(!ok&&*error!=EBUSY&&*error!=EAGAIN)ssx3_diagnostic("menu action=%u error=%d",code,*error);
+ return ok;
 }
 static int enqueue_object_action(struct ssx3_ui_menu *menu,struct ssx3_ui_object *object,
  unsigned slot,int secondary,int *error)

@@ -9,10 +9,10 @@ saves, installed title, recovery archives and unrelated sky notes. Local commits
 
 ## Career race
 
-[Career selection and unlocks](knowledge/behavior/Course%20entry%20and%20rider%20timing.md#career-race-after-metro-city)
-have component coverage. Check Happiness Race and timed Peak 1 Race from
-earned progress after Metro-City. Capture the first error if entry or riding
-fails. Leave the Deck untouched pending owner direction.
+[Station repair and reload](knowledge/behavior/Course%20entry%20and%20rider%20timing.md#career-visits-and-return-stations)
+passed on Linux. [Happiness and timed Peak 1 Race](knowledge/behavior/Course%20entry%20and%20rider%20timing.md#career-race-after-metro-city)
+still need an earned post-Metro-City run. Preserve `userdata/crash.log` with
+the matching build if it fails. Leave the Deck untouched pending owner direction.
 
 ## Portable setup
 

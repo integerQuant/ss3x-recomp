@@ -25,7 +25,7 @@ int ssx3_alt_frontend_catalog_build(struct ssx3_alt_frontend_catalog *out,const 
   if(!match)continue;*found=1;
   struct ssx3_alt_frontend_row *row=&result.rows[result.count++];
   memcpy(row->section,title->course_section[i],sizeof row->section);row->course=(int32_t)i;
-  row->eligibility=title->course_debug_enabled[i];
+  row->eligibility=title->course_station[i];
   row->enabled=(uint8_t)(row->eligibility==1||(i>=14&&i<=16));result.enabled_count+=row->enabled;
  }
  *out=result;return 0;

@@ -66,7 +66,7 @@ static void mode_values(struct ssx3_character_settings *s,const unsigned char *p
   s->records[i].value[0]=u32(v+4);s->records[i].value[1]=u32(v+8);
  }
  for(unsigned i=0;i<88;i++)s->descriptors[i]=u32(p+0x118+4*i);
- s->selection_flags=u32(p+0x278);s->selection_count=u32(p+0x27c);
+ s->selection_flags=u32(p+0x278);s->return_station=u32(p+0x27c);
  s->current[0]=u16(p+0x280);s->previous[0]=u16(p+0x282);
  s->current[1]=u16(p+0x284);s->previous[1]=u16(p+0x286);
  for(unsigned i=0;i<3;i++)s->progress[i]=u32(p+0xac4+4*i);

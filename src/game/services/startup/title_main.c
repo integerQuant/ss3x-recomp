@@ -1,6 +1,7 @@
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
+#include "services/errors/diagnostics.h"
 #include "platform/common/thread.h"
 #include "platform/common/install.h"
 #include "services/startup/startup.h"
@@ -132,6 +133,7 @@ int main(int argc,char **argv)
  if(!legacy){
   error=ssx3_startup_open(&options,&install,&media,&audio);
   if(error)goto done;
+  ssx3_diagnostics_open(install.root);
  }
 #ifndef _WIN32
  else{
@@ -204,6 +206,7 @@ int main(int argc,char **argv)
     g->window_cause.code,g->window_cause.session,g->window_cause.events,f->code,f->stage,f->source,
     g->window.input.host,g->window.input.rumble,g->window.input.map,g->window.input.absent_reason,g->window.input.cleanup,g->window.input.native_error,g->window.input.sample_count,
     v->status,v->result,v->has_result,v->operation,v->detail,f->sdk_error);
+   ssx3_diagnostic("graphics error=%u native=%d vk=%d operation=%s",g->code,g->native_error,v->result,v->operation);
    graphics_failure_reported=1;
   }
   if(status.graphics_retirement_error.code){
@@ -221,12 +224,16 @@ int main(int argc,char **argv)
   if(!ssx3_native_title_entry_idle_wait(title,work_sequence,&error))break;
  }
 done:
+ if(error)ssx3_diagnostic("pump stopped error=%d",error);
  if(title){int close_error=0;if(!ssx3_native_title_entry_close(&title,&close_error)){
+   ssx3_diagnostic("cleanup retained error=%d",close_error);
+   ssx3_diagnostics_close(error?error:close_error?close_error:EIO);
    fprintf(stderr,"title cleanup retained: %d\n",close_error);
    /* Source still owns every borrowed object; process exit retires OS handles. */
    return 1;
   }}
  if(!legacy){
+  ssx3_diagnostics_close(error);
   int cleanup=ssx3_startup_close(&install,&media);if(!error)error=cleanup;
  }
 #ifndef _WIN32
