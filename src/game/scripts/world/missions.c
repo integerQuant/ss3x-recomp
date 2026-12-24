@@ -3,6 +3,7 @@
 #include "gameplay/world/world_section_map.h"
 #include "scripts/world/vm.h"
 #include "services/process/game_process_context.h"
+#include "services/saves/autosave.h"
 #include "gameplay/session/owner.h"
 #include "gameplay/course/course_input.h"
 #include "frontend/startup/owner.h"
@@ -19,6 +20,8 @@
 #include "grid/actors/script_actor_ops.h"
 #include "grid/resources/metadata_parent.h"
 #include "services/process/process_callbacks.h"
+#include "services/errors/diagnostics.h"
+#include <stdio.h>
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
@@ -388,7 +391,13 @@ static int challenge_complete(struct ssx3_wscript_process *p,struct ssx3_wscript
   node->completion_stage=6;
  }
  if(node->completion_stage==6){e=challenge_exit_programs(p,node);if(e)goto fail;node->completion_stage=7;}
- if(node->completion_stage==7){ssx3_wscript_mission_move_standby(p,node,1);node->completion_stage=8;}
+ if(node->completion_stage==7){
+  ssx3_wscript_mission_move_standby(p,node,1);
+  if(g->players->trace_race)fprintf(stderr,"RACE_REWARD tick=%u id=%d amount=%d next=%d\n",
+   g->players->tick,node->definition.source_kind,node->completion_amount,node->completion_next);
+  if(node->completion_amount)ssx3_autosave_rider_reward(g,p->selected_player);
+  node->completion_stage=8;
+ }
  if(node->completion_stage==8){e=ssx3_native_replay_reset_challenge_recording(g);if(e)goto fail;node->completion_stage=9;}
  if(node->completion_stage==9){e=ssx3_native_replay_start_recording(g->replay);if(e)goto fail;node->completion_stage=10;}
  if(node->completion_stage==10){e=ssx3_sound_challenge_complete(process->frontend->audio->owner,p);if(e)goto fail;node->completion_stage=0;node->completion_section=node->completion_record=0;return 0;}
@@ -396,6 +405,7 @@ static int challenge_complete(struct ssx3_wscript_process *p,struct ssx3_wscript
 fail:
  if(e==EBUSY&&node->completion_stage==10){struct ssx3_native_sound_context *sound=process->frontend->audio->owner;
   if(sound->challenge_sound.stage&&!sound->challenge_sound.error)return EBUSY;}
+ ssx3_diagnostic("challenge completion id=%d stage=%u error=%d",node->definition.source_kind,node->completion_stage,e);
  node->completion_error=e;return e;
 }
 int ssx3_wscript_challenge_complete_resume(struct ssx3_wscript_process *p,struct ssx3_wscript_mission_node *node)
@@ -412,6 +422,11 @@ int ssx3_wscript_mission_next(struct ssx3_wscript_process *p,int32_t id)
  struct ssx3_wscript_mission_child *child=&node->definition.children[node->current_child];int e=0;
  if(child->state!=3){child->state=3;e=ssx3_wscript_execute_child_program(p,child,&child->handlers[2]);}
  if(e)return e;int32_t next=node->current_child+1;
+ if(node->is_challenge&&p->actor_services&&p->actor_services->process){
+  struct ssx3_native_gameplay_state *g=p->actor_services->process->gameplay;
+  if(g&&g->players&&g->players->trace_race)fprintf(stderr,"RACE_OBJECTIVE tick=%u id=%d completed=%d total=%zu\n",
+   g->players->tick,node->definition.source_kind,next,node->definition.child_count);
+ }
  if((size_t)next<node->definition.child_count){node->current_child=next;child=&node->definition.children[next];
   if(child->state!=1){child->state=1;return ssx3_wscript_execute_child_program(p,child,&child->handlers[0]);}return 0;}
  return node->is_challenge?challenge_complete(p,node):stop_mission(p,node);

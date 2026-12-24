@@ -160,3 +160,27 @@ B at the initial prompt also returned to riding. After another acceptance,
 **Pause → Quit Challenge** returned to the course and the marker offered
 the challenge again. Recording resumed after each choice. The ride trace
 includes prompts, choices and recording restarts. The crash report identifies failed mission transitions.
+
+The Xbox game credits a challenge once per rider. The first win updates
+the rider's challenge record and can unlock a successor. Free ride can
+continue without a standings screen, so the port used to leave both the
+win and any collectibles earned on the way down in memory until another
+save. [Challenge completion](../../../src/game/scripts/world/missions.c)
+and [registered pickups](../../../src/game/scripts/world/actor_dispatch.c)
+now request a [career autosave](Save%20and%20playback%20fixes.md#career-autosave-and-manual-slots)
+after applying their rewards. This respects the player's autosave setting.
+
+All 88 challenge definitions matched the Xbox catalog. On Linux at
+90 Hz, Zoe cleared all three objectives at the first Ruthless marker.
+The checkpoint included the completion and the balance rose from 49,504
+to 53,504. After a restart and reload, she cleared it again for zero
+additional cash. Replay recording restarted on the next tick both times.
+Four collectibles on the same descent each added 1,000. The saved
+balance reached 57,504 with all four pickup bits and the win intact.
+
+The Xbox catalog has 28 standalone challenges and 20 chains of three.
+The initial marker flags match the chain heads and every successor
+stays on the same course. The 22 collectible lists contain 425 unique
+pickups across the three peaks. The totals match the highest award
+requirements. These checks cover the data. The first Ruthless challenge
+has no successor, so it cannot verify a chained unlock.

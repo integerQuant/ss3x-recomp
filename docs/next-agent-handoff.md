@@ -9,9 +9,10 @@ saves, installed title, recovery archives and unrelated sky notes. Local commits
 
 ## Career race
 
-[Green challenges and riding mist](knowledge/behavior/Career%20race%20transitions.md#green-challenge-markers)
-were checked on Ruthless at 90 Hz on Linux. Next verify a challenge reward after
-reloading a save, then check the later markers and 60 Hz under T7f5e.
+[Ruthless rewards](knowledge/behavior/Career%20race%20transitions.md#green-challenge-markers)
+survived reload and a repeat win at 90 Hz on Linux. The first marker has no
+successor. Next check the middle marker's three challenges and reload
+between unlocks, then check the lower marker at 90 Hz under T7f5f.
 
 On Linux, [post-Metro-City travel, Happiness and timed Peak 1 Race](knowledge/behavior/Career%20race%20transitions.md)
 passed with earned medals. Next check a live course crossing with an
