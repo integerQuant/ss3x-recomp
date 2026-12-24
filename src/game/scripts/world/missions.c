@@ -389,7 +389,7 @@ static int challenge_complete(struct ssx3_wscript_process *p,struct ssx3_wscript
  }
  if(node->completion_stage==6){e=challenge_exit_programs(p,node);if(e)goto fail;node->completion_stage=7;}
  if(node->completion_stage==7){ssx3_wscript_mission_move_standby(p,node,1);node->completion_stage=8;}
- if(node->completion_stage==8){e=ssx3_native_replay_reset_recording(g->replay,g->players->human_count);if(e)goto fail;node->completion_stage=9;}
+ if(node->completion_stage==8){e=ssx3_native_replay_reset_challenge_recording(g);if(e)goto fail;node->completion_stage=9;}
  if(node->completion_stage==9){e=ssx3_native_replay_start_recording(g->replay);if(e)goto fail;node->completion_stage=10;}
  if(node->completion_stage==10){e=ssx3_sound_challenge_complete(process->frontend->audio->owner,p);if(e)goto fail;node->completion_stage=0;node->completion_section=node->completion_record=0;return 0;}
  return EINVAL;
@@ -517,7 +517,7 @@ int ssx3_wscript_challenge_playback_request(struct ssx3_wscript_process *p,int p
  if(p->playback_request.stage==1){e=ssx3_native_gameplay_course_input_stop_mode(g);
   if(e){if(e==EBUSY&&ssx3_native_gameplay_course_input_operation_pending(g))return 0;goto failed;}p->playback_request.stage=2;}
  if(p->playback_request.stage==2){
-  e=preview?ssx3_native_replay_reset_recording(g->replay,g->players->human_count):ssx3_native_gameplay_course_input_stop_recording(g);
+  e=preview?ssx3_native_replay_reset_challenge_recording(g):ssx3_native_gameplay_course_input_stop_recording(g);
   if(e)goto failed;p->playback_request.stage=3;
  }
  if(p->playback_request.stage==3){

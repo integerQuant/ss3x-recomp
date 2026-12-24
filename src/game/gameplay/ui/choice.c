@@ -391,7 +391,7 @@ static int choice_quit_challenge(struct choice_context *s)
  if(s->action_stage==1002){g->process->hud.screen_selection=3;s->action_stage=1003;}
  if(s->action_stage==1003){e=ssx3_native_gameplay_course_input_stop_mode(g);if(e)return e;s->action_stage=1004;}
  if(s->action_stage==1004){e=ssx3_native_gameplay_course_input_stop_recording(g);if(e)return e;s->action_stage=1005;}
- if(s->action_stage==1005){e=ssx3_native_replay_reset_recording(g->replay,g->players->human_count);if(e)return e;s->action_stage=1006;}
+ if(s->action_stage==1005){e=ssx3_native_replay_reset_challenge_recording(g);if(e)return e;s->action_stage=1006;}
  if(s->action_stage==1006){e=ssx3_native_replay_start_recording(g->replay);if(e)return e;s->action_stage=1007;}
  if(s->action_stage==1007){int32_t index=p->selected_player;if(index<0||index>=g->players->player_count||index>=6||!g->players->players[index])return ERANGE;
   struct ssx3_player_reset_services reset;e=ssx3_player_manager_course_reset_inputs(g->players,&reset);if(e)return e;

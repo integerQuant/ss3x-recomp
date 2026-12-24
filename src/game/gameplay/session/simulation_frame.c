@@ -326,7 +326,10 @@ static int ssx3_gameplay_simulation_frame_run(struct ssx3_native_gameplay_state 
  if(g->simulation_frame.stage==15){SIMULATION_TIMING(15);if(!(g->process->camera.frame_flags&4u)){e=simulation_effect(g,3);if(e)return simulation_error(g,e);}g->simulation_frame.stage=16;}
  if(g->simulation_frame.stage==16){SIMULATION_TIMING(16);e=ssx3_wscript_process_frame(script,&g->world->parent.grid.world);
   if(e){if((e==EBUSY||e==EAGAIN)&&!script->frame_transition_error&&!script->mission_frame.error&&
-    (script->frame_transition_stage||ssx3_native_gameplay_course_input_operation_pending(g)||script->vm_continuation||(script->frame_transition==4&&script->challenge_failure.stage&&!script->challenge_failure.error)))return e;return simulation_error(g,e);}g->simulation_frame.stage=17;}
+    (script->frame_transition_stage||ssx3_native_gameplay_course_input_operation_pending(g)||script->vm_continuation||(script->frame_transition==4&&script->challenge_failure.stage&&!script->challenge_failure.error)))return e;
+   ssx3_diagnostic("mission error=%d id=%d transition=%d/%u subject=%d stage=%u replay=%d",e,script->mission_selector,
+    script->frame_transition,(unsigned)script->frame_transition_stage,script->frame_transition_subject,(unsigned)script->mission_frame.stage,g->replay->state);
+   return simulation_error(g,e);}g->simulation_frame.stage=17;}
  if(g->simulation_frame.stage==17){SIMULATION_TIMING(17);if(!g->crowd2d)return simulation_error(g,ENODATA);e=ssx3_grid_crowd2d_frame(g->crowd2d);if(e)return simulation_error(g,e);g->simulation_frame.stage=18;}
  if(g->simulation_frame.stage==18){SIMULATION_TIMING(18);if(!g->crowd3d)return simulation_error(g,ENODATA);e=ssx3_grid_crowd3d_frame(g->crowd3d);if(e)return simulation_error(g,e);g->simulation_frame.stage=19;}
  if(g->simulation_frame.stage==19){SIMULATION_TIMING(19);if(!g->effect_groups)return simulation_error(g,ENODATA);e=ssx3_grid_effect_groups_frame(g->effect_groups,g->process);if(e)return simulation_error(g,e);

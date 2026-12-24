@@ -11,5 +11,6 @@ int ssx3_gameplay_snowfall_close(struct ssx3_native_gameplay_state *);
 int ssx3_gameplay_snowfall_snapshot_restore(struct ssx3_native_gameplay_state *);
 /* 14A940 requires the live weather/view frame producer. */
 int ssx3_gameplay_snowfall_update(struct ssx3_native_gameplay_state *);
+void ssx3_snowfall_wrap_origin(float [4],float);
 void ssx3_snowfall_view_origin(const float [4],const float [4],float,float [4]);
 #endif

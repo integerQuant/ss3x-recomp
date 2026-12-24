@@ -117,3 +117,46 @@ At 90 Hz, Zoe finished in **12:31** against **13:20**, collected $10,000
 and received the race goal. All four checkmarks survived closing the game
 and loading the autosave. The successful crossing into Metro-City fell
 between checkpoints. A live crossing at the exact overlap remains open.
+
+## Peak 2 wind and mist
+
+The Xbox weather update wraps each coordinate within the moving volume
+and writes it back to the same axis. The port exchanged the horizontal
+and vertical offsets after each update. That made the layers jump back
+and forth during the ride. The simulation and camera now share the
+[same wrap operation](../../../src/game/gameplay/world/snowfall.c).
+The sheet count, drift, gravity and opacity are unchanged.
+
+A 240-update motion check covers both wrap directions. In a 90 Hz Linux
+ride on Ruthless after the opening sequence, both mist layers were active.
+Across 326 sampled pairs of consecutive updates, the largest displacement
+was 70.3 units in the 2,000-unit volume, accounting for wrap. This checks
+movement of the layers. It does not measure final pixel brightness.
+
+## Green challenge markers
+
+On Ruthless, the first green marker offered a challenge, then accepting
+it stopped the game during mission selection. At the end of the intro
+the port cleared the missions and ran the scripts that show the markers.
+It had skipped the Xbox step that builds the underlying challenges again.
+
+[Course entry](../../../src/game/gameplay/states/state_two.c) now calls
+the same [challenge setup](../../../src/game/gameplay/course/wscript_course_reset.c)
+as a restart. In single-player free ride this loads each active section's
+missions and prepares course input before running the marker scripts.
+Leaving during setup releases the unfinished work.
+
+A separate 90 Hz problem affected restarting Replay while riding. The
+scheduler rejected the two startup states. Resetting during an unfinished
+checkpoint could also leave a challenge waiting for the previous recording.
+[Replay](../../../src/game/replay/replay_owner.c) now verifies which inputs
+belong to the old checkpoint before cancelling it. The [scheduler](../../../src/game/gameplay/session/schedule.c)
+starts the new recording after the previous update finishes.
+
+On Linux at 90 Hz, accepting the same challenge put the rider at its
+authored start. The first failure offered a retry. After retrying, B at
+the next failure returned to free ride. Transport back to Ruthless and
+B at the initial prompt also returned to riding. After another acceptance,
+**Pause → Quit Challenge** returned to the course and the marker offered
+the challenge again. Recording resumed after each choice. The ride trace
+includes prompts, choices and recording restarts. The crash report identifies failed mission transitions.

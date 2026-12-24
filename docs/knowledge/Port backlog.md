@@ -28,6 +28,7 @@ full event loop. Follow the complete native contract when that happens.
 - [ ] D15 — **Partial.** Settings and profiles share the [save space check](behavior/Save%20and%20playback%20fixes.md#save-space-and-free-more-blocks). Qualify failed backup rotation, cancellation and retry on disposable slots. See R6c and E6b in the [checklist](Work%20checklist.md).
 - [ ] D16 — **Partial.** Trace [Snow Jam failures](Implementation%20gaps.md#snow-jam-failures) under T7k and T7k2. Identify a nonzero Xbox [high-pass cutoff](behavior/Save%20and%20playback%20fixes.md#software-voice-high-pass-filter) and check speech selection during playback. Check [State 8](Implementation%20gaps.md#audio-and-course-transitions) if a separate request path appears. Establish whether a [station load](Implementation%20gaps.md#shipped-world-records) retains a points challenge selection.
 - [ ] D17 — Qualify [extended Replay loading](behavior/Save%20and%20playback%20fixes.md#extended-replay-validation) and [timed publication](replay/File%20publication%20and%20playback.md#timed-file-publication) through rejection and retry, including a busy device and a failed capture. See R6d and PC12u in the [checklist](Work%20checklist.md).
+- [ ] D18 — Follow [green challenges](behavior/Career%20race%20transitions.md#green-challenge-markers) through completion, a saved reward and the next unlock. Check the later Ruthless markers and a 60 Hz ride under T7f5e.
 
 Concrete defects stay in the relevant system note. Keep raw source analysis,
 receipt filenames and machine paths in ignored local context.

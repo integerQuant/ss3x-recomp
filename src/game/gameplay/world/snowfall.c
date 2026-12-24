@@ -99,11 +99,15 @@ static int rain_points(struct ssx3_renderer *r,struct ssx3_command_banks *banks,
  }
  (void)sequence;return 0;
 }
+void ssx3_snowfall_wrap_origin(float origin[4],float distance)
+{
+ for(unsigned i=0;i<3;i++)origin[i]=snowfall_wrap(origin[i],distance);
+ origin[3]=1.0f;
+}
 void ssx3_snowfall_view_origin(const float base[4],const float delta[4],float distance,float out[4])
 {
- float origin[4];_mm_storeu_ps(origin,_mm_sub_ps(_mm_loadu_ps(base),_mm_loadu_ps(delta)));
- for(unsigned i=0;i<3;i++)out[i]=snowfall_wrap(origin[i],distance);
- out[3]=1.0f;
+ _mm_storeu_ps(out,_mm_sub_ps(_mm_loadu_ps(base),_mm_loadu_ps(delta)));
+ ssx3_snowfall_wrap_origin(out,distance);
 }
 static int draw(struct ssx3_game_effect_node *node,const struct ssx3_game_effect_draw_context *context)
 {
@@ -292,9 +296,8 @@ static int snowfall_child_frame(struct snowfall_child *c,const float w[16],struc
  v=_mm_add_ps(_mm_loadu_ps(c->origin),_mm_mul_ps(v,_mm_set1_ps(step)));
  float gravity=ssx3_native_pc24_store_extended(ssx3_native_pc24_mul_extended(ssx3_native_pc24_mul_pair_extended(w[7],c->fall),step));
  v=_mm_add_ps(v,_mm_mul_ps(_mm_loadu_ps(world->unit_axes[2]),_mm_set1_ps(gravity)));
- float position[4];_mm_storeu_ps(position,v);
- float x=snowfall_wrap(position[0],c->distance),y=snowfall_wrap(position[1],c->distance),z=snowfall_wrap(position[2],c->distance);
- c->origin[0]=z;c->origin[1]=y;c->origin[2]=x;c->origin[3]=1.0f;return 0;
+ _mm_storeu_ps(c->origin,v);
+ ssx3_snowfall_wrap_origin(c->origin,c->distance);return 0;
 }
 int ssx3_gameplay_snowfall_update(struct ssx3_native_gameplay_state *g)
 {
@@ -322,6 +325,9 @@ int ssx3_gameplay_snowfall_update(struct ssx3_native_gameplay_state *g)
  }
  for(unsigned i=0;i<12;i++){struct snowfall_child *child=g->snowfall->children[i];if(child){
   int e=snowfall_child_frame(child,values[child->view],g);if(e)return e;
+  if(g->players&&g->players->trace_race&&child->kind==1&&child->field_08>0&&g->players->tick%120<4)
+   fprintf(stderr,"RACE_WIND tick=%u layer=%u count=%d size=%.2f origin=%.3f,%.3f,%.3f\n",
+    g->players->tick,i,child->field_08,child->distance,child->origin[0],child->origin[1],child->origin[2]);
  }}
  return 0;
 }

@@ -189,7 +189,7 @@ static int course_restart_body(struct ssx3_native_gameplay_state *g)
  if(g->course_restart.stage==19){int done=0;e=course_restart_wscript_continue(g,2,&done);if(done)g->course_restart.stage=20;if(e)return e;if(!done)return EBUSY;}
  if(g->course_restart.stage==20){e=ssx3_native_gameplay_course_input_reset(g);if(e)return e;g->course_restart.stage=21;}
  if(g->course_restart.stage==21){int present=0;e=ssx3_game_services_kind_access(g->process->frontend->services,0,&present);if(e)return e;if(!present)return ENODATA;g->course_restart.stage=22;}
- if(g->course_restart.stage==22){if(g->process->game_mode.selection.category==4&&g->players->human_count==1){e=ssx3_wscript_course_enter_challenges_owned(script,g,&g->course_restart);if(e)return e;}g->course_restart.stage=23;}
+ if(g->course_restart.stage==22){e=ssx3_wscript_course_enter_challenges_owned(script,g,&g->course_restart);if(e)return e;g->course_restart.stage=23;}
  if(g->course_restart.stage==23){e=ssx3_wscript_course_restart_programs_owned(script,&g->course_restart);if(e)return e;g->course_restart.stage=24;}
  if(g->course_restart.stage==24){e=ssx3_wscript_course_finish_exit_owned(script,&g->course_restart);if(e)return e;g->course_restart.script_reset_owned=0;g->course_restart.stage=25;}
  if(g->course_restart.stage==25){struct ssx3_native_game_audio *a=g->process->frontend->audio;

@@ -419,7 +419,7 @@ done:
  if(replay.constructed&&ssx3_native_replay_close(&replay))ok=0;
  return ok;
 }
-static int connected_course_recording(struct ssx3_native_replay *r,uint64_t generation)
+static int connected_course_recording(struct ssx3_native_replay *r,uint64_t generation,unsigned challenge)
 {
  struct ssx3_native_gameplay_state *g=calloc(1,sizeof *g);
  struct ssx3_player_manager *m=calloc(1,sizeof *m);
@@ -442,9 +442,25 @@ static int connected_course_recording(struct ssx3_native_replay *r,uint64_t gene
  ++m->tick;
  if(ssx3_native_replay_reset_course_recording(g)!=ESTALE||r->recording_pending!=pending)goto done;
  --m->tick;
- if(ssx3_native_replay_reset_course_recording(g)||r->recording_pending||r->events||
-    r->physical_inputs.count||r->physical_generation||r->state!=10||r->frames.available.count!=10||
-    m->physics_steps!=g->schedule.committed||m->physics_since_legacy!=2)goto done;
+ if(challenge){
+  g->state_service.current=4;g->state_service.course_entry_stage=0;
+  if(challenge==2){
+   if(ssx3_native_replay_frame(r,g)||!g->schedule.checkpoint_due||!g->schedule.recording_row)goto done;
+   ++m->tick;m->physics_since_legacy=0;
+   if(ssx3_native_replay_record_advance(g))goto done;
+   g->schedule.suffix_complete=1;
+  }
+  if(ssx3_native_replay_reset_challenge_recording(g)||g->schedule.checkpoint_due)goto done;
+ }else if(ssx3_native_replay_reset_course_recording(g))goto done;
+ if(r->recording_pending||r->events||r->physical_inputs.count||r->physical_generation||
+    r->state!=10||r->frames.available.count!=10||m->physics_steps!=g->schedule.committed||
+    m->physics_since_legacy!=(challenge==2?0u:2u))goto done;
+ if(challenge){
+  if(ssx3_native_replay_start_recording(r)||r->state!=11||ssx3_native_replay_frame_admit90(r)||
+     ssx3_native_replay_frame(r,g)||r->state!=12||ssx3_native_replay_frame_admit90(r)||
+     ssx3_native_replay_frame(r,g)||r->state!=12||ssx3_native_replay_record_entry(r,1,1)||
+     ssx3_native_replay_reset_recording(r,1))goto done;
+ }
  ok=1;
 done:
  free(a);free(m);free(g);return ok;
@@ -529,14 +545,17 @@ int ssx3_test_replay_input_origin(void)
     ssx3_replay_timing_record_input(stream,0,&live)||ssx3_replay_timing_commit(stream)||stream->count!=2)goto done;
  if(ssx3_native_replay_frame_abort(&replay)||replay.recording_pending||replay.events||stream->count||
     replay.frames.available.count!=10||replay.frames.recorded.count||ssx3_native_replay_reset_recording(&replay,1))goto done;
- if(ssx3_native_replay_start_recording(&replay)||ssx3_native_replay_frame(&replay,NULL)||
-    ssx3_native_replay_record_entry(&replay,1,1))goto done;
  --first.step;--first.world_step;
- for(unsigned i=0;i<2;i++,first.step++,first.world_step++){
-  if(ssx3_replay_timing_begin(stream,&first)||ssx3_native_replay_record_begin(&replay,3)||
-     ssx3_replay_timing_record_input(stream,0,&live)||ssx3_replay_timing_commit(stream))goto done;
+ for(unsigned action=0;action<3;action++){
+  if(ssx3_native_replay_start_recording(&replay)||ssx3_native_replay_frame(&replay,NULL)||
+     ssx3_native_replay_record_entry(&replay,1,1))goto done;
+  struct ssx3_replay_timing_step step=first;
+  for(unsigned i=0;i<2;i++,step.step++,step.world_step++){
+   if(ssx3_replay_timing_begin(stream,&step)||ssx3_native_replay_record_begin(&replay,3)||
+      ssx3_replay_timing_record_input(stream,0,&live)||ssx3_replay_timing_commit(stream))goto done;
+  }
+  if(ssx3_native_replay_reset_recording(&replay,1)!=EBUSY||!connected_course_recording(&replay,3,action))goto done;
  }
- if(ssx3_native_replay_reset_recording(&replay,1)!=EBUSY||!connected_course_recording(&replay,3))goto done;
  ok=1;
 done:
  ssx3_replay_timing_cancel(&replay.physical_inputs);

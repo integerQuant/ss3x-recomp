@@ -7,6 +7,7 @@ still requires investigation before removing its guard.
 
 ## Corrections by subject
 
+- [Green challenge markers](behavior/Career%20race%20transitions.md#green-challenge-markers) and [Peak 2 wind and mist](behavior/Career%20race%20transitions.md#peak-2-wind-and-mist)
 - [Rival invitations and inbox corrections](behavior/Course%20entry%20and%20rider%20timing.md#rival-invitations-and-the-inbox)
 - [Widescreen Message Center](presentation/HUD%20and%20frontend.md#message-center)
 - [Career visits, return stations and trophy ownership](behavior/Course%20entry%20and%20rider%20timing.md#career-visits-and-return-stations) and [local crash reports](behavior/Course%20entry%20and%20rider%20timing.md#local-crash-reports)

@@ -1,3 +1,4 @@
+#include "player/manager/manager.h"
 #include "scripts/world/process.h"
 #include "scripts/world/missions.h"
 #include "scripts/world/vm.h"
@@ -227,6 +228,8 @@ int ssx3_wscript_course_destroy_missions(struct ssx3_wscript_process *p)
 static int course_enter_challenges(struct ssx3_wscript_process *p,struct ssx3_native_gameplay_state *g)
 {
  if(!p||!g||!g->process||!g->process->frontend||!p->map_process||!p->map_process->parent)return EINVAL;
+ if(!g->players)return ENODATA;
+ if(g->process->game_mode.selection.category!=4||g->players->human_count!=1)return p->challenge_enter_stage?EBUSY:0;
  if(p->challenge_enter_error)return p->challenge_enter_error;int e=0;
  struct ssx3_grid_metadata_parent *metadata=&p->map_process->parent->metadata;
  if(!metadata->slots||metadata->count>50)return ENODATA;

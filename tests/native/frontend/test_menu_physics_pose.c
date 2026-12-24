@@ -214,6 +214,14 @@ static int snowfall_sampling(void)
 {
  float base[4]={1,-1,3,1},original[4],a[4],b[4];
  const float first[4]={-2,2,3,0},second[4]={5,-5,0,0},crossing[4]={-6,6,1,0};
+ float wind[4]={750,-500,-125,0};
+ for(unsigned i=0;i<240;i++){
+  wind[0]+=5.0f;wind[1]-=3.0f;wind[2]-=1.5f;
+  ssx3_snowfall_wrap_origin(wind,2000.0f);
+  float x=750.0f+5.0f*(i+1),y=-500.0f-3.0f*(i+1);
+  if(fabsf(wind[0]-(x>1000.0f?x-2000.0f:x))>0.001f||fabsf(wind[1]-(y< -1000.0f?y+2000.0f:y))>0.001f||
+     wind[2]!=-125.0f-1.5f*(i+1)||wind[3]!=1.0f)return 0;
+ }
  memcpy(original,base,sizeof base);
  ssx3_snowfall_view_origin(base,first,8,a);
  if(a[0]!=3||a[1]!=-3||a[2]!=0||a[3]!=1)return 0;

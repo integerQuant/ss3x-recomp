@@ -429,6 +429,13 @@ int ssx3_gameplay_schedule_input_end(struct ssx3_native_gameplay_state *g,int al
  }
  if(s->suffix_complete){
   release_recording_inputs(s);s->recording_row=0;s->recording_steps=0;
+  if(!o&&g->replay&&g->replay->state==12){
+   if(s->finishing||g->players->physics_since_legacy||g->players->domain_timing.owner!=s||
+      g->players->domain_timing.prepared||g->players->domain_timing.packet_owner)return failed(g,ESTALE);
+   e=ssx3_native_replay_record_entry(g->replay,g->players->human_count,1);
+   if(g->players->trace_race)fprintf(stderr,"RACE_RECORDING tick=%u physics=90 state=%d error=%d\n",g->players->tick,g->replay->state,e);
+   if(e)return failed(g,e);
+  }
  }
  if(!allow||s->suspended){e=ssx3_player_domain_timing_sync(g->players,s,s->input_end);
   if(e)return !g->players->domain_timing.input_terminal&&(e==EAGAIN||e==EBUSY)?e:failed(g,e);}
