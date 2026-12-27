@@ -12,6 +12,15 @@ lock, prior-tail, present, capture, clear/fog, sort, early-current, flush, textu
 reap and unlock costs. Default play leaves tracing disabled; no waits, clocks,
 GPU completion or game arithmetic are substituted.
 
+[Player pickup markers](../../../src/game/player/state/lifecycle.c) use
+`NATIVE_BOOST_PICKUP` for each speed or trick award. Match the monotonic
+start time to the surrounding `NATIVE_SIM_STEP` and `NATIVE_PRESENT_TIMING`
+records. Check the rider index before attributing an award to the human.
+`remaining_bits` holds the updated duration as raw float bits. Cue and
+speech durations cover the synchronous requests, excluding later mixing.
+Check successive `NATIVE_RIDER_SAMPLE` steps and fractions within one
+epoch to distinguish uneven movement from a late present.
+
 [Source present markers](../../../src/game/rendering/startup/graphics_owner.c) copy
 only actual completed publication/ACK receipts. [Vulkan API markers](../../../src/runtime/vulkan/present.c)
 surround actual queue-present attempts, retaining success/suboptimal acceptance

@@ -7,6 +7,7 @@ still requires investigation before removing its guard.
 
 ## Corrections by subject
 
+- [Boost pickups and uneven rider motion](behavior/Course%20entry%20and%20rider%20timing.md#boost-pickups)
 - [Green challenge markers](behavior/Career%20race%20transitions.md#green-challenge-markers) and [Peak 2 wind and mist](behavior/Career%20race%20transitions.md#peak-2-wind-and-mist)
 - [Rival invitations and inbox corrections](behavior/Course%20entry%20and%20rider%20timing.md#rival-invitations-and-the-inbox)
 - [Widescreen Message Center](presentation/HUD%20and%20frontend.md#message-center)

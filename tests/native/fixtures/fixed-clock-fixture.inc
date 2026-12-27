@@ -98,6 +98,19 @@ static void fc_presentation(void)
 {
  const uint32_t rates[]={30,60,90,120,144,165,180,240,300,400};
  const uint64_t origin=123456789,second=1000000000;
+ {
+  struct ssx3_native_present_time frame={.slot=120,.step=90,.elapsed_ns=1006000000};
+  FC_CHECK(ssx3_native_present_sample_ns(&frame,120,1000000001,90,120)==1008333334);
+  frame.elapsed_ns=1010000000;frame.slot=121;
+  FC_CHECK(ssx3_native_present_sample_ns(&frame,120,1005000000,90,120)==1013333333);
+  frame.elapsed_ns=1012000000;frame.step=91;
+  FC_CHECK(ssx3_native_present_sample_ns(&frame,120,1002000000,90,120)==1011111112);
+  frame.elapsed_ns=1017000000;frame.slot=122;
+  FC_CHECK(ssx3_native_present_sample_ns(&frame,120,1006000000,90,120)==1014333333);
+  FC_CHECK(ssx3_native_present_sample_ns(&frame,120,1001000000,90,120)==1012833334);
+  FC_CHECK(ssx3_native_present_sample_ns(&frame,119,999000000,90,120)==frame.elapsed_ns);
+  FC_CHECK(ssx3_native_present_sample_ns(&frame,122,0,90,120)==frame.elapsed_ns);
+ }
  struct ssx3_native_fixed_clock anchored={0};
  FC_CHECK(!ssx3_native_fixed_clock_from_step(&anchored,origin+16666667,1,60));
  FC_CHECK(anchored.origin_ns==origin&&anchored.completed==1&&anchored.numerator==60);

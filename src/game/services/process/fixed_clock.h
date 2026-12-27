@@ -36,6 +36,7 @@ struct ssx3_native_present_time {
  uint64_t slot,next_ns,step,elapsed_ns;
  float alpha;
 };
+uint64_t ssx3_native_present_sample_ns(const struct ssx3_native_present_time *,uint64_t,uint64_t,uint32_t,uint32_t);
 int ssx3_native_fixed_clock_from_step(struct ssx3_native_fixed_clock *,uint64_t,uint64_t,uint32_t);
 int ssx3_native_fixed_clock_present_step(struct ssx3_native_fixed_clock *,uint64_t,uint64_t,uint64_t,uint32_t,int *);
 int ssx3_native_fixed_clock_frame(const struct ssx3_native_fixed_clock *,uint64_t,uint32_t,uint32_t,int,unsigned,struct ssx3_native_present_time *);

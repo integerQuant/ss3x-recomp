@@ -34,6 +34,14 @@ downloaded files against v0.3.4. Use a release tag when packaging.
 
 ## Rendering performance
 
+[Snow Jam boost timing](knowledge/behavior/Course%20entry%20and%20rider%20timing.md#boost-pickups)
+showed uneven motion before a speed award at 90 Hz. A longer freeze remains
+unconfirmed. For T7f5h establish the course, pickup type and frame cap
+before another run. Use the [pickup markers](knowledge/presentation/Frame%20time%20analysis.md#frame-time-series-capture)
+to compare first and repeat contacts. For PF1j, check the selected
+algorithm and separate chase targets during opponent recovery. Four
+player resets coincided with the largest remaining motion errors.
+
 The [lighting modernization](knowledge/presentation/Lighting%20modernization.md)
 Stages 1–3 (SD49–SD51) are implemented and measured on Linux Snow Jam.
 `SSX3_LIGHTING_MODE=beam_depth` cut Snow Jam gate `frag=21` GPU time by 71.9%

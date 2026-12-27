@@ -783,16 +783,9 @@ static uint64_t rider_sample_time(const struct ssx3_player_effect_history *last,
   __uint128_t aligned=((__uint128_t)time->step*1000000000u+89u)/90u;
   if(aligned<=actual)return (uint64_t)aligned;
  }
- if(!last||!last->sample_ns||last->owner!=owner||last->epoch!=epoch||last->numerator!=rate||
-    denominator!=1||last->denominator!=1||rate<physics||!physics||last->slot>=time->slot||
-    time->slot-last->slot!=1||actual<=last->sample_ns)return actual;
- uint64_t period=(UINT64_C(1000000000)+rate/2u)/rate;
- if(!period||last->sample_ns>UINT64_MAX-period)return actual;
- uint64_t target=last->sample_ns+period;
- if((target>actual?target-actual:actual-target)>period/4)return actual;
- if((__uint128_t)target*physics/1000000000u!=time->step||
-    (__uint128_t)target*rate/1000000000u!=time->slot)return actual;
- return target;
+ if(!last||last->owner!=owner||last->epoch!=epoch||last->numerator!=rate||
+    denominator!=1||last->denominator!=1)return actual;
+ return ssx3_native_present_sample_ns(time,last->slot,last->sample_ns,physics,rate);
 }
 int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32_t numerator,uint32_t denominator,int source,
  struct ssx3_player_presentation **out,uint64_t *wake)
@@ -843,7 +836,8 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
  if(!count)return ENODATA;
  for(int32_t i=0;i<count;i++)if(roster[i]->effect_owner_active)return defer_sample(g,source,deadline,wake,"script",i);
  struct ssx3_game_view_presentation_time sample;
- uint64_t sample_ns=s->uncapped?time.elapsed_ns:rider_sample_time(last,&time,generation,epoch,s->physics_hz,numerator,denominator);
+ int rejoining=s->physics_hz==90&&numerator>90&&s->live_step&&time.step>s->live_step&&time.step-s->live_step<=2;
+ uint64_t sample_ns=s->uncapped||rejoining?time.elapsed_ns:rider_sample_time(last,&time,generation,epoch,s->physics_hz,numerator,denominator);
  e=ssx3_game_view_history_frame_rate(&s->cameras,sample_ns,source,s->physics_hz,time.step,
   s->live_step,s->live_camera_ns,&sample);
  if(e==EAGAIN)return defer_sample(g,source,s->cameras.count<2?deadline:0,wake,"camera",-1);

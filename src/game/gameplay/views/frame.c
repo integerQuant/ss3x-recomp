@@ -210,7 +210,8 @@ static int history_sample(const struct ssx3_game_view_history *history,uint64_t 
  time-=delay;
  __uint128_t latest=(__uint128_t)history->elapsed[history->count-1]*rate;
  if(time>latest){
-  if(!source&&time-latest>second)return EAGAIN;
+  uint64_t tolerance=rate==90?rate:second;
+  if(!source&&time-latest>tolerance)return EAGAIN;
   time=latest;
  }
  unsigned i=1;

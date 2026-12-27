@@ -441,6 +441,23 @@ static int sampled_views(void)
  if(ssx3_game_view_history_frame(&history,10022222223ULL,0,901,0,0,&sample)||
     sample.step!=900||sample.alpha!=0||sample.source_ns!=10000000000ULL)return 0;
  if(ssx3_game_view_history_frame(&history,10033333334ULL,0,902,0,0,&sample)!=EAGAIN)return 0;
+ {
+  struct ssx3_game_view_history pending=history;
+  struct ssx3_game_view_snapshot next=views;
+  uint64_t elapsed=10027777778ULL;
+  if(ssx3_game_view_history_frame(&pending,elapsed,0,902,0,0,&sample)!=EAGAIN)return 0;
+  for(unsigned i=0;i<2;i++){
+   next.camera[i].position[0]+=4;
+   ssx3_native_game_camera_update_view(&next.camera[i],basis);
+  }
+  if(ssx3_game_view_history_publish_step(&pending,&next,902,90,basis)||
+     ssx3_game_view_history_frame(&pending,elapsed,1,902,0,0,&sample)||
+     sample.step!=900||fabsf(sample.alpha-0.5f)>1e-6f||
+     fabsf(sample.views.camera[1].position[0]-1811)>0.0002f)return 0;
+  if(ssx3_game_view_history_frame(&pending,10036111111ULL,0,902,0,0,&sample)||
+     sample.step!=901||fabsf(sample.alpha-0.25f)>1e-6f||
+     fabsf(sample.views.camera[1].position[0]-1812.5f)>0.0002f)return 0;
+ }
  if(ssx3_game_view_history_frame(&history,10022222223ULL,1,901,0,0,&sample)||
     sample.step!=900||sample.alpha!=0||sample.source_ns!=10000000000ULL||sample.views.camera[1].position[0]!=1810)return 0;
  if(ssx3_game_view_history_frame(&history,10000000000ULL,1,900,899,0,&sample)||sample.step!=899||

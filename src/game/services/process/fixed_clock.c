@@ -179,6 +179,28 @@ int ssx3_native_fixed_clock_frame(const struct ssx3_native_fixed_clock *physics,
   .alpha=(float)((double)phase/(double)period)};
  return 0;
 }
+uint64_t ssx3_native_present_sample_ns(const struct ssx3_native_present_time *time,uint64_t last_slot,
+ uint64_t last_ns,uint32_t physics,uint32_t rate)
+{
+ uint64_t actual=time->elapsed_ns;
+ if(!physics||rate<physics||!last_ns||actual<=last_ns||time->slot<last_slot)return actual;
+ uint64_t period=(SECOND+rate/2u)/rate;
+ if(!period||last_ns>UINT64_MAX-period)return actual;
+ uint64_t target=last_ns+period;
+ uint64_t distance=target>actual?target-actual:actual-target;
+ if(physics==90&&rate>physics){
+  if(time->slot-last_slot>2||distance>=period)return actual;
+  if(distance>period/2)target=target>actual?actual+period/2:actual-period/2;
+  __uint128_t begin=((__uint128_t)time->step*SECOND+physics-1)/physics;
+  if((__uint128_t)actual*physics/SECOND!=time->step)return actual;
+  if(target<begin)return (uint64_t)begin;
+  return target;
+ }
+ if(time->slot-last_slot!=1||distance>period/4||
+    (__uint128_t)target*physics/SECOND!=time->step||
+    (__uint128_t)target*rate/SECOND!=time->slot)return actual;
+ return target;
+}
 int ssx3_native_fixed_clock_presentation(const struct ssx3_native_fixed_clock *physics,uint64_t now,
  uint32_t numerator,uint32_t denominator,struct ssx3_native_present_time *out)
 {

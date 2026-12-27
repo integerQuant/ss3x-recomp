@@ -1,4 +1,5 @@
 #include "services/errors/diagnostics.h"
+#include "platform/common/frame_profile.h"
 #include "player/state/lifecycle.h"
 #include "services/process/actor.h"
 #include "services/process/process_callbacks.h"
@@ -292,10 +293,22 @@ int ssx3_player_wscript_command(struct ssx3_player *p,struct ssx3_wscript_proces
   if(e)p->physics.input_failure=e;return e;
  }
  if(command==1||command==2){
+  struct ssx3_frame_profile_stamp start=ssx3_frame_profile_now();
   float *intensity=command==1?&p->effect_intensity_354:&p->air_stream_intensity;
   *intensity=ssx3_native_original_add_f32(value,*intensity);
   e=ssx3_player_sound_binding(p,&sound);if(!e)e=ssx3_player_metric_trick_cue(sound,p,command-1,1.0f);
+  struct ssx3_frame_profile_stamp cue=ssx3_frame_profile_now();
   if(!e)e=ssx3_player_metric_trick_speech(sound,p,command);
+  if(start.wall_ns&&life->reset_services.players){
+   struct ssx3_frame_profile_stamp end=ssx3_frame_profile_now();
+   uint32_t remaining;memcpy(&remaining,intensity,sizeof remaining);
+   ssx3_frame_profile_log("NATIVE_BOOST_PICKUP monotonic_ns=%llu tick=%u rider=%d kind=%s remaining_bits=%08x cue_ns=%llu speech_ns=%llu cpu_ns=%llu error=%d\n",
+    (unsigned long long)start.wall_ns,life->reset_services.players->tick,p->selection_index,
+    command==1?"speed":"trick",remaining,
+    (unsigned long long)ssx3_frame_profile_delta(start.wall_ns,cue.wall_ns),
+    (unsigned long long)ssx3_frame_profile_delta(cue.wall_ns,end.wall_ns),
+    (unsigned long long)ssx3_frame_profile_delta(start.cpu_ns,end.cpu_ns),e);
+  }
   if(e)p->physics.input_failure=e;return e;
  }
  if(!p->metrics)return ENODATA;
