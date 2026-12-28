@@ -48,7 +48,7 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <string.h>
-static int scene_views(struct ssx3_native_gameplay_state *g,struct ssx3_player_presentation *sample,int *admitted)
+static int scene_views(struct ssx3_native_gameplay_state *g,struct ssx3_player_presentation *sample,int *admitted,int *join_tail)
 {
  if(!g||!g->constructed||!g->process||!g->process->startup||!g->world||!g->world->render||!g->views||!g->players)return EINVAL;
  struct ssx3_renderer_process *rp=g->process->startup->renderer_process;
@@ -68,6 +68,10 @@ static int scene_views(struct ssx3_native_gameplay_state *g,struct ssx3_player_p
   if(g->world->render->deferred.draining)return EBUSY;
   int ready=ssx3_gameplay_lens_sample_begin(g,r,cameras.count);if(ready)return ready;
   *admitted=1;
+  *join_tail=g->schedule.uncapped&&g->schedule.physics_hz==90&&g->schedule.active&&!g->schedule.suspended&&
+   !g->schedule.live_step&&!g->scene_frame.interval_overlay&&!g->state_service.pending&&
+   !g->players->domain_timing.playback&&g->players->state==5&&cameras.count==1&&
+   (quality.antialiasing==SSX3_HOST_AA_OFF||quality.antialiasing==SSX3_HOST_AA_SSAA_2X);
  }else if(!ssx3_deferred_advance(&g->world->render->deferred))return EBUSY;
  r->effect_assets->particle_current_selector=r->effect_assets->selectors[selector];r->effect_assets->particle_next_selector=r->effect_assets->selectors[next];
  int e=extra?0:ssx3_native_gameplay_lens_set_view_count(g,cameras.count);if(e){fprintf(stderr,"SCENE_VIEW_FAILURE stage=lens_view_count error=%d active=%u camera_count=%u\n",e,cameras.count,views->camera_count);return e;}r->view_count=cameras.count;
@@ -123,7 +127,7 @@ int ssx3_native_gameplay_scene_views(struct ssx3_native_gameplay_state *g)
   if(e&&ssx3_frame_profile_enabled())ssx3_frame_profile_log("NATIVE_SCENE_FALLBACK step=%llu result=%d\n",(unsigned long long)s->committed,e);
   if((e==EAGAIN||e==EBUSY||e==ENODATA||e==ESTALE)&&!s->presentation_error)e=0;
  }
- if(!e)e=scene_views(g,frame,NULL);
+ if(!e)e=scene_views(g,frame,NULL,NULL);
  if(!e&&!g->scene_frame.event_state&&(s->active||s->presentation_active)){
   s->aligned=frame!=NULL;
   if(frame){
@@ -181,13 +185,14 @@ int ssx3_native_gameplay_scene_sample(struct ssx3_native_gameplay_state *g,uint3
  if(!ssx3_renderer_frame_ready(rp->renderer,&ready)||!ready){
   ssx3_player_presentation_release(&frame);return r->native_error?r->native_error:EBUSY;
  }
- unsigned current=g->views->current_view,renderer_view=r->current_view;int admitted=0;
+ unsigned current=g->views->current_view,renderer_view=r->current_view;int admitted=0,join_tail=0;
  enum ssx3_render_layer layer=r->command_layer;r->command_layer=SSX3_RENDER_LAYER_SCENE;
- e=scene_views(g,frame,&admitted);
+ e=scene_views(g,frame,&admitted,&join_tail);
  if(!e)e=scene_overlay_setup(rp);
  if(!e)e=ssx3_gameplay_overlay_submit(*slot,r,&rp->renderer->commands);
  if(!e){
-  ssx3_native_renderer_sample_frame(r,&rp->renderer->commands);
+  if(join_tail)ssx3_native_renderer_ride_sample(r,&rp->renderer->commands);
+  else ssx3_native_renderer_sample_frame(r,&rp->renderer->commands);
   e=r->native_error;
   if(!e&&!interval&&!g->schedule.aligned)ssx3_frame_profile_log("NATIVE_SCENE_REJOIN step=%llu anchor=%llu row=%llu history=%u\n",
    (unsigned long long)g->schedule.committed,(unsigned long long)g->schedule.live_step,

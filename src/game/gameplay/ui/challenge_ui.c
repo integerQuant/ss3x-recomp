@@ -1,3 +1,5 @@
+#include "services/errors/diagnostics.h"
+#include <stdio.h>
 #include "gameplay/ui/challenge_ui.h"
 #include "audio/process/sound_cancel_outcome.h"
 #include "gameplay/ui/screen9.h"
@@ -146,11 +148,13 @@ static int challenge_notify(struct ssx3_ui_context *base,struct ssx3_ui_object *
   s->action=event==6?3u:item->command?2u:active?1u:0u;
   if(s->action==0||s->action>=2)p->mission_selector=s->id;
   s->action_stage=1;
+  ssx3_diagnostic("challenge id=%d action=%u active=%d replay=%d physics=%u",s->id,s->action,active,g->replay->state,g->schedule.active?90u:60u);
+  if(g->players->trace_race)fprintf(stderr,"RACE_CHALLENGE id=%d action=%u active=%d replay=%d tick=%u\n",s->id,s->action,active,g->replay->state,g->players->tick);
  }
  int e=0;
  if(s->action_stage==1){e=ssx3_native_gameplay_course_input_stop_mode(g);if(e)goto failed;s->action_stage=2;}
  if(s->action_stage==2){if(s->action>=2){e=ssx3_native_gameplay_course_input_stop_recording(g);if(e)goto failed;}s->action_stage=3;}
- if(s->action_stage==3){e=ssx3_native_replay_reset_recording(g->replay,g->players->human_count);if(e)goto failed;s->action_stage=4;}
+ if(s->action_stage==3){e=ssx3_native_replay_reset_challenge_recording(g);if(e)goto failed;s->action_stage=4;}
  if(s->action_stage==4){if(s->action){e=ssx3_native_replay_start_recording(g->replay);if(e)goto failed;}s->action_stage=5;}
  if(s->action_stage==5){if(s->action>=2){int32_t index=p->selected_player;
    if(index<0||index>=g->players->player_count||index>=6||!g->players->players[index]){e=ERANGE;goto failed;}
@@ -166,7 +170,12 @@ static int challenge_notify(struct ssx3_ui_context *base,struct ssx3_ui_object *
    g->process->frontend->audio->owner->challenge_music_flag=1;
   }s->action_stage=0;}
  return 1;
-failed:if(e!=EBUSY||!ssx3_native_gameplay_course_input_operation_pending(g))s->action_error=e;*error=e;return 0;
+failed:
+ if(e!=EBUSY||!ssx3_native_gameplay_course_input_operation_pending(g)){
+  s->action_error=e;
+  ssx3_diagnostic("challenge id=%d action=%u stage=%u error=%d",s->id,s->action,s->action_stage,e);
+ }
+ *error=e;return 0;
 }
 static int challenge_command(struct ssx3_ui_context *b,struct ssx3_ui_screen *s,uint32_t c)
 {(void)b;(void)s;(void)c;return 0;}
@@ -185,6 +194,8 @@ static int challenge_register(struct ssx3_native_gameplay_state *g,unsigned kind
  enum ssx3_ui_engine_status status=ssx3_ui_engine_register_ordinary(g->ui,&s->base,0,0);
  if(status!=SSX3_UI_ENGINE_OK){ssx3_native_gameplay_viewport_release_child(g);free(s);return EIO;}
  if(queued)p->challenge_messages.read=(int32_t)((slot+1)&15);
+ ssx3_diagnostic("challenge screen=%u id=%d player=%d",kind,s->id,p->selected_player);
+ if(g->players&&g->players->trace_race)fprintf(stderr,"RACE_PROMPT screen=%u id=%d tick=%u\n",kind,s->id,g->players->tick);
  *out=s;return 0;
 }
 int ssx3_gameplay_challenge_ui_open_pause(struct ssx3_native_gameplay_state *g,struct ssx3_ui_context **out)
@@ -224,7 +235,7 @@ static int failure_action(struct challenge_screen *s,int retry)
  int e=0;
  if(s->action_stage==1){e=ssx3_native_gameplay_course_input_stop_mode(g);if(e)return e;s->action_stage=2;}
  if(s->action_stage==2){if(!retry){e=ssx3_native_gameplay_course_input_stop_recording(g);if(e)return e;}s->action_stage=3;}
- if(s->action_stage==3){e=ssx3_native_replay_reset_recording(g->replay,g->players->human_count);if(e)return e;s->action_stage=4;}
+ if(s->action_stage==3){e=ssx3_native_replay_reset_challenge_recording(g);if(e)return e;s->action_stage=4;}
  if(s->action_stage==4){e=ssx3_native_replay_start_recording(g->replay);if(e)return e;s->action_stage=5;}
  if(s->action_stage==5){if(!retry){
    int32_t index=p->selected_player;if(index<0||index>=g->players->player_count||index>=6||!g->players->players[index])return ERANGE;

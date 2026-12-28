@@ -2,6 +2,7 @@
 #include "platform/common/gpu_window.h"
 #include "platform/common/frame_profile.h"
 #include "startup/graphics.h"
+#include "startup/presentation_timing.h"
 #include "runtime/vulkan/runtime_draw.h"
 #include "startup/loading_graphics.h"
 #include "input/process_input.h"
@@ -42,6 +43,7 @@ struct image_profile_totals {
  uint64_t status_nonzero,transport_errors,main_status_nonzero,packets,reported_calls;
 };
 struct ssx3_startup_native_graphics_producer {
+ ssx3_frame_clock_frame pacing;
  ssx3_startup_native_graphics_producer **owner;
  struct ssx3_startup_native_graphics *core;
  pthread_t thread;uint64_t birth;
@@ -371,8 +373,13 @@ static ssx3_native_graphics_outcome wait_present(ssx3_startup_native_graphics_pr
   int e=c->options.wait_ms==UINT32_MAX?pthread_cond_wait(&c->condition,&c->mutex):ssx3_host_condition_wait_until(&c->condition,&c->mutex,&deadline);
   if(e){pthread_mutex_unlock(&c->mutex);return e==ETIMEDOUT?result(SSX3_NATIVE_GRAPHICS_TIMEOUT):posix_error(e);}
  }
- unsigned aborted=c->present.aborted;if(!aborted){p->op.receipt.present=c->present.completed;p->op.receipt.present_acknowledged=1;}
+ unsigned aborted=c->present.aborted;if(!aborted){p->op.receipt.present=c->present.completed;p->op.receipt.present_acknowledged=1;p->pacing=c->present.completed.pacing;}
  pthread_mutex_unlock(&c->mutex);if(aborted){p->op.failed=aborted==2?3:2;return aborted==2?host_closed():result(SSX3_NATIVE_GRAPHICS_STATE);}return result(SSX3_NATIVE_GRAPHICS_OK);
+}
+int ssx3_startup_native_graphics_pacing(const ssx3_startup_native_graphics_producer *p,ssx3_frame_clock_frame *out)
+{
+ if(!out||!producer_owner(p)||!p->pacing.deadline_valid)return 0;
+ *out=p->pacing;return 1;
 }
 int ssx3_startup_native_graphics_operation_pending(ssx3_startup_native_graphics_producer *p){
  if(!producer_owner(p))return -1;ssx3_startup_native_graphics *c=p->core;
@@ -1020,6 +1027,9 @@ ssx3_native_graphics_outcome ssx3_startup_native_graphics_idle_wait(
  int clock_error=ssx3_host_monotonic(&deadline);if(clock_error)return posix_error(clock_error);
  deadline.tv_nsec+=1000000L;
  if(deadline.tv_nsec>=1000000000L){deadline.tv_nsec-=1000000000L;++deadline.tv_sec;}
+ uint64_t poll=ssx3_host_native_gpu_window_input_deadline(c->window);
+ if(poll&&poll<(uint64_t)deadline.tv_sec*1000000000u+deadline.tv_nsec)
+  deadline=(struct timespec){(time_t)(poll/1000000000u),(long)(poll%1000000000u)};
  int old=0,e=pthread_setcancelstate(PTHREAD_CANCEL_DISABLE,&old);
  if(e)return posix_error(e);
  e=pthread_mutex_lock(&c->mutex);

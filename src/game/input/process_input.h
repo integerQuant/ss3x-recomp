@@ -2,6 +2,7 @@
 #define SSX3_NATIVE_PROCESS_INPUT_H
 #include "startup/graphics.h"
 #include "input/input_consumer.h"
+#include "input/poll.h"
 #include "input/decoded_input.h"
 #include "input/control_snapshot.h"
 #include "services/process/execution_manager.h"
@@ -68,6 +69,8 @@ int ssx3_native_process_input_decoded_sync(struct ssx3_native_process_input *,st
 int ssx3_native_process_input_decoded_open_seeded(struct ssx3_native_process_input *,uint64_t,uint64_t,struct ssx3_native_decoded_input **);
 int ssx3_native_process_input_decoded_open(struct ssx3_native_process_input *,struct ssx3_native_decoded_input **);
 int ssx3_native_process_input_capture_barrier(struct ssx3_native_process_input *,uint64_t);
+int ssx3_native_process_input_pad(struct ssx3_native_process_input *,unsigned,uint64_t,const struct ssx3_native_pad_cursor *,
+ struct ssx3_native_pad_cursor *,struct ssx3_native_game_controls *,struct ssx3_native_pad_window *);
 int ssx3_native_process_input_decoded_view(struct ssx3_native_process_input *,const struct ssx3_native_decoded_input *,const struct ssx3_native_decoded_loan *,const struct ssx3_native_decoded_snapshot **);
 int ssx3_native_process_input_reader_open(struct ssx3_native_process_input *,struct ssx3_native_input_reader *,struct ssx3_native_input_timeline **);
 /* Borrow at the real action-owner transfer; session teardown follows all

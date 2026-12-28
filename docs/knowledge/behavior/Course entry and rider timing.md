@@ -248,9 +248,8 @@ The [player renderer](../../../src/game/player/manager/draw.c) samples the
 camera and all riders at one instant. At 90 FPS and 90 Hz the camera history
 occasionally ended before the requested fraction of a step. This produced
 a short movement followed by a longer one. Matching rates now use the step
-boundary. At other supported high rates, adjacent presentation slots can keep
-the previous phase within the same physics interval and a quarter of one
-presentation period. A gap or change of owner or epoch resets that choice.
+boundary. At higher caps with 90 Hz physics the renderer can draw from
+either pair of completed poses as described under [boost pickups](#boost-pickups).
 
 On the single-player starting wall the existing opponent shadow cache also
 covers the human during the intro. Countdown keeps the human shadow live.
@@ -259,6 +258,138 @@ of eight and zero extra-frame shadow draws respectively. The initial intro
 averaged 89.9 presentations per second at a 90 FPS limit. These are local
 Linux measurements with 1280 × 800 internal resolution and 2× supersampling.
 They do not establish Steam Deck performance.
+
+### Boost pickups
+
+The original race scripts add five seconds to the speed or trick effect.
+The Xbox handlers request a sound cue and speech without pausing play.
+The [native handlers](../../../src/game/player/state/lifecycle.c) retain
+that order. On Snow Jam both human awards took under 0.03 ms for the
+requests. The longest interval between Vulkan present calls from 60 ms
+before to 350 ms after either award was 8.34 ms at a 120 FPS cap.
+
+Immediately before the speed award, the rider advanced 0.249 and then
+1.251 physics steps instead of 0.75 each. An extra draw ran ahead of
+the [camera history](../../../src/game/gameplay/views/frame.c) and
+clamped all riders to its last position. The same pattern occurred
+away from pickups. At 90 Hz an extra draw now waits for the next camera
+when the requested point exceeds the history by more than one nanosecond.
+
+At caps above 90 FPS with 90 Hz physics, the
+[presentation sampler](../../../src/game/services/process/fixed_clock.c)
+advances from the previous sample by one render period when possible.
+It limits the adjustment to half a period. The two-step display delay
+leaves both pose pairs available even across a timing boundary. A full
+period of drift or a change of owner, epoch or rate resets the correction.
+Uncapped rendering uses the observed time. Simulation, input and audio
+timing remain unchanged.
+
+On Linux at 1280 × 800 without AA, the three baseline Snow Jam rides
+had 119, 223 and 154 intervals outside 0.5–1 physics steps for the
+local rider. The timing fix alone left 17. Each measurement covers about
+13,400 intervals over race ticks 302–7000 at the same 120 FPS cap.
+The lines and opponent recoveries varied. The repeat trick pickup
+advanced 0.75 steps per draw. A later ride also collected the speed
+boost. The traces showed no extended pause at either award.
+
+Four [player resets](../../../src/game/gameplay/views/view.c) accounted
+for 16 of the 17 remaining outliers during camera history recovery.
+The only present gap above 12 ms was 16.38 ms during the fourth reset,
+about a second before reaching the speed marker. Rider 3 moved 246
+units across that break and the camera moved 77.
+
+### Opponent recovery
+
+The Xbox recovery handler sends the rider identity to each active camera
+algorithm, then resets the embedded chase camera and splash effects.
+The [native view](../../../src/game/gameplay/views/view.c) keeps that order.
+The port also discarded the local camera samples whenever any rider
+respawned. A single live chase view now retains its history when its
+embedded camera and every algorithm in the blend follow the same local
+rider and a different, nonlocal rider recovers. Target changes, local
+resets, split views, scripts and Replay playback still use camera cuts.
+
+Placement also clears the recovering rider's pose history. Waiting for a
+new pair of poses delayed the entire roster. The
+[renderer](../../../src/game/player/manager/draw.c) can now use the
+[first complete pose after placement](../../../src/game/player/presentation/menu_physics_pose.c)
+for that opponent until the sampled time reaches the respawn. If the
+effect sample predates placement, the renderer captures that rider's
+current effects. This prevents trails and board effects from the old
+location being attached to the new pose. The next cut clears the marker.
+
+When a [wipeout](../../../src/game/physics/air/bailout_frame.c) separates
+the board from the rider, physics drops the pair that spans the change.
+This can also interrupt the whole scene. The same rule applies when a
+board separates or rejoins on consecutive steps for an untracked rider.
+The renderer checks ownership, pose origin, scale, camera targets and
+effect timestamps. It never blends across the board change.
+
+At 90 Hz physics and 120 FPS on Linux, four Snow Jam opponent resets
+kept both active and embedded cameras on the human rider. The sampled
+motion advanced 0.75 steps per draw around each reset. The speed pickup
+also advanced evenly, with at most 8.34 ms between Vulkan presents. An
+earlier draw fell back to the live scene after sampling two riders.
+That trace lacked the reason for the third rider's missing sample.
+
+After the board change, three further opponent resets kept the local
+camera history. A subsequent human respawn cleared it as expected.
+The rider reached the finish. Across 24,351 Vulkan present intervals
+during riding the average was 120 FPS and the longest gap was 11.45 ms.
+No regular draw fell back to the live scene. Fourteen motion intervals
+away from resets were slightly short at 0.482–0.498 physics steps.
+The integrated pose tests covered both changes of board state and
+camera retargeting. No board detached during this ride.
+
+The next Snow Jam ride included a board detachment at step 7220.
+The local scene kept advancing by 0.75 steps while rider 1 switched
+poses. Five opponent recoveries also kept the local view intact.
+
+### Extra draws at capped frame rates
+
+On Snow Jam an input update sometimes reached the renderer just before
+a frame boundary. The [sampler](../../../src/game/services/process/fixed_clock.c)
+already showed the rider and camera at that boundary. The next idle draw
+could begin less than a millisecond after the last present. Its half-frame
+correction budget was too small to reach the next point in the motion.
+
+At 90 Hz physics and a higher frame cap, the
+[renderer](../../../src/game/player/manager/draw.c) now schedules the next
+idle draw for the later of the next clock boundary and the earliest time
+that can reach a full step in presentation. For a rounded frame period
+of 8,333,333 ns the latter is 4,166,667 ns after the sampled time.
+The schedule publishes the deadline after the last view. Physics can
+wake earlier and a new input row replaces that deadline. Uncapped draws,
+Replay playback and the transition from a live camera keep their own timing.
+
+In two Linux Snow Jam rides at 1280 × 800, AA off, 90 Hz physics and
+120 FPS, race ticks 302–7000 covered 13,399 present intervals each.
+The earlier trace had 12 local rider increments below 0.5 physics steps.
+The new trace stayed within 0.000016 of the expected 0.75. The longest
+present gap fell from 11.45 to 8.43 ms. Both averaged 120 FPS. Opponents,
+lines and the phase between the input and display clocks vary by run.
+
+The [input and pose trace](../presentation/Frame%20pacing.md#input-to-rider-pose)
+explains why timing a present against the latest poll gave different
+results between runs.
+
+Across the full retest all six riders agreed on time and camera in
+23,865 sampled frames after tick 300. The 200 updates that shared a
+clock slot with the preceding draw were followed by increments of
+0.749999–0.75 steps. Only the local respawn at tick 7078 produced
+increments outside 0.5–1 steps. No regular draw fell back to the live
+scene and no frame deadline was missed.
+
+### Segment 57 contact
+
+On Snow Jam the rider briefly held position before going airborne.
+The 120 and 144 FPS traces at 90 Hz both showed a mode 4 contact
+that the game found and then declined. Neither contact carried the
+rail actor flag. The next physics step was airborne. The
+[native contact response](../../../src/game/physics/control/mode4_frame.c)
+matches the Xbox branch, which changes velocity and updates the
+transform without advancing position during that step. Preserve
+this behavior.
 
 ## Green Station and the yellow question mark
 

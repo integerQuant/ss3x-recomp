@@ -37,6 +37,7 @@
 #include "grid/world/world.h"
 #include "grid/objects/object.h"
 #include "services/process/game_process_context.h"
+#include "services/saves/autosave.h"
 #include "gameplay/session/owner.h"
 #include "gameplay/course/course.h"
 #include "player/manager/manager.h"
@@ -953,6 +954,10 @@ int ssx3_wscript_invoke_native(struct ssx3_wscript_process *p,unsigned index,con
       if(!e&&(peak<0||peak>=3))e=ERANGE;
       if(!e)e=ssx3_player_award_special(player,3,peak==1?1000:peak==2?2000:500);
       if(!e)e=ssx3_player_award_collectible_threshold(player,peak);
+      if(!e&&bit<p->challenge_reset_count){
+       if(m->trace_race)fprintf(stderr,"RACE_COLLECTIBLE tick=%u course=%d group=%d bit=%d\n",m->tick,course,id,bit);
+       ssx3_autosave_rider_reward(g,player->selection_index);
+      }
      }
      if(e){p->collectible_error=e;return e;}
     }

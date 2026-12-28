@@ -87,7 +87,8 @@ static int retire_failed_states(struct ssx3_native_title_entry *t)
  int done=0,error=ssx3_native_process_state_retirement_continue(&t->state_retirement,&t->engine,&t->frontend,&done);
  int expected_frame=t->state_retirement.module_frame_host_cancelled&&
   t->state_retirement.module_frame_operation_error==ECANCELED&&atomic_load(&t->host_cancelled)&&
-  t->graphics.failed&&t->graphics.first_failure.code==SSX3_NATIVE_GRAPHICS_HOST_CLOSED;
+  ((t->engine.loop.host_cancelled&&atomic_load(&t->host_close))||
+   (t->graphics.failed&&t->graphics.first_failure.code==SSX3_NATIVE_GRAPHICS_HOST_CLOSED));
  int operation=expected_frame?t->state_retirement.module_other_operation_error:t->state_retirement.operation_error;
  if(operation&&!t->consumed_operation_error)t->consumed_operation_error=operation;
  if(t->state_retirement.cleanup_error&&!t->consumed_cleanup_error)t->consumed_cleanup_error=t->state_retirement.cleanup_error;

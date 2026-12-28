@@ -63,6 +63,7 @@ int ssx3_player_step_poses_complete(struct ssx3_player_manager *m)
   struct ssx3_player *p=step->roster[i];
   struct ssx3_menu_physics_pose *record=&step->poses[i];
   ssx3_player_capture_rider_pose(p,&record->rider);
+  record->anchor.rotation_exit=record->anchor.valid&&record->anchor.submode==5&&p->physics.submode!=5&&!record->rider.override;
   e=ssx3_menu_physics_pose_settle(&step->pose_scenes[i]->physics_history.current,record);if(e)return e;
  }
  for(unsigned i=0;i<step->count;i++){

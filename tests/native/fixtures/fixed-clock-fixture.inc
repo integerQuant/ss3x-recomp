@@ -1,3 +1,4 @@
+#include "services/process/draw_budget.h"
 #include "platform/common/condition.h"
 #include "services/process/fixed_clock.h"
 #include "services/process/game_scheduler.h"
@@ -94,10 +95,76 @@ static void fc_input_deadlines(void)
   FC_CHECK(ssx3_native_fixed_clock_present_step(&c,0,deadline,183,60,&restarted)==EINVAL&&!memcmp(&held,&c,sizeof c));
  }
 }
+static void fc_draw_budget(void)
+{
+ struct ssx3_native_draw_budget budget={0};
+ ssx3_frame_clock_frame f={.owner_generation=3,.epoch=1,.receipt_id=1,.schedule_index=144,
+  .wait_started_ns=1001200000,.deadline_ns=1004000000,.wake_ns=1004100000,.deadline_valid=1};
+ ssx3_native_draw_budget_update(&budget,&f,1000200000,4000000,144);
+ FC_CHECK(budget.deadline_ns==1010944444&&budget.work_ns==1000000&&budget.start_ns==1008944444);
+ f.deadline_ns=budget.deadline_ns;f.wake_ns=f.deadline_ns;f.wait_started_ns=1009200000;
+ ++f.receipt_id;++f.schedule_index;
+ ssx3_native_draw_budget_update(&budget,&f,1009000000,4000000,144);
+ FC_CHECK(budget.work_ns==968750&&budget.start_ns==budget.deadline_ns-1953125);
+ ++f.epoch;
+ ssx3_native_draw_budget_update(&budget,&f,1009000000,4000000,144);
+ FC_CHECK(budget.work_ns==200000);
+ ssx3_native_draw_budget_update(&budget,&f,1001000000,4000000,144);
+ FC_CHECK(!budget.start_ns&&budget.work_ns==6944445);
+ f.missed_deadlines=1;
+ ssx3_native_draw_budget_update(&budget,&f,1009000000,4000000,144);
+ FC_CHECK(!budget.deadline_ns&&!budget.start_ns);
+ f.missed_deadlines=0;
+ ssx3_native_draw_budget_update(&budget,&f,1009200001,4000000,144);
+ FC_CHECK(!budget.deadline_ns);
+ f.deadline_valid=0;
+ ssx3_native_draw_budget_update(&budget,&f,1009000000,4000000,144);
+ FC_CHECK(!budget.deadline_ns);
+}
 static void fc_presentation(void)
 {
+ fc_draw_budget();
  const uint32_t rates[]={30,60,90,120,144,165,180,240,300,400};
  const uint64_t origin=123456789,second=1000000000;
+ {
+  struct ssx3_native_present_time frame={.slot=120,.step=90,.elapsed_ns=1006000000};
+  FC_CHECK(ssx3_native_present_sample_ns(&frame,120,1000000001,90,120)==1008333334);
+  frame.elapsed_ns=1010000000;frame.slot=121;
+  FC_CHECK(ssx3_native_present_sample_ns(&frame,120,1005000000,90,120)==1013333333);
+  frame.elapsed_ns=1012000000;frame.step=91;
+  FC_CHECK(ssx3_native_present_sample_ns(&frame,120,1002000000,90,120)==1011111112);
+  frame.elapsed_ns=1017000000;frame.slot=122;
+  FC_CHECK(ssx3_native_present_sample_ns(&frame,120,1006000000,90,120)==1014333333);
+  FC_CHECK(ssx3_native_present_sample_ns(&frame,120,1001000000,90,120)==1012833334);
+  FC_CHECK(ssx3_native_present_sample_ns(&frame,119,999000000,90,120)==frame.elapsed_ns);
+  FC_CHECK(ssx3_native_present_sample_ns(&frame,122,0,90,120)==frame.elapsed_ns);
+ }
+ {
+  struct ssx3_native_fixed_clock clock={0};
+  struct ssx3_native_present_time source,extra;
+  FC_CHECK(!ssx3_native_fixed_clock_from_step(&clock,origin+1011111112,91,90));
+  FC_CHECK(!ssx3_native_fixed_clock_frame(&clock,origin+1016300000,120,1,1,0,&source));
+  uint64_t sample=ssx3_native_present_sample_ns(&source,121,1008333334,90,120);
+  FC_CHECK(source.slot==121&&source.next_ns==origin+1016666667&&sample==1016666667);
+  uint64_t next=ssx3_native_present_next_extra(origin,source.next_ns,sample,120),physics;
+  FC_CHECK(next==origin+1020833334);
+  FC_CHECK(!ssx3_native_fixed_clock_deadline(&clock,&physics));
+  FC_CHECK(ssx3_native_present_wait(origin+1018000000,next,physics)==next);
+  FC_CHECK(!ssx3_native_fixed_clock_presentation(&clock,next,120,1,&extra));
+  FC_CHECK(extra.slot==122&&ssx3_native_present_sample_ns(&extra,source.slot,sample,90,120)==sample+8333333);
+  FC_CHECK(ssx3_native_present_next_extra(origin,source.next_ns,sample,90)==source.next_ns);
+  FC_CHECK(!ssx3_native_present_next_extra(origin,0,sample,120));
+  FC_CHECK(ssx3_native_present_next_extra(UINT64_MAX-sample,UINT64_MAX-1,sample,120)==UINT64_MAX-1);
+  for(unsigned i=0;i<sizeof rates/sizeof *rates;i++){
+   uint32_t rate=rates[i];if(rate<=90)continue;
+   uint64_t period=(second+rate/2)/rate;
+   uint64_t boundary=origin+second;
+   FC_CHECK(ssx3_native_present_next_extra(origin,boundary,second-period,rate)==boundary);
+   uint64_t wake=ssx3_native_present_next_extra(origin,boundary,second,rate);
+   FC_CHECK(wake==boundary+period-period/2);
+   FC_CHECK(ssx3_native_present_wait(boundary,wake,boundary+1)==boundary+1);
+  }
+ }
  struct ssx3_native_fixed_clock anchored={0};
  FC_CHECK(!ssx3_native_fixed_clock_from_step(&anchored,origin+16666667,1,60));
  FC_CHECK(anchored.origin_ns==origin&&anchored.completed==1&&anchored.numerator==60);

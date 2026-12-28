@@ -116,6 +116,33 @@ int ssx3_frontend_map_event_completed(struct ssx3_character_settings *settings,
  struct ssx3_character_score *score=ssx3_character_score_for_event(scores,event->id,event->argument);
  *completed=score&&score->selection!=-1;return 0;
 }
+int ssx3_frontend_map_challenge_credit(const struct ssx3_frontend_map_catalog *catalog,struct ssx3_character_settings *raw,
+ int index,int32_t *amount)
+{
+ if(!catalog||!raw||!amount||index<0||index>=88)return EINVAL;
+ *amount=0;
+ if(raw->descriptors[index]&8u)return 0;
+ raw->descriptors[index]|=8u;
+ int kind=catalog->descriptor_kind[index];*amount=kind==2?4000:kind==3?6000:2000;
+ return 0;
+}
+int ssx3_frontend_map_challenge_retire(const struct ssx3_frontend_map_catalog *catalog,struct ssx3_character_settings *raw,
+ int index,int32_t *next)
+{
+ if(!catalog||!raw||!next||index<0||index>=88)return EINVAL;
+ *next=catalog->descriptor_next[index];
+ if(*next!=-1)raw->descriptors[index]&=~UINT32_C(0x10);
+ return 0;
+}
+int ssx3_frontend_map_challenge_unlock(const struct ssx3_frontend_map_catalog *catalog,struct ssx3_character_settings *raw,
+ int32_t id,int *index)
+{
+ if(!catalog||!raw||!index)return EINVAL;
+ int i=0;while(i<88&&catalog->descriptor_ids[i]!=id)++i;
+ if(i==88)return ERANGE;
+ if(raw->descriptors[i]&1u)raw->descriptors[i]=(raw->descriptors[i]&~UINT32_C(1))|2u|0x10u;
+ *index=i;return 0;
+}
 /* B5FA0: Event contexts deliberately decline the alternate map unlock;
  * other callers inspect the genuine profile flag bits through 50AA0/50D00. */
 int ssx3_frontend_map_career_group(const struct ssx3_frontend_map_catalog *catalog,

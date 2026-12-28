@@ -1,5 +1,6 @@
 #include "../lifecycle/lifecycle_host.h"
 #include "input/input_delivery.h"
+#include "input/poll.h"
 #include "physics/control/input.h"
 #include "scripts/actions/codegen.h"
 #include <stdio.h>
@@ -81,6 +82,46 @@ static void check_input_wake(void)
  }
  INPUT_CHECK(!ssx3_host_input_destroy(&host)&&!ssx3_host_input_sdl_destroy(&backend));
  fprintf(stderr,"NATIVE_INPUT_SIGNAL_PASS 32_port_lookups_busy_close_and_reopen\n");
+}
+static void check_pad_timing(void)
+{
+ struct ssx3_native_pad_history h={0};
+ struct ssx3_native_pad_window w;
+ struct ssx3_native_controller_state s={0};
+ struct ssx3_native_input_calibration c[24];ssx3_native_input_calibration_default(c);
+ struct ssx3_native_game_controls controls={.count=24};
+ struct ssx3_native_pad_cursor before={.token=1},down={0},up={0};
+ INPUT_CHECK(!ssx3_native_pad_read(&h,1,10,&w));
+ for(unsigned i=1;i<SSX3_INPUT_POLL_CAPACITY;i++)ssx3_native_pad_publish(&h,&s,i);
+ s.digital[SSX3_INPUT_LEFT]=1;s.pressure[SSX3_INPUT_A]=255;s.pressure[SSX3_INPUT_LEFT_TRIGGER]=255;
+ s.axis[SSX3_INPUT_LEFT_X]=32767;
+ ssx3_native_pad_publish(&h,&s,128);
+ s=(struct ssx3_native_controller_state){0};s.axis[SSX3_INPUT_LEFT_X]=-32768;
+ ssx3_native_pad_publish(&h,&s,129);
+ s.digital[SSX3_INPUT_START]=1;ssx3_native_pad_publish(&h,&s,130);
+ INPUT_CHECK(!ssx3_native_pad_read(&h,0,2,&w));
+ INPUT_CHECK(!ssx3_native_pad_read(&h,131,130,&w));
+ INPUT_CHECK(ssx3_native_pad_read(&h,120,128,&w)&&w.last.end_ns==128&&w.polls==8&&!w.taps);
+ INPUT_CHECK(w.last.state.pressure[SSX3_INPUT_LEFT_TRIGGER]==255&&w.last.state.axis[0]==32767);
+ INPUT_CHECK(ssx3_native_pad_read(&h,120,129,&w)&&w.last.end_ns==129&&w.polls==9);
+ INPUT_CHECK(w.taps==((1u<<SSX3_INPUT_LEFT)|(1u<<8))&&!w.last.state.digital[SSX3_INPUT_START]);
+ INPUT_CHECK(!w.last.state.pressure[SSX3_INPUT_LEFT_TRIGGER]&&w.last.state.axis[0]==-32768);
+ w.token=1;ssx3_native_pad_controls(&w,c,&before,&controls,&down);
+ INPUT_CHECK(controls.controls[8].pressed&&controls.controls[8].active&&controls.controls[8].repeat);
+ INPUT_CHECK(!controls.controls[16].value&&controls.controls[17].value==1.0f);
+ INPUT_CHECK(ssx3_native_pad_read(&h,129,130,&w)&&w.polls==1&&!w.taps);
+ w.token=1;ssx3_native_pad_controls(&w,c,&down,&controls,&up);
+ INPUT_CHECK(!controls.controls[8].pressed&&!controls.controls[8].active&&controls.controls[8].released);
+ INPUT_CHECK(controls.controls[SSX3_INPUT_START].pressed);
+ INPUT_CHECK(ssx3_native_pad_read(&h,130,135,&w)&&!w.polls&&!w.taps);
+ w.token=1;ssx3_native_pad_controls(&w,c,&up,&controls,&down);
+ INPUT_CHECK(!controls.controls[8].released&&!controls.controls[SSX3_INPUT_START].pressed);
+ INPUT_CHECK(controls.controls[SSX3_INPUT_START].active&&!controls.controls[SSX3_INPUT_START].repeat);
+ INPUT_CHECK(ssx3_native_pad_read(&h,128,129,&w)&&!w.taps&&!w.last.state.pressure[0]);
+ INPUT_CHECK(ssx3_native_pad_read(&h,0,129,&w)&&!w.taps);
+ controls=(struct ssx3_native_game_controls){.count=24};
+ w.token=2;ssx3_native_pad_controls(&w,c,&down,&controls,&up);
+ INPUT_CHECK(!controls.controls[SSX3_INPUT_START].released);
 }
 #undef INPUT_CHECK
 int ssx3_test_input_notifications(void)
@@ -231,6 +272,7 @@ done:
 }
 int ssx3_test_input_delivery(void)
 {
+ check_pad_timing();
  if(!transferred_rows())return 0;
  int ok=0;struct ssx3_native_control_snapshot_owner *source=NULL;
  struct ssx3_native_control_snapshot *a=NULL,*b=NULL;
@@ -419,7 +461,7 @@ done:
  if(replay.constructed&&ssx3_native_replay_close(&replay))ok=0;
  return ok;
 }
-static int connected_course_recording(struct ssx3_native_replay *r,uint64_t generation)
+static int connected_course_recording(struct ssx3_native_replay *r,uint64_t generation,unsigned challenge)
 {
  struct ssx3_native_gameplay_state *g=calloc(1,sizeof *g);
  struct ssx3_player_manager *m=calloc(1,sizeof *m);
@@ -442,9 +484,25 @@ static int connected_course_recording(struct ssx3_native_replay *r,uint64_t gene
  ++m->tick;
  if(ssx3_native_replay_reset_course_recording(g)!=ESTALE||r->recording_pending!=pending)goto done;
  --m->tick;
- if(ssx3_native_replay_reset_course_recording(g)||r->recording_pending||r->events||
-    r->physical_inputs.count||r->physical_generation||r->state!=10||r->frames.available.count!=10||
-    m->physics_steps!=g->schedule.committed||m->physics_since_legacy!=2)goto done;
+ if(challenge){
+  g->state_service.current=4;g->state_service.course_entry_stage=0;
+  if(challenge==2){
+   if(ssx3_native_replay_frame(r,g)||!g->schedule.checkpoint_due||!g->schedule.recording_row)goto done;
+   ++m->tick;m->physics_since_legacy=0;
+   if(ssx3_native_replay_record_advance(g))goto done;
+   g->schedule.suffix_complete=1;
+  }
+  if(ssx3_native_replay_reset_challenge_recording(g)||g->schedule.checkpoint_due)goto done;
+ }else if(ssx3_native_replay_reset_course_recording(g))goto done;
+ if(r->recording_pending||r->events||r->physical_inputs.count||r->physical_generation||
+    r->state!=10||r->frames.available.count!=10||m->physics_steps!=g->schedule.committed||
+    m->physics_since_legacy!=(challenge==2?0u:2u))goto done;
+ if(challenge){
+  if(ssx3_native_replay_start_recording(r)||r->state!=11||ssx3_native_replay_frame_admit90(r)||
+     ssx3_native_replay_frame(r,g)||r->state!=12||ssx3_native_replay_frame_admit90(r)||
+     ssx3_native_replay_frame(r,g)||r->state!=12||ssx3_native_replay_record_entry(r,1,1)||
+     ssx3_native_replay_reset_recording(r,1))goto done;
+ }
  ok=1;
 done:
  free(a);free(m);free(g);return ok;
@@ -529,14 +587,17 @@ int ssx3_test_replay_input_origin(void)
     ssx3_replay_timing_record_input(stream,0,&live)||ssx3_replay_timing_commit(stream)||stream->count!=2)goto done;
  if(ssx3_native_replay_frame_abort(&replay)||replay.recording_pending||replay.events||stream->count||
     replay.frames.available.count!=10||replay.frames.recorded.count||ssx3_native_replay_reset_recording(&replay,1))goto done;
- if(ssx3_native_replay_start_recording(&replay)||ssx3_native_replay_frame(&replay,NULL)||
-    ssx3_native_replay_record_entry(&replay,1,1))goto done;
  --first.step;--first.world_step;
- for(unsigned i=0;i<2;i++,first.step++,first.world_step++){
-  if(ssx3_replay_timing_begin(stream,&first)||ssx3_native_replay_record_begin(&replay,3)||
-     ssx3_replay_timing_record_input(stream,0,&live)||ssx3_replay_timing_commit(stream))goto done;
+ for(unsigned action=0;action<3;action++){
+  if(ssx3_native_replay_start_recording(&replay)||ssx3_native_replay_frame(&replay,NULL)||
+     ssx3_native_replay_record_entry(&replay,1,1))goto done;
+  struct ssx3_replay_timing_step step=first;
+  for(unsigned i=0;i<2;i++,step.step++,step.world_step++){
+   if(ssx3_replay_timing_begin(stream,&step)||ssx3_native_replay_record_begin(&replay,3)||
+      ssx3_replay_timing_record_input(stream,0,&live)||ssx3_replay_timing_commit(stream))goto done;
+  }
+  if(ssx3_native_replay_reset_recording(&replay,1)!=EBUSY||!connected_course_recording(&replay,3,action))goto done;
  }
- if(ssx3_native_replay_reset_recording(&replay,1)!=EBUSY||!connected_course_recording(&replay,3))goto done;
  ok=1;
 done:
  ssx3_replay_timing_cancel(&replay.physical_inputs);

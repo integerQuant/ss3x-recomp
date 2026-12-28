@@ -117,3 +117,98 @@ At 90 Hz, Zoe finished in **12:31** against **13:20**, collected $10,000
 and received the race goal. All four checkmarks survived closing the game
 and loading the autosave. The successful crossing into Metro-City fell
 between checkpoints. A live crossing at the exact overlap remains open.
+
+## Peak 2 wind and mist
+
+The Xbox weather update wraps each coordinate within the moving volume
+and writes it back to the same axis. The port exchanged the horizontal
+and vertical offsets after each update. That made the layers jump back
+and forth during the ride. The simulation and camera now share the
+[same wrap operation](../../../src/game/gameplay/world/snowfall.c).
+The sheet count, drift, gravity and opacity are unchanged.
+
+A 240-update motion check covers both wrap directions. In a 90 Hz Linux
+ride on Ruthless after the opening sequence, both mist layers were active.
+Across 326 sampled pairs of consecutive updates, the largest displacement
+was 70.3 units in the 2,000-unit volume, accounting for wrap. This checks
+movement of the layers. It does not measure final pixel brightness.
+
+## Green challenge markers
+
+On Ruthless, the first green marker offered a challenge, then accepting
+it stopped the game during mission selection. At the end of the intro
+the port cleared the missions and ran the scripts that show the markers.
+It had skipped the Xbox step that builds the underlying challenges again.
+
+[Course entry](../../../src/game/gameplay/states/state_two.c) now calls
+the same [challenge setup](../../../src/game/gameplay/course/wscript_course_reset.c)
+as a restart. In single-player free ride this loads each active section's
+missions and prepares course input before running the marker scripts.
+Leaving during setup releases the unfinished work.
+
+A separate 90 Hz problem affected restarting Replay while riding. The
+scheduler rejected the two startup states. Resetting during an unfinished
+checkpoint could also leave a challenge waiting for the previous recording.
+[Replay](../../../src/game/replay/replay_owner.c) now verifies which inputs
+belong to the old checkpoint before cancelling it. The [scheduler](../../../src/game/gameplay/session/schedule.c)
+starts the new recording after the previous update finishes.
+
+On Linux at 90 Hz, accepting the same challenge put the rider at its
+authored start. The first failure offered a retry. After retrying, B at
+the next failure returned to free ride. Transport back to Ruthless and
+B at the initial prompt also returned to riding. After another acceptance,
+**Pause → Quit Challenge** returned to the course and the marker offered
+the challenge again. Recording resumed after each choice. The ride trace
+includes prompts, choices and recording restarts. The crash report identifies failed mission transitions.
+
+The Xbox game credits a challenge once per rider. The first win updates
+the rider's challenge record and can unlock a successor. Free ride can
+continue without a standings screen, so the port used to leave both the
+win and any collectibles earned on the way down in memory until another
+save. [Challenge completion](../../../src/game/scripts/world/missions.c)
+and [registered pickups](../../../src/game/scripts/world/actor_dispatch.c)
+now request a [career autosave](Save%20and%20playback%20fixes.md#career-autosave-and-manual-slots)
+after applying their rewards. This respects the player's autosave setting.
+
+All 88 challenge definitions matched the Xbox catalog. On Linux at
+90 Hz, Zoe cleared all three objectives at the first Ruthless marker.
+The checkpoint included the completion and the balance rose from 49,504
+to 53,504. After a restart and reload, she cleared it again for zero
+additional cash. Replay recording restarted on the next tick both times.
+Four collectibles on the same descent each added 1,000. The saved
+balance reached 57,504 with all four pickup bits and the win intact.
+
+The Xbox catalog has 28 standalone challenges and 20 chains of three.
+The initial marker flags match the chain heads and every successor
+stays on the same course. The 22 collectible lists contain 425 unique
+pickups across the three peaks. The totals match the highest award
+requirements.
+
+### Chained challenges on Ruthless
+
+A chain has a separate completion bit and marker flag for each stage.
+The [mission controller](../../../src/game/scripts/world/missions.c) credits
+the win, hides a completed marker with a successor, runs its script and
+then enables the successor if it was locked. The final stage stays visible.
+The [profile check](../../../tests/native/lifecycle/renderer_process.c)
+loads the title catalog and equipment, applies the same [marker changes](../../../src/game/frontend/mountain/map.c)
+and transfers each result through the profile encoder and loader. All
+88 stages retained their flags and paid zero on repeat credit. The map
+counted 40, 27 and 21 wins across the three peaks. This covers saved
+progress separately from riding the objectives and receiving peak awards.
+
+At 90 Hz on Linux the middle marker was on a higher route above the
+main descent. **Shoot the hoops** checked a gate contact followed by a
+backflip four times. A later backflip could satisfy a pending gate.
+Retry reset the sequence. All eight objectives advanced in order on
+the winning attempt. Zoe received 4,000, recording restarted one tick
+later and the autosave marked the first stage complete, the second
+available and the third locked. After restarting the game and loading
+that autosave, the same marker offered **Seek and Slide**. Accepting it
+started the 14-log challenge and resumed recording. After time expired,
+B returned to free ride. Recording resumed the next tick. The autosave
+retained the same challenge flags and balance.
+
+At the lower marker, **Ridge Runner** started the grind challenge.
+Retry restarted recording. After a failed attempt, cancelling returned
+to free ride. A successful grind remains unverified.

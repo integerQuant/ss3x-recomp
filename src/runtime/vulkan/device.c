@@ -177,7 +177,7 @@ enum ssx3_vk_status ssx3_vk_timing_retire(struct ssx3_vk_context *c,
   t->total_wait_ns=timing_sum(t->total_wait_ns,t->wait_ns);
  }
  if(now&&(!t->last_report_ns||(now>=t->last_report_ns&&now-t->last_report_ns>=UINT64_C(1000000000))))timing_totals(c,t,now);
- if(t->serial>8&&t->serial%120u&&t->wait_ns<UINT64_C(5000000)&&recording<UINT64_C(5000000)&&t->submit_ns<UINT64_C(5000000))return SSX3_VK_OK;
+ if(!c->profile_gpu_batches&&t->serial>8&&t->serial%120u&&t->wait_ns<UINT64_C(5000000)&&recording<UINT64_C(5000000)&&t->submit_ns<UINT64_C(5000000))return SSX3_VK_OK;
  ssx3_frame_profile_write("NATIVE_GPU_TIMING context=%llu stream=%u generation=%llu serial=%llu monotonic_ns=%llu gpu_begin=%llu gpu_end=%llu gpu_ticks=%llu valid_bits=%u period_f32_bits=%08x cpu_record_ns=%llu cpu_submit_ns=%llu cpu_wait_ns=%llu cpu_clock_valid=%u\n",(unsigned long long)c->owner_cookie,t->stream,(unsigned long long)t->generation,(unsigned long long)t->serial,(unsigned long long)now,(unsigned long long)(values[0]&mask),(unsigned long long)(values[2]&mask),(unsigned long long)((values[2]-values[0])&mask),t->valid_bits,t->period_bits,(unsigned long long)recording,(unsigned long long)t->submit_ns,(unsigned long long)t->wait_ns,!t->clock_failed);
  return SSX3_VK_OK;
 }
@@ -213,6 +213,8 @@ enum ssx3_vk_status ssx3_vk_instance_open(struct ssx3_vk_context *c,uint32_t n,c
  }
 #endif
  const char *profile=getenv("SSX3_PROFILE_FRAMES");c->profiling_enabled=profile&&!strcmp(profile,"1");
+ const char *batches=getenv("SSX3_PROFILE_GPU_BATCHES");
+ c->profile_gpu_batches=c->profiling_enabled&&batches&&!strcmp(batches,"1");
  const char *groups=getenv("SSX3_PROFILE_DRAW_GROUPS");
  c->profile_draw_groups=c->profiling_enabled&&groups&&!strcmp(groups,"1");
  const char *fragments=getenv("SSX3_PROFILE_FRAGMENTS");
@@ -645,9 +647,10 @@ VkResult ssx3_vk_wait_fence(struct ssx3_vk_context *c,VkFence fence,uint64_t tim
  if(!stream&&fence==c->fence&&c->draw_fd>=0&&c->capture_fd>=0){
   struct pollfd events[2]={{c->draw_fd,POLLIN,0},{c->capture_fd,POLLIN,0}};
   for(;;){
-   uint64_t budget=remaining<5000000?remaining:5000000;
+   uint64_t budget=remaining<1000000?remaining:1000000;
    struct timespec interval={0,(long)budget};
    int n=ppoll(events,2,&interval,NULL);
+   if(!n&&remaining>budget)serviced+=c->service_pending(c->wait_context)!=0;
    if(n>0&&(events[1].revents&POLLIN)){
     eventfd_t count;
     if(eventfd_read(c->capture_fd,&count)==0){
@@ -665,7 +668,7 @@ VkResult ssx3_vk_wait_fence(struct ssx3_vk_context *c,VkFence fence,uint64_t tim
  }
 #endif
  for(;;){
-  uint64_t span=waits<16?slice:2000000;
+  uint64_t span=waits<16?slice:1000000;
   if(span>remaining)span=remaining;
   result=vkWaitForFences(c->device,1,&fence,VK_TRUE,span);
   if(result!=VK_TIMEOUT||span==remaining)break;

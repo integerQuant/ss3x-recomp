@@ -53,7 +53,7 @@ struct ssx3_game_view {
  struct ssx3_world_placement_hint placement_hint;
  float vector_450[4],vector_470[4];
  uint8_t flag_b4,flag_448,flag_449,flag_480,flag_481;
- unsigned constructed,frame_ready;
+ unsigned constructed,frame_ready,avoidance_changed;
 };
 struct ssx3_native_gameplay_state;
 /* Complete constructor/reset/destructor ownership, bounded to the default
@@ -69,7 +69,9 @@ int ssx3_game_view_reset_active(struct ssx3_game_view *,uint32_t,unsigned *);
 /*5E8F0 on the actual selected controller: preserve its algorithm nodes,
  * invoke each Player reset, then the outer embedded camera and Splash. */
 int ssx3_game_view_retarget(struct ssx3_game_view *,struct ssx3_player *,int reset,unsigned *);
-int ssx3_game_view_reset_player(struct ssx3_game_view *,int32_t identity,uint32_t tick);
+int ssx3_game_view_chases_rider(const struct ssx3_game_view *,const struct ssx3_player *);
+int ssx3_game_view_follows_other_rider(const struct ssx3_game_view *,const struct ssx3_player *);
+int ssx3_game_view_reset_player(struct ssx3_game_view *,const struct ssx3_player *,uint32_t tick);
 /*5B080's controller selection is distinct from Manual's algorithm selection. */
 int ssx3_game_view_select_controller(struct ssx3_game_view *,int32_t selection);
 int ssx3_game_view_update(struct ssx3_game_view *);

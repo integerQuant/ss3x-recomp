@@ -11,6 +11,7 @@
 #include "rendering/scene/camera.h"
 #include "replay/replay_owner.h"
 #include "player/manager/manager.h"
+#include "platform/common/frame_profile.h"
 #include <errno.h>
 #include <string.h>
 
@@ -104,8 +105,17 @@ int ssx3_game_view_update(struct ssx3_game_view *o)
    error=ssx3_game_view_commit_raw_pose(&o->chase.pose,&o->chase.calculation,&o->chase.camera,world);if(error)return error;
   }
   error=ssx3_game_view_avoid_collision(o);if(error)return error;
+  float avoided[4];
+  int trace=ssx3_frame_profile_enabled();
+  if(trace)memcpy(avoided,o->chase.calculation.camera_position,sizeof avoided);
   error=ssx3_game_view_update_shake(o);if(error)return error;
   error=ssx3_game_view_commit_raw_pose(&o->chase.pose,&o->chase.calculation,&o->chase.camera,world);if(error)return error;
+  if(trace){
+   const float *eye=o->chase.camera.position;
+   ssx3_frame_profile_log("NATIVE_CHASE_VIEW tick=%u step=%llu index=%d selection=%d occluded=%d lift=%.3f raw=%.3f,%.3f,%.3f avoided=%.3f,%.3f,%.3f eye=%.3f,%.3f,%.3f\n",
+    game->players->tick,(unsigned long long)game->players->physics_steps,o->view_index,o->controller->active_selection,o->flag_480,o->field_44c,
+    sample.position[0],sample.position[1],sample.position[2],avoided[0],avoided[1],avoided[2],eye[0],eye[1],eye[2]);
+  }
   memcpy(sample.position,o->chase.camera.position,sizeof sample.position);memcpy(sample.orientation,o->chase.camera.orientation,sizeof sample.orientation);
  }else if(o->selected_controller==3){
   if(!o->script||!o->script->active||!o->script->algorithms||!game->players)return ENOTSUP;
@@ -210,7 +220,8 @@ static int history_sample(const struct ssx3_game_view_history *history,uint64_t 
  time-=delay;
  __uint128_t latest=(__uint128_t)history->elapsed[history->count-1]*rate;
  if(time>latest){
-  if(!source&&time-latest>second)return EAGAIN;
+  uint64_t tolerance=rate==90?rate:second;
+  if(!source&&time-latest>tolerance)return EAGAIN;
   time=latest;
  }
  unsigned i=1;
@@ -232,6 +243,72 @@ static int history_sample(const struct ssx3_game_view_history *history,uint64_t 
 int ssx3_game_view_history_sample(const struct ssx3_game_view_history *history,uint64_t elapsed,struct ssx3_game_view_presentation_time *out)
 {
  return history_sample(history,elapsed,0,90,out);
+}
+uint64_t ssx3_game_view_chase_time(const struct ssx3_game_view_history *history,uint64_t elapsed,
+ uint64_t completed,uint32_t rate,uint64_t planned,int uncapped)
+{
+ if(!history||history->count<2||history->count>3||rate<=90||completed<3)return elapsed;
+ const uint64_t second=1000000000;
+ uint64_t camera=history->elapsed[history->count-1];
+ uint64_t step=(uint64_t)((__uint128_t)camera*90/second);
+ if(step>completed||completed-step>2||((__uint128_t)step*second+89)/90!=camera)return elapsed;
+ uint64_t lead=second*(rate-90)/(180ULL*rate);
+ if(lead>second/2/rate)lead=second/2/rate;
+ int scheduled=planned&&planned>=elapsed&&planned-elapsed<=second/rate;
+ if(uncapped){
+  if((__uint128_t)elapsed*90/second!=completed)return elapsed;
+  lead=second/90;
+ }else if(scheduled)lead=planned-elapsed+second/180;
+ __uint128_t limit=((__uint128_t)(step+3)*second-1)/90;
+ if(uncapped||scheduled||step==completed)limit=((__uint128_t)(completed+2)*second-1)/90;
+ if(limit<=elapsed||elapsed>UINT64_MAX-lead)return elapsed;
+ return elapsed+lead>limit?(uint64_t)limit:elapsed+lead;
+}
+int ssx3_game_view_history_chase(const struct ssx3_game_view_history *history,uint64_t elapsed,
+ uint64_t completed,struct ssx3_game_view_presentation_time *out)
+{
+ if(!history||!out||history->count>3)return EINVAL;
+ if(history->count<2)return EAGAIN;
+ unsigned last=history->count-1;
+ const struct ssx3_game_view_snapshot *views=&history->frames[last];
+ uint64_t camera=history->elapsed[last];
+ const uint64_t second=1000000000;
+ __uint128_t now=(__uint128_t)elapsed*90;
+ if(views->count!=1||views->controller[0]!=2||now<=2*second+(__uint128_t)camera*90+90)return EAGAIN;
+ __uint128_t time=now-2*second;
+ uint64_t step=(uint64_t)(time/second);
+ uint64_t base=(uint64_t)((__uint128_t)camera*90/second);
+ if(!step||step>=completed||base>step||completed-base>2||((__uint128_t)base*second+89)/90!=camera)return EAGAIN;
+ *out=(struct ssx3_game_view_presentation_time){.views=*views,.step=step,.source_ns=camera,
+  .alpha=(float)((double)(time%second)/(double)second)};
+ return 0;
+}
+int ssx3_game_view_chase_move(struct ssx3_native_game_camera *camera,const float basis[16],
+ const float origin[4],const float shown[4])
+{
+ if(!camera||!basis||!origin||!shown)return EINVAL;
+ struct ssx3_native_game_camera next=*camera;
+ for(unsigned i=0;i<3;i++){
+  next.position[i]=(float)(camera->position[i]+((double)shown[i]-origin[i]));
+  if(!isfinite(next.position[i]))return EDOM;
+ }
+ ssx3_native_game_camera_update_view(&next,basis);
+ *camera=next;return 0;
+}
+int ssx3_game_view_chase_join(const struct ssx3_game_view_chase_draw *prior,struct ssx3_game_view_chase_draw *next,
+ const float basis[16],const float position[4])
+{
+ if(!prior||!next||!basis||!position)return EINVAL;
+ if(!prior->publication||prior->publication>next->publication||prior->step>next->step||next->step-prior->step>1||
+    prior->cut!=next->cut||prior->player!=next->player||prior->scene!=next->scene||prior->selection!=next->selection||
+    memcmp(prior->camera.target_projection,next->camera.target_projection,sizeof next->camera.target_projection))return 0;
+ float elapsed=(float)(next->step-prior->step)+next->alpha-prior->alpha;
+ float span=prior->carried&&prior->publication!=next->publication?1.0f:prior->remaining;
+ if(elapsed<0||elapsed>=span)return 0;
+ struct ssx3_native_game_camera from=prior->camera,result;
+ int e=ssx3_game_view_chase_move(&from,basis,prior->position,position);if(e)return e;
+ e=sample_camera(&from,&next->camera,basis,elapsed/span,&result);if(e)return e;
+ next->camera=result;next->remaining=span-elapsed;return 0;
 }
 static int rejoin_frame(const struct ssx3_game_view_history *history,uint64_t elapsed,int source,
  uint64_t completed,uint64_t live,uint64_t camera_ns,struct ssx3_game_view_presentation_time *out)

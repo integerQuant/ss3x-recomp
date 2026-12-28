@@ -37,6 +37,7 @@
 #include <stdlib.h>
 #include "services/process/game_process_context.h"
 #include "gameplay/views/layout.h"
+#include "gameplay/views/view.h"
 #include "scene/lighting/accumulate.h"
 #include <errno.h>
 #include <stdio.h>
@@ -405,11 +406,12 @@ struct ssx3_player_presentation_entry {
  uint64_t cut;
 };
 struct ssx3_player_presentation {
+ struct ssx3_game_view_chase_draw chase;
  struct ssx3_game_view_snapshot cameras,source_cameras;
  struct ssx3_native_physics_stamp latest;
  float grid_alpha;
  uint64_t input_row,sample_ns;
- unsigned submitted,source,interval,event_state;
+ unsigned submitted,source,interval,event_state,chase_move;
  struct ssx3_game_texture *targets[6],*effects[3];
  struct ssx3_renderer *renderer;
  struct ssx3_player_shadow captures[6];
@@ -476,6 +478,7 @@ struct effect_row {
  int32_t count;
 };
 struct ssx3_player_effect_history {
+ struct ssx3_game_view_chase_draw chase;
  struct effect_row rows[3];
  struct ssx3_gameplay_overlay *overlay;
  uint64_t owner,epoch,slot,anchor_row,sample_ns;
@@ -587,6 +590,16 @@ static int capture_board_effects(struct ssx3_player_presentation *frame,struct s
  if(entry->wake.used>1){e=retain_effect(frame,2,entry->wake.selector);if(e)return e;}
  e=ssx3_player_particle_acquire(&entry->particles,src->particles,frame->renderer);if(e)return e;
  return capture_ribbons(entry,p,&src->ribbons,frame->renderer);
+}
+static int capture_live_effects(struct ssx3_player_presentation *frame,struct ssx3_player_presentation_entry *entry,
+ const struct ssx3_player *p,const struct ssx3_native_gameplay_state *g)
+{
+ struct rider_effects effects={0};
+ int e=record_effects(&effects,p,g);
+ if(!e)e=capture_board_effects(frame,entry,p,&effects);
+ ssx3_player_particle_release(&effects.particles);
+ ssx3_trail_sample_release(&effects.trail);
+ return e;
 }
 static int presentation_entry(const struct ssx3_player_presentation *frame,unsigned index,
  const struct ssx3_player *p,const struct ssx3_player_manager *m)
@@ -723,11 +736,7 @@ int ssx3_player_presentation_interval(struct ssx3_native_gameplay_state *g,int s
  if(state){e=event_sample(g,frame);if(e)goto fail;}
  for(int32_t i=0;i<count;i++){
   struct ssx3_player *p=roster[i];struct ssx3_player_presentation_entry *entry=&frame->entries[i];
-  struct rider_effects effects={0};
-  e=record_effects(&effects,p,g);
-  if(!e)e=capture_board_effects(frame,entry,p,&effects);
-  ssx3_player_particle_release(&effects.particles);
-  ssx3_trail_sample_release(&effects.trail);
+  e=capture_live_effects(frame,entry,p,g);
   if(e)goto fail;
  }
  *out=frame;return 0;
@@ -745,6 +754,9 @@ static void present_after(struct ssx3_native_gameplay_state *g,uint64_t until)
 static int defer_sample(struct ssx3_native_gameplay_state *g,int source,uint64_t deadline,uint64_t *wake,
  const char *reason,int rider)
 {
+ if(source&&ssx3_frame_profile_enabled())
+  ssx3_frame_profile_log("NATIVE_SCENE_UNAVAILABLE cause=%s step=%llu row=%llu history=%u rider=%d\n",
+   reason,(unsigned long long)g->schedule.committed,(unsigned long long)g->schedule.input_row,g->schedule.cameras.count,rider);
  if(!source&&g->schedule.active&&g->schedule.physics_hz==90){
   if(deadline){*wake=deadline;present_after(g,deadline);}
   if(ssx3_frame_profile_enabled())ssx3_frame_profile_log("NATIVE_SCENE_DEFER cause=%s step=%llu row=%llu history=%u rider=%d wake_ns=%llu\n",
@@ -783,16 +795,9 @@ static uint64_t rider_sample_time(const struct ssx3_player_effect_history *last,
   __uint128_t aligned=((__uint128_t)time->step*1000000000u+89u)/90u;
   if(aligned<=actual)return (uint64_t)aligned;
  }
- if(!last||!last->sample_ns||last->owner!=owner||last->epoch!=epoch||last->numerator!=rate||
-    denominator!=1||last->denominator!=1||rate<physics||!physics||last->slot>=time->slot||
-    time->slot-last->slot!=1||actual<=last->sample_ns)return actual;
- uint64_t period=(UINT64_C(1000000000)+rate/2u)/rate;
- if(!period||last->sample_ns>UINT64_MAX-period)return actual;
- uint64_t target=last->sample_ns+period;
- if((target>actual?target-actual:actual-target)>period/4)return actual;
- if((__uint128_t)target*physics/1000000000u!=time->step||
-    (__uint128_t)target*rate/1000000000u!=time->slot)return actual;
- return target;
+ if(!last||last->owner!=owner||last->epoch!=epoch||last->numerator!=rate||
+    denominator!=1||last->denominator!=1)return actual;
+ return ssx3_native_present_sample_ns(time,last->slot,last->sample_ns,physics,rate);
 }
 int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32_t numerator,uint32_t denominator,int source,
  struct ssx3_player_presentation **out,uint64_t *wake)
@@ -843,8 +848,23 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
  if(!count)return ENODATA;
  for(int32_t i=0;i<count;i++)if(roster[i]->effect_owner_active)return defer_sample(g,source,deadline,wake,"script",i);
  struct ssx3_game_view_presentation_time sample;
- uint64_t sample_ns=s->uncapped?time.elapsed_ns:rider_sample_time(last,&time,generation,epoch,s->physics_hz,numerator,denominator);
- e=ssx3_game_view_history_frame_rate(&s->cameras,sample_ns,source,s->physics_hz,time.step,
+ int rejoining=s->physics_hz==90&&numerator>90&&s->live_step&&time.step>s->live_step&&time.step-s->live_step<=2;
+ uint64_t sample_ns=s->uncapped||rejoining?time.elapsed_ns:rider_sample_time(last,&time,generation,epoch,s->physics_hz,numerator,denominator);
+ uint64_t view_ns=sample_ns;
+ int chase=0,follow=0;
+ if(!regular&&!domain->playback&&s->physics_hz==90&&!s->live_step&&numerator>90&&denominator==1&&
+    ssx3_game_view_chases_rider(g->views->owned_views[0],roster[0])){
+  follow=1;
+  const struct ssx3_native_draw_budget *budget=&s->draw_budget;
+  uint64_t planned=0;
+  if(!s->uncapped&&budget->rate==numerator&&budget->origin_ns==clock->origin_ns&&budget->deadline_ns>=now)
+   planned=budget->deadline_ns-clock->origin_ns;
+  view_ns=ssx3_game_view_chase_time(&s->cameras,planned?time.elapsed_ns:sample_ns,time.step,numerator,planned,s->uncapped);
+  e=ssx3_game_view_history_chase(&s->cameras,view_ns,time.step,&sample);
+  if(e&&e!=EAGAIN)return e;
+  chase=!e;
+ }
+ if(!chase)e=ssx3_game_view_history_frame_rate(&s->cameras,view_ns,source,s->physics_hz,time.step,
   s->live_step,s->live_camera_ns,&sample);
  if(e==EAGAIN)return defer_sample(g,source,s->cameras.count<2?deadline:0,wake,"camera",-1);
  if(e)return e;
@@ -869,25 +889,86 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
   const struct ssx3_menu_physics_history *history=&scene->physics_history;
   const struct ssx3_menu_physics_pose *a=&history->previous,*b=&history->current;
   if(time.step-sample.step==2){a=&history->older;b=&history->previous;}
-  if(!a->pose||!b->pose||!history->current.pose){e=defer_sample(g,source,deadline,wake,"pose_pair",i);goto fail;}
+  const struct rider_effects *fx=&effects->riders[i];
+  int prior=i&&history->recovery_step&&time.step>=history->recovery_step&&
+   (__uint128_t)effects->elapsed*s->physics_hz<(__uint128_t)history->recovery_step*1000000000u;
+  int independent=i&&(prior||sample.step<history->recovery_step)&&ssx3_game_view_follows_other_rider(g->views->owned_views[0],p);
+  const struct ssx3_menu_physics_pose *recovery=independent?ssx3_menu_physics_recovery_pose(history,sample.step):NULL;
+  if(!recovery&&(!a->pose||!b->pose||!history->current.pose)){e=defer_sample(g,source,deadline,wake,"pose_pair",i);goto fail;}
   const struct ssx3_native_physics_stamp *latest=&history->current.time;
-  if(latest->owner!=generation||latest->epoch!=epoch||latest->step!=time.step||
-     latest->rate!=s->physics_hz||a->time.step!=sample.step||b->time.step!=sample.step+1||
+  if(latest->owner!=generation||latest->epoch!=epoch||latest->step!=time.step||latest->rate!=s->physics_hz||
      (i&&latest->legacy_tick!=frame->latest.legacy_tick)){e=ESTALE;goto fail;}
-  if(!i){frame->previous=a->time;frame->current=b->time;frame->latest=*latest;}
   entry->cut=history->cut;
-  e=ssx3_rider_pose_sample(&a->rider,&b->rider,sample.alpha,&entry->rider);
-  if(e==EAGAIN)e=defer_sample(g,source,deadline,wake,"rider",i);
-  if(e)goto fail;
-  e=ssx3_menu_scene_physics_sample_acquire(scene,&frame->previous,&frame->current,entry->cut,sample.alpha,&entry->pose);
-  if(e==EAGAIN)e=defer_sample(g,source,0,wake,"pose_sample",i);
-  if(e)goto fail;
+  if(recovery){
+   if(!ssx3_menu_scene_pose_retain(recovery->pose)){e=EOVERFLOW;goto fail;}
+   entry->pose=recovery->pose;entry->rider=recovery->rider;
+  }else{
+   if(a->time.step!=sample.step||b->time.step!=sample.step+1){e=ESTALE;goto fail;}
+   if(!i){frame->previous=a->time;frame->current=b->time;frame->latest=*latest;}
+   e=ssx3_rider_pose_sample(&a->rider,&b->rider,sample.alpha,&entry->rider);
+   if(e==EAGAIN)e=defer_sample(g,source,deadline,wake,"rider",i);
+   if(e)goto fail;
+   if(!i&&chase){
+    uint64_t base_step=(uint64_t)((__uint128_t)sample.source_ns*s->physics_hz/1000000000u);
+    const struct ssx3_menu_physics_pose *base=base_step==sample.step?a:&history->older;
+    if(!base->pose||!base->rider.valid||base->time.step!=base_step||base->time.owner!=generation||
+       base->time.epoch!=epoch||base->time.rate!=s->physics_hz||base->cut!=entry->cut||
+       base->rider.override!=entry->rider.override||
+       fx->player!=(uintptr_t)p||fx->scene!=(uintptr_t)entry->owner||fx->cut!=entry->cut||
+       a->cut!=entry->cut||b->cut!=entry->cut||fx->board_override!=entry->rider.override){
+     e=defer_sample(g,source,deadline,wake,"chase_cut",i);goto fail;
+    }
+    float target[4];
+    ssx3_menu_physics_chase_position(base,a,b,sample.alpha,entry->rider.position,target);
+    e=ssx3_game_view_chase_move(&frame->cameras.camera[0],s->cameras.basis,base->rider.position,target);
+    if(!e&&ssx3_frame_profile_enabled()&&(b->anchor.rotation_exit||(base!=a&&a->anchor.rotation_exit)))
+     ssx3_frame_profile_log("NATIVE_CHASE_LANDING slot=%llu step=%llu base=%llu alpha_ppm=%u pivot=%.3f,%.3f,%.3f\n",
+      (unsigned long long)time.slot,(unsigned long long)sample.step,(unsigned long long)base_step,(unsigned)(sample.alpha*1000000.0f),
+      entry->rider.position[0]-target[0],entry->rider.position[1]-target[1],entry->rider.position[2]-target[2]);
+    if(e)goto fail;
+    frame->chase_move=1;
+   }
+   if(!i&&follow&&last&&s->cameras.count>=2&&frame->cameras.count==1&&!entry->rider.override&&
+      a->cut==entry->cut&&b->cut==entry->cut){
+    const struct ssx3_game_view *view=g->views->owned_views[0];
+    if(!view->flag_480&&!view->flag_449&&!view->avoidance_changed){
+     struct ssx3_game_view_chase_draw *next=&frame->chase;
+     const struct ssx3_game_view_chase_draw *prior=&last->chase;
+     next->step=sample.step;next->alpha=sample.alpha;next->cut=entry->cut;
+     next->publication=s->cameras.elapsed[s->cameras.count-1];next->carried=chase;
+     next->player=(uintptr_t)p;next->scene=(uintptr_t)entry->owner;
+     next->selection=view->controller->active_selection;next->camera=frame->cameras.camera[0];
+     ssx3_menu_physics_chase_position(a,a,b,sample.alpha,entry->rider.position,next->position);
+     if(last->owner==generation&&last->epoch==epoch&&last->numerator==numerator&&last->denominator==denominator&&
+        prior->publication>=s->cameras.elapsed[s->cameras.count-2]){
+      float target[4];
+      ssx3_menu_physics_chase_position(prior->step==sample.step?a:&history->older,a,b,sample.alpha,entry->rider.position,target);
+      e=ssx3_game_view_chase_join(prior,next,s->cameras.basis,target);if(e)goto fail;
+      if(next->remaining>0&&ssx3_frame_profile_enabled()){
+       const float *raw=frame->cameras.camera[0].position;
+       ssx3_frame_profile_log("NATIVE_CHASE_JOIN slot=%llu step=%llu remaining=%.4f raw=%.3f,%.3f,%.3f\n",
+        (unsigned long long)time.slot,(unsigned long long)sample.step,next->remaining,raw[0],raw[1],raw[2]);
+      }
+      frame->cameras.camera[0]=next->camera;
+     }
+    }
+   }
+   e=ssx3_menu_scene_physics_sample_acquire(scene,&frame->previous,&frame->current,entry->cut,sample.alpha,&entry->pose);
+   if(e==EAGAIN)e=defer_sample(g,source,0,wake,"pose_sample",i);
+   if(e)goto fail;
+  }
   e=presentation_entry(frame,(unsigned)i,p,m);if(e)goto fail;
-  e=capture_board_effects(frame,entry,p,&effects->riders[i]);
+  int fresh=independent&&prior&&fx->player==(uintptr_t)p&&fx->scene==(uintptr_t)entry->owner&&
+   (fx->cut<entry->cut||(fx->cut==entry->cut&&fx->board_override!=entry->rider.override));
+  e=fresh?capture_live_effects(frame,entry,p,g):capture_board_effects(frame,entry,p,fx);
+  if(ssx3_frame_profile_enabled()&&(fresh||recovery))
+   ssx3_frame_profile_log("NATIVE_RIDER_RECOVERY index=%d step=%llu sample=%llu reset=%llu hold=%d fresh=%d error=%d\n",
+    i,(unsigned long long)latest->step,(unsigned long long)sample.step,(unsigned long long)history->recovery_step,
+    recovery!=NULL,fresh,e);
   if(e==EAGAIN)e=defer_sample(g,source,0,wake,"board",i);
   if(e)goto fail;
   if(ssx3_frame_profile_enabled()&&m->state==5){
-   const float *camera=sample.views.camera[0].position,*rider=entry->rider.position;
+   const float *camera=frame->cameras.camera[0].position,*rider=entry->rider.position;
    ssx3_frame_profile_log("NATIVE_RIDER_SAMPLE epoch=%llu physics=%u source=%u slot=%llu step=%llu alpha_ppm=%u index=%d rider=%.3f,%.3f,%.3f camera=%.3f,%.3f,%.3f\n",
     (unsigned long long)epoch,s->physics_hz,(unsigned)source,(unsigned long long)time.slot,(unsigned long long)sample.step,
     (unsigned)(sample.alpha*1000000.0f),i,rider[0],rider[1],rider[2],camera[0],camera[1],camera[2]);
@@ -910,6 +991,10 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
  }
  struct ssx3_game_view_snapshot checked;
  e=ssx3_player_presentation_cameras(frame,g,&checked);if(e)goto fail;
+ if(!regular&&!rejoining&&!domain->playback&&s->physics_hz==90&&numerator==s->frame_limit&&denominator==1){
+  frame->time.next_ns=ssx3_native_present_next_extra(clock->origin_ns,time.next_ns,sample_ns,numerator);
+  *wake=frame->time.next_ns&&frame->time.next_ns<deadline?frame->time.next_ns:deadline;
+ }
  *out=frame;return 0;
 fail:
  ssx3_player_presentation_release(&frame);return e;
@@ -1141,7 +1226,14 @@ int ssx3_player_presentation_draw_view(struct ssx3_player_presentation *frame,st
   }else if(wall&&ssx3_frame_profile_enabled())ssx3_frame_profile_log("NATIVE_%s_SHADOWS row=%llu serial=%llu riders=%u reused=%u\n",
     wall==3?"INTRO":"COUNTDOWN",(unsigned long long)frame->input_row,(unsigned long long)g->scene_frame.update_serial,riders,reused);
   if(frame->interval){release_view_targets(frame);goto done;}
+  if(ssx3_frame_profile_enabled()&&frame->current.rate==90&&!m->domain_timing.playback)
+   ssx3_frame_profile_log("NATIVE_POSE_DRAW monotonic_ns=%llu renderer=%llu cycle=%u owner=%llu epoch=%llu step=%llu next_step=%llu latest=%llu alpha_ppm=%u source=%u chase_move=%u\n",
+    (unsigned long long)ssx3_frame_profile_clock(CLOCK_MONOTONIC),(unsigned long long)(uintptr_t)r,frame->cycle,
+    (unsigned long long)frame->current.owner,(unsigned long long)frame->current.epoch,
+    (unsigned long long)frame->previous.step,(unsigned long long)frame->current.step,(unsigned long long)frame->latest.step,
+    (unsigned)(frame->grid_alpha*1000000.0f),frame->source,frame->chase_move);
   struct ssx3_player_effect_history *last=g->schedule.effects;
+  last->chase=frame->chase;
   last->owner=frame->current.owner;last->epoch=frame->current.epoch;
   last->numerator=frame->numerator;last->denominator=frame->denominator;last->slot=frame->time.slot;last->sample_ns=frame->sample_ns;
   if(frame->numerator==g->schedule.frame_limit&&frame->denominator==1){

@@ -1,6 +1,8 @@
 #define _POSIX_C_SOURCE 200809L
 #include "platform/common/time.h"
 #include "input/controller.h"
+#include "input/poll.h"
+#include "platform/common/frame_profile.h"
 #include "services/numeric/renderer_numeric.h"
 #include <errno.h>
 #include <stdlib.h>
@@ -11,6 +13,8 @@
 #include <SDL.h>
 struct admitted_binding {uint32_t index,destination,threshold;int sign;};
 struct ssx3_native_controller {
+ struct ssx3_native_pad_history history;
+ uint64_t history_token,row_ns,report_ns;unsigned polling,observations;
  struct ssx3_native_input_owner *host;ssx3_host_input_selection selection;atomic_uint_least64_t token;
  ssx3_host_input_map *mapper;ssx3_host_input_map_config config;ssx3_host_input_map_profile profile;
  ssx3_map_action actions[SSX3_HOST_INPUT_MAP_MAX_ACTIONS];ssx3_map_binding *bindings;
@@ -83,8 +87,16 @@ int ssx3_native_controller_set_motor_strength(struct ssx3_native_controller *c,u
  if(value<0)value=0;else if(value>65535)value=65535;
  atomic_store(&c->desired[motor],(uint16_t)value);return 1;
 }
+static void reset_history(struct ssx3_native_controller *c)
+{
+ c->history.count=c->history.next=0;c->history_token=c->row_ns=c->report_ns=0;c->observations=0;
+}
 void ssx3_native_controller_focus_withdrawn(struct ssx3_native_controller *c)
-{if(c)atomic_store(&c->rumble_rearm,1);}
+{
+ if(!c)return;
+ atomic_store(&c->rumble_rearm,1);
+ pthread_mutex_lock(&c->feedback_lock);reset_history(c);pthread_mutex_unlock(&c->feedback_lock);
+}
 static int default_button(const ssx3_host_input_sdl_profile *p,const ssx3_host_input_report *r,int code)
 {for(unsigned i=0;i<p->capabilities.buttons;i++)if(p->button_codes[i]==code)return (int)((r->state.buttons[i/64]>>(i%64))&1u);return 0;}
 static int32_t default_axis(const ssx3_host_input_sdl_profile *p,const ssx3_host_input_report *r,int code)
@@ -105,11 +117,12 @@ static int native_rumble_request(const ssx3_host_input_sdl_profile *profile,uint
   if(profile->motor_codes[i]==SSX3_HOST_INPUT_SDL_HIGH_FREQUENCY)hi=(int)i;}
  if(lo<0||hi<0)return 0;*out=(ssx3_host_input_rumble){{0}};out->motors[lo]=low;out->motors[hi]=high;return 1;
 }
-int ssx3_native_controller_sample_raw(struct ssx3_native_controller *c,struct ssx3_native_controller_state *out,struct ssx3_native_controller_result *result)
+static int sample_device(struct ssx3_native_controller *c,struct ssx3_native_controller_state *out,struct ssx3_native_controller_result *result,int supplemental)
 {
  if(!c||!out||!result)return 0;memset(result,0,sizeof *result);int first_error=0,operation_error=0;
  if(!atomic_load(&c->present)){detach(c,result);return 1;}
- if(c->use_default){ssx3_host_input_selection selection={0};int present=0;
+ if(supplemental&&!atomic_load(&c->token))return 1;
+ if(!supplemental&&c->use_default){ssx3_host_input_selection selection={0};int present=0;
   result->host=ssx3_native_input_owner_resolve_port(c->host,c->port,&selection,&present,&operation_error);if(operation_error)first_error=operation_error;
   if(result->host!=SSX3_HOST_INPUT_OK){result->native_error=first_error;return 1;}
   if(!present||selection.id!=c->selection.id||selection.kind!=c->selection.kind){struct ssx3_native_controller_result cleanup={0};
@@ -149,7 +162,7 @@ int ssx3_native_controller_sample_raw(struct ssx3_native_controller *c,struct ss
  }
  ssx3_host_input_code rumble_error=SSX3_HOST_INPUT_OK;
  uint16_t desired0=atomic_load(&c->desired[0]),desired1=atomic_load(&c->desired[1]);
- if(atomic_load(&c->rumble_rearm)||desired0!=c->sent[0]||desired1!=c->sent[1]){
+ if(!supplemental&&(atomic_load(&c->rumble_rearm)||desired0!=c->sent[0]||desired1!=c->sent[1])){
   ssx3_host_input_rumble rumble={{0}};int rumble_available=native_rumble_request(&c->sdl_profile,desired0,desired1,&rumble);
   pthread_mutex_lock(&c->feedback_lock);while(c->feedback_busy){int e=pthread_cond_wait(&c->feedback_changed,&c->feedback_lock);if(e){pthread_mutex_unlock(&c->feedback_lock);result->native_error=e;return 0;}}uint64_t output_token=atomic_load(&c->token);if(!output_token){pthread_mutex_unlock(&c->feedback_lock);rumble_error=SSX3_HOST_INPUT_UNAVAILABLE;goto output_done;}atomic_exchange(&c->rumble_rearm,0);c->feedback_busy=1;pthread_mutex_unlock(&c->feedback_lock);
   c->sent[0]=desired0;c->sent[1]=desired1;
@@ -181,6 +194,60 @@ int ssx3_native_controller_sample_raw(struct ssx3_native_controller *c,struct ss
   else {value*=binding.sign;int32_t axis=value>=0?(int32_t)(((int64_t)value*32767+32768)/65536):-(int32_t)((-(int64_t)value*32768+32768)/65536);state.axis[binding.destination-16]=(int16_t)axis;}
  }
  *out=state;result->sample_count=24;return 1;
+}
+void ssx3_native_controller_start_polling(struct ssx3_native_controller *c)
+{c->polling=1;}
+static int observe(struct ssx3_native_controller *c,struct ssx3_native_controller_state *out,
+ struct ssx3_native_controller_result *result,int supplemental)
+{
+ int ok=sample_device(c,out,result,supplemental);
+ if(!c||!c->polling||!out||!result)return ok;
+ uint64_t token=atomic_load(&c->token),at=0;
+ if(ok&&token&&result->sample_count==24&&!result->native_error){
+  struct timespec now;int e=ssx3_host_monotonic(&now);
+  if(e){result->native_error=e;ok=0;}
+  else at=(uint64_t)now.tv_sec*1000000000u+now.tv_nsec;
+ }
+ pthread_mutex_lock(&c->feedback_lock);
+ if(!at||token!=c->history_token)reset_history(c);
+ if(at){
+  c->history_token=token;
+  ssx3_native_pad_publish(&c->history,out,at);
+  if(!supplemental){
+   struct ssx3_native_pad_window window;
+   if(ssx3_native_pad_read(&c->history,c->row_ns,at,&window))*out=window.last.state;
+   c->row_ns=at;
+  }
+ }
+ pthread_mutex_unlock(&c->feedback_lock);
+ if(at&&ssx3_frame_profile_enabled()){
+  if(!c->report_ns)c->report_ns=at;
+  else ++c->observations;
+  if(at-c->report_ns>=1000000000u){
+   ssx3_frame_profile_log("NATIVE_PAD_RATE monotonic_ns=%llu token=%llu polls=%u span_ns=%llu\n",
+    (unsigned long long)at,(unsigned long long)token,c->observations,(unsigned long long)(at-c->report_ns));
+   c->report_ns=at;c->observations=0;
+  }
+ }
+ return ok;
+}
+int ssx3_native_controller_sample_raw(struct ssx3_native_controller *c,struct ssx3_native_controller_state *out,
+ struct ssx3_native_controller_result *result)
+{return observe(c,out,result,0);}
+int ssx3_native_controller_poll(struct ssx3_native_controller *c,struct ssx3_native_controller_result *result)
+{
+ struct ssx3_native_controller_state state;
+ return observe(c,&state,result,1)&&!result->native_error&&!result->cleanup&&!result->map&&
+  (result->host==SSX3_HOST_INPUT_OK||result->host==SSX3_HOST_INPUT_UNFOCUSED);
+}
+int ssx3_native_controller_read(struct ssx3_native_controller *c,uint64_t after,uint64_t cutoff,struct ssx3_native_pad_window *out)
+{
+ if(!c||!out||!c->polling)return 0;
+ pthread_mutex_lock(&c->feedback_lock);
+ int valid=c->history_token&&c->history_token==atomic_load(&c->token)&&atomic_load(&c->present)&&
+  ssx3_native_pad_read(&c->history,after,cutoff,out);
+ if(valid)out->token=c->history_token;
+ pthread_mutex_unlock(&c->feedback_lock);return valid;
 }
 int ssx3_native_controller_sample(struct ssx3_native_controller *c,const struct ssx3_native_input_calibration calibration[24],struct ssx3_native_input_controls *out,struct ssx3_native_controller_result *result)
 {if(!calibration||!out)return 0;struct ssx3_native_controller_state state;int okay=ssx3_native_controller_sample_raw(c,&state,result);

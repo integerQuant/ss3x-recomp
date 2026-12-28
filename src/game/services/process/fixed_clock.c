@@ -1,4 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
+#include "services/process/draw_budget.h"
 #include "platform/common/time.h"
 #include "services/process/fixed_clock.h"
 #include <errno.h>
@@ -178,6 +179,62 @@ int ssx3_native_fixed_clock_frame(const struct ssx3_native_fixed_clock *physics,
  *out=(struct ssx3_native_present_time){.slot=slot,.next_ns=next,.step=physics->completed,.elapsed_ns=sample-physics->origin_ns,
   .alpha=(float)((double)phase/(double)period)};
  return 0;
+}
+void ssx3_native_draw_budget_update(struct ssx3_native_draw_budget *budget,const ssx3_frame_clock_frame *frame,
+ uint64_t start,uint64_t origin,uint32_t rate)
+{
+ struct ssx3_native_draw_budget prior=*budget;
+ *budget=(struct ssx3_native_draw_budget){0};
+ if(!frame||rate<=90||rate>SECOND||!start||start<origin||!frame->deadline_valid||!frame->owner_generation||
+    !frame->receipt_id||frame->wait_started_ns<start||frame->wake_ns<frame->wait_started_ns||
+    frame->wake_ns<frame->deadline_ns||frame->missed_deadlines||frame->schedule_index==UINT64_MAX)return;
+ uint64_t period=(SECOND+rate-1)/rate;
+ uint64_t delta=(uint64_t)(((__uint128_t)(frame->schedule_index+1)*SECOND)/rate-
+                           ((__uint128_t)frame->schedule_index*SECOND)/rate);
+ if(frame->deadline_ns>UINT64_MAX-delta||frame->wake_ns-frame->deadline_ns>=delta)return;
+ uint64_t deadline=frame->deadline_ns+delta;
+ uint64_t work=frame->wait_started_ns-start;
+ if(prior.owner==frame->owner_generation&&prior.epoch==frame->epoch&&prior.rate==rate&&
+    prior.origin_ns==origin&&prior.receipt+1==frame->receipt_id&&prior.deadline_ns==frame->deadline_ns){
+  uint64_t peak=prior.work_ns-prior.work_ns/32;
+  if(work<peak)work=peak;
+ }
+ if(work>period)work=period;
+ uint64_t reserve=work+work/2+500000;
+ uint64_t after=reserve<period&&deadline>reserve?deadline-reserve:0;
+ *budget=(struct ssx3_native_draw_budget){.owner=frame->owner_generation,.epoch=frame->epoch,
+  .receipt=frame->receipt_id,.origin_ns=origin,.rate=rate,.deadline_ns=deadline,.start_ns=after,.work_ns=work};
+}
+static uint64_t render_period_ns(uint32_t rate)
+{return (SECOND+rate/2u)/rate;}
+uint64_t ssx3_native_present_next_extra(uint64_t origin,uint64_t next,uint64_t sample,uint32_t rate)
+{
+ if(!next||!sample||rate<=90)return next;
+ uint64_t period=render_period_ns(rate);
+ __uint128_t earliest=(__uint128_t)origin+sample+period-period/2;
+ return earliest>next&&earliest<=UINT64_MAX?(uint64_t)earliest:next;
+}
+uint64_t ssx3_native_present_sample_ns(const struct ssx3_native_present_time *time,uint64_t last_slot,
+ uint64_t last_ns,uint32_t physics,uint32_t rate)
+{
+ uint64_t actual=time->elapsed_ns;
+ if(!physics||rate<physics||!last_ns||actual<=last_ns||time->slot<last_slot)return actual;
+ uint64_t period=render_period_ns(rate);
+ if(!period||last_ns>UINT64_MAX-period)return actual;
+ uint64_t target=last_ns+period;
+ uint64_t distance=target>actual?target-actual:actual-target;
+ if(physics==90&&rate>physics){
+  if(time->slot-last_slot>2||distance>=period)return actual;
+  if(distance>period/2)target=target>actual?actual+period/2:actual-period/2;
+  __uint128_t begin=((__uint128_t)time->step*SECOND+physics-1)/physics;
+  if((__uint128_t)actual*physics/SECOND!=time->step)return actual;
+  if(target<begin)return (uint64_t)begin;
+  return target;
+ }
+ if(time->slot-last_slot!=1||distance>period/4||
+    (__uint128_t)target*physics/SECOND!=time->step||
+    (__uint128_t)target*rate/SECOND!=time->slot)return actual;
+ return target;
 }
 int ssx3_native_fixed_clock_presentation(const struct ssx3_native_fixed_clock *physics,uint64_t now,
  uint32_t numerator,uint32_t denominator,struct ssx3_native_present_time *out)

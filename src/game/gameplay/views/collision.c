@@ -50,6 +50,7 @@ int ssx3_game_view_avoid_collision(struct ssx3_game_view *o)
  float sign=gt(dot,0.0f)?-1.0f:1.0f;cross=rescale(cross,mul(sign,50.0f));
  struct ssx3_world_contact contact;float fraction;
  int e=query(o,_mm_add_ps(start,cross),_mm_add_ps(end,cross),&contact,&fraction,1);if(e)return e;
+ float prior_lift=o->field_44c;
  if(gt(fraction,0.0f)){
   float change;
   if(gt(fraction,0.5f)){
@@ -65,6 +66,7 @@ int ssx3_game_view_avoid_collision(struct ssx3_game_view *o)
   }
   memcpy(o->vector_450,contact.normal,sizeof o->vector_450);
  }
+ o->avoidance_changed=o->field_44c!=prior_lift;
  eye=_mm_add_ps(eye,_mm_mul_ps(up,_mm_set1_ps(o->field_44c)));
  eye=_mm_sub_ps(target,rescale(_mm_sub_ps(target,eye),original_distance));
  o->field_44c=mul(o->field_44c,0.97f);_mm_storeu_ps(c->camera_position,eye);

@@ -376,6 +376,16 @@ int ssx3_native_process_input_capture_barrier(struct ssx3_native_process_input *
  uint64_t now=0;e=ssx3_native_fixed_clock_now(&now);if(!e&&now<=cutoff)e=EAGAIN;
  int u=pthread_mutex_unlock(&p->replay_lock);return e?e:u;
 }
+int ssx3_native_process_input_pad(struct ssx3_native_process_input *p,unsigned port,uint64_t cutoff,
+ const struct ssx3_native_pad_cursor *previous,struct ssx3_native_pad_cursor *next,
+ struct ssx3_native_game_controls *controls,struct ssx3_native_pad_window *window)
+{
+ if(!p||port>=4||!previous||!next||!controls||!window||!on_source(p)||p->current!=&p->replay||
+    p->observations_retiring||p->closing||p->retired||controls->count!=24)return 0;
+ if(!ssx3_native_controller_read(p->controllers[port],previous->cutoff_ns,cutoff,window))return 0;
+ ssx3_native_pad_controls(window,p->calibration,previous,controls,next);
+ return 1;
+}
 int ssx3_native_process_input_decoded_view(struct ssx3_native_process_input *p,const struct ssx3_native_decoded_input *reader,
  const struct ssx3_native_decoded_loan *loan,const struct ssx3_native_decoded_snapshot **out)
 {

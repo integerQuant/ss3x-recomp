@@ -21,14 +21,22 @@ writes and the manual slot count. Disabling writes leaves Autosave loadable.
 
 [Autosave](../../../src/game/services/saves/autosave.c) captures career results
 after score and reward processing, confirmed attribute and gear purchases,
-equipment changes, Lodge exit prompts and confirmed career Quit. It saves
+equipment changes, [free ride rewards](Career%20race%20transitions.md#green-challenge-markers),
+Lodge exit prompts and confirmed career Quit. It saves
 progress across riders, without resuming a run in progress. The
 [encoder](../../../src/game/services/saves/game_save_encode.c) packs the
 same profile as a manual save without resetting live standings. The source
 thread keeps the latest pending snapshot while the worker publishes the
 previous one. Consecutive identical snapshots in one process skip backup
-rotation. Normal shutdown drains pending work. A write failure shows an
-alert and the next checkpoint can retry.
+rotation. Normal shutdown drains pending work.
+
+A rejected first snapshot could leave a blank profile queued for writing.
+The queue now takes ownership only after the encoder accepts the profile.
+An older write failure used to discard a newer checkpoint waiting behind
+it. The worker now consumes the request when it starts writing, so it can
+report a failure and still publish the newer checkpoint. The failure
+paths were reviewed in code. Normal writes and backup rotation were
+checked during a live career ride.
 
 Desktop Linux loaded a legacy profile, bought attributes and a board,
 equipped it and restored the balance, board and upgrades after restart.

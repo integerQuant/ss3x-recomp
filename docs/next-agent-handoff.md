@@ -9,6 +9,11 @@ saves, installed title, recovery archives and unrelated sky notes. Local commits
 
 ## Career race
 
+The [middle marker on Ruthless](knowledge/behavior/Career%20race%20transitions.md#chained-challenges-on-ruthless)
+offered Seek and Slide after restarting and loading the earned autosave at
+90 Hz on Linux. Take the upper route to this marker. Next finish the 14 logs,
+reload for stage three and check a Ridge Runner win under T7f5u.
+
 On Linux, [post-Metro-City travel, Happiness and timed Peak 1 Race](knowledge/behavior/Career%20race%20transitions.md)
 passed with earned medals. Next check a live course crossing with an
 unpublished Replay checkpoint and a heat change with outgoing speech
@@ -29,6 +34,28 @@ downloaded files against v0.3.4. Use a release tag when packaging.
 
 ## Rendering performance
 
+[Opponent recovery](knowledge/behavior/Course%20entry%20and%20rider%20timing.md#opponent-recovery)
+keeps the single-player chase view moving on Snow Jam at 90 Hz.
+[Chase camera pacing](knowledge/presentation/Frame%20pacing.md#chase-camera-between-updates)
+now uses completed rider motion across short gaps in the camera history.
+[Uncapped SSAA](knowledge/presentation/Frame%20pacing.md#uncapped-gpu-gaps-and-input-timing)
+now uses the latest completed pose pair and combines eligible late draws.
+Read the corrected latency tables. Older reports matched the previous bank.
+Under PF1k and PF1z check storage ownership before preparing the main
+scene while earlier GPU work runs. The [landing correction](knowledge/presentation/Frame%20pacing.md#camera-kick-at-landing)
+and [return to a published view](knowledge/presentation/Frame%20pacing.md#returning-to-a-published-camera)
+passed on Snow Jam. Check close scenery on the low line through segment 35
+under PF1w. Keep the original camera collision and shake response.
+The [draw admission close](knowledge/behavior/Cancellation%20and%20shutdown.md#gameplay-window-close)
+passed at the original failure boundary. Next check [physical gamepads](knowledge/presentation/Frame%20pacing.md#gamepad-sampling)
+under PF1v, steep turns and timing across starts under PF1w. Preserve the
+declined contact at segment 57.
+Capped and uncapped Metro City timing
+remain open under PF1r. Preserve intentional camera cuts and Replay timing. Check any remaining fallback with the
+[frame diagnostics](knowledge/presentation/Frame%20time%20analysis.md#frame-time-series-capture).
+Both boost types advanced evenly at 120 FPS. For T7f5h establish the
+affected course, pickup type and frame cap before another boost run.
+
 The [lighting modernization](knowledge/presentation/Lighting%20modernization.md)
 Stages 1–3 (SD49–SD51) are implemented and measured on Linux Snow Jam.
 `SSX3_LIGHTING_MODE=beam_depth` cut Snow Jam gate `frag=21` GPU time by 71.9%
@@ -42,11 +69,9 @@ desktop RX 9060 XT (remaining `0.14 ms` is full-resolution depth/blend ROP
 bound), so it stays experimental/opt-in pending Steam Deck measurement. Next
 checkpoints: matched visual review of `beam_depth` and Stage 4 conservative
 projection scissor bounds for racing (`terrain_projected` is `0.453 ms` / 35.1%
-of racing GPU). Preserve the reference path and current batch boundary. A
+of racing GPU). Preserve the reference path and the scene submission boundary before rider shadows. A
 separate earlier submission caused a GPU memory fault and was withdrawn. For [uncapped gameplay](knowledge/presentation/Frame%20pacing.md#uncapped-gameplay)
-check the local and chase view targets during opponent recovery before
-changing camera history. Preserve cuts and Replay timing.
-Check whether input service changes with the timing of fence waits. Check BC filtering
+check whether input service changes with the timing of fence waits. Check BC filtering
 and fallback on more drivers. Windows needs native checks of [backup staging
 and allocation units](knowledge/behavior/Save%20and%20playback%20fixes.md#save-space-and-free-more-blocks).
 For SD28 repeat Snow Jam in Deck Gaming Mode at matched settings. Compare

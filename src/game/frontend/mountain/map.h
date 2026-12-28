@@ -62,6 +62,9 @@ int ssx3_frontend_map_career_stats(const struct ssx3_frontend_map_catalog *,
  * raw player-zero score profile are distinct original inputs. */
 int ssx3_frontend_map_world_profiles(const struct ssx3_character_process *characters,unsigned player,
  const struct ssx3_character_settings **mapped,const struct ssx3_character_settings **raw);
+int ssx3_frontend_map_challenge_credit(const struct ssx3_frontend_map_catalog *,struct ssx3_character_settings *,int,int32_t *);
+int ssx3_frontend_map_challenge_retire(const struct ssx3_frontend_map_catalog *,struct ssx3_character_settings *,int,int32_t *);
+int ssx3_frontend_map_challenge_unlock(const struct ssx3_frontend_map_catalog *,struct ssx3_character_settings *,int32_t,int *);
 int ssx3_frontend_map_career_group(const struct ssx3_frontend_map_catalog *,
  const struct ssx3_character_settings *mapped,const struct ssx3_character_settings *raw,
  int32_t peak,int32_t *items,int32_t *item_total,int32_t *challenges,int32_t *challenge_total);

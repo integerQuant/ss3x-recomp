@@ -238,8 +238,9 @@ static int loop_frame_run(struct ssx3_native_game_loop *g,int *running,int *erro
      if(!timed_wait(g,wake,timed==SSX3_DEADLINE_STARTING?"starting":"physics_retry",timed,error)||!dispatch(g,error))return 0;
      continue;
     }
-    if(iterations&&!g->mode&&!g->next&&phase==PHYSICS_IDLE&&timed==SSX3_DEADLINE_REPLAY_STEP&&present_after==wake){
-     if(!timed_wait(g,wake,"presented_step",timed,error)||!dispatch(g,error))return 0;
+    if(iterations&&!g->mode&&!g->next&&phase==PHYSICS_IDLE&&present_after&&
+       (timed==SSX3_DEADLINE_PHYSICS||timed==SSX3_DEADLINE_REPLAY_STEP)){
+     if(!timed_wait(g,present_after,present_after==wake?"presented_step":"draw_start",timed,error)||!dispatch(g,error))return 0;
      continue;
     }
     if(phase==PHYSICS_COMPLETED){if(!dispatch(g,error))return 0;continue;}

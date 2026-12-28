@@ -103,8 +103,10 @@ static int state_one_exit_or_enter_two(struct ssx3_native_gameplay_state *g,int 
  case 7:if(g->state_two.category!=4){e=ssx3_player_manager_set_ranking(g->players,(g->state_two.category==0||g->state_two.category==5)?1:2);if(e)return e;}g->state_two.stage=8;break;
  case 8:e=ssx3_wscript_course_destroy_missions(w);if(e)return e;g->state_two.stage=9;break;
  case 9:e=ssx3_native_gameplay_course_input_reset(g);if(e)return e;g->state_two.stage=10;break;
- case 10:e=ssx3_game_services_kind_access(services,0,&present);if(e)return e;g->state_two.stage=11;break;
- case 11:e=ssx3_wscript_course_exit_programs(w);if(e)return e;
+ case 10:e=ssx3_game_services_kind_access(services,0,&present);if(e)return e;if(!present)return ENODATA;g->state_two.stage=11;break;
+ case 11:
+  e=ssx3_wscript_course_enter_challenges(w,g);if(e)return e;
+  e=ssx3_wscript_course_exit_programs(w);if(e)return e;
   e=ssx3_wscript_course_finish_exit(w);if(e)return e;g->state_two.stage=12;break;
  case 12:g->players->state_flag_8c=0;ssx3_player_manager_set_state(g->players,3);g->state_two.stage=13;break;
  case 13:if(!ssx3_game_services_select_provider(services,1,&native))return native?native:EIO;g->state_two.stage=14;break;
@@ -240,7 +242,16 @@ static int state_two_abort_continue(struct ssx3_native_gameplay_state *g,struct 
    if(!c->index){int retained=0;struct ssx3_sound_cancel_outcome child={0};int e=ssx3_script_course_cancel_channel_owned_continue(g->state_two.script,0,&g->state_two,&retained,&child);ssx3_runtime_cancel_join(c,&child);
     if(retained)g->state_two.script_cancel_owned|=1u;if(!child.completed){int r=ssx3_runtime_cancel_pending(c,out,e);out->pending=child.pending&&!out->operation_error&&!out->cleanup_error;return r;}c->index=1;}}
   c->index=0;c->cursor=1;}
- if(c->cursor==1){if(g->state_two.hud_child){struct ssx3_sound_cancel_outcome child={0};
+ if(c->cursor==1){
+  if(g->state_two.stage>=9&&g->state_two.stage<=11){
+   if(!g->actor_registry||!g->actor_registry->script_loan)return ssx3_runtime_cancel_pending(c,out,ENODATA);
+   struct ssx3_wscript_process *w=g->actor_registry->script_loan;
+   if(w->course_exit_stage||w->challenge_enter_stage||w->course_restart_cancel.active){
+    struct ssx3_sound_cancel_outcome child={0};int e=ssx3_wscript_course_restart_abort_continue(w,g,&child);
+    ssx3_runtime_cancel_join(c,&child);if(!child.completed)return ssx3_runtime_cancel_wait_child(c,out,e,&child);
+   }
+  }
+  if(g->state_two.hud_child){struct ssx3_sound_cancel_outcome child={0};
    int e=ssx3_gameplay_hud_retire_selected_context_continue(g,g->state_two.hud_child,&child);ssx3_runtime_cancel_join(c,&child);
    if(!child.completed){int r=ssx3_runtime_cancel_pending(c,out,e);out->pending=child.pending&&!out->operation_error&&!out->cleanup_error;return r;}g->state_two.hud_child=NULL;}c->cursor=2;}
  if(c->cursor==2){struct ssx3_sound_cancel_outcome child={0};int e=ssx3_player_manager_cancel_course_reset_owned_continue(g->players,&g->state_two,&child);

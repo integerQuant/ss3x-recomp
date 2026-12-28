@@ -95,9 +95,21 @@ int ssx3_test_player_pose_rejoin(void)
     scene->pose_snapshot->current[0][12]!=100.0f||!player.motion.rider->configured||player.motion.rider->root.center[0]!=100.0f||
     scene->physics_history.current.pose||scene->physics_history.previous.pose||memcmp(node,&saved,sizeof saved))goto done;
  held=ssx3_menu_scene_pose_borrow(scene);if(!held)goto done;
- struct ssx3_native_physics_stamp time={1,1,1,90,0};if(!physics_pose_commit(scene,&time))goto done;
+ struct ssx3_native_physics_stamp time={1,1,8,90,0};
+ struct ssx3_menu_physics_history *history=&scene->physics_history;
+ history->recovery_step=time.step;
+ for(unsigned i=0;i<2;i++,time.step++){
+  struct ssx3_menu_physics_pose record={0};
+  if(ssx3_menu_scene_physics_prepare(scene,&time,&record))goto done;
+  record.rider.valid=1;record.rider.position[0]=100.0f+i;
+  ssx3_menu_scene_physics_commit(scene,&record);
+  if(record.pose){ssx3_menu_physics_pose_release(&record);goto done;}
+  const struct ssx3_menu_physics_pose *sample=ssx3_menu_physics_recovery_pose(history,7);
+  if(!sample||sample->rider.position[0]!=100.0f||sample->time.step!=8||
+     ssx3_menu_physics_recovery_pose(history,8)||ssx3_menu_physics_recovery_pose(history,5))goto done;
+ }
  player.motion.position[0]=200.0f;
- if(ssx3_player_rejoin_pose(&player,scene,&world)||scene->bone_transforms[0][0]!=200.0f||held->current[0][12]!=100.0f||
+ if(ssx3_player_rejoin_pose(&player,scene,&world)||history->recovery_step||scene->bone_transforms[0][0]!=200.0f||held->current[0][12]!=100.0f||
     scene->physics_history.current.pose||scene->physics_history.previous.pose||player.velocity[0]!=12.0f||
     player.reset.value_36c!=0.75f||player.orientation[3]!=1.0f||memcmp(node,&saved,sizeof saved))goto done;
  float roots[2][8];memcpy(roots[0],identity,sizeof identity);memcpy(roots[1],identity,sizeof identity);
@@ -214,6 +226,14 @@ static int snowfall_sampling(void)
 {
  float base[4]={1,-1,3,1},original[4],a[4],b[4];
  const float first[4]={-2,2,3,0},second[4]={5,-5,0,0},crossing[4]={-6,6,1,0};
+ float wind[4]={750,-500,-125,0};
+ for(unsigned i=0;i<240;i++){
+  wind[0]+=5.0f;wind[1]-=3.0f;wind[2]-=1.5f;
+  ssx3_snowfall_wrap_origin(wind,2000.0f);
+  float x=750.0f+5.0f*(i+1),y=-500.0f-3.0f*(i+1);
+  if(fabsf(wind[0]-(x>1000.0f?x-2000.0f:x))>0.001f||fabsf(wind[1]-(y< -1000.0f?y+2000.0f:y))>0.001f||
+     wind[2]!=-125.0f-1.5f*(i+1)||wind[3]!=1.0f)return 0;
+ }
  memcpy(original,base,sizeof base);
  ssx3_snowfall_view_origin(base,first,8,a);
  if(a[0]!=3||a[1]!=-3||a[2]!=0||a[3]!=1)return 0;
@@ -365,6 +385,82 @@ static int sampled_views(void)
  if(ssx3_game_view_snapshot_blend(&views,&end,basis,0.5f,&blended)!=ESTALE)return 0;
  if(ssx3_game_view_history_sample(&history,0,&sample)!=EAGAIN)return 0;
  {
+  struct ssx3_game_view_history chase={0};
+  struct ssx3_game_view_snapshot single=views;
+  single.count=1;single.camera[0].position[0]=12;
+  uint64_t at=1027777778;
+  if(ssx3_game_view_history_publish_step(&chase,&single,89,90,basis)||
+     ssx3_game_view_history_chase(&chase,at,92,&sample)!=EAGAIN||
+     ssx3_game_view_history_publish_step(&chase,&single,90,90,basis)||
+     ssx3_game_view_history_chase(&chase,1022222223,92,&sample)!=EAGAIN||
+     ssx3_game_view_chase_time(&chase,at,92,90,0,0)!=at||
+     ssx3_game_view_chase_time(&chase,at,92,240,0,1)!=1038888889||
+     ssx3_game_view_history_chase(&chase,1038888889,92,&sample)||sample.step!=91||
+     sample.source_ns!=1000000000||fabsf(sample.alpha-0.5f)>1e-6f||
+     ssx3_game_view_chase_time(&chase,1033333333,92,240,0,1)!=1044444444||
+     ssx3_game_view_chase_time(&chase,1033333334,92,240,0,1)!=1033333334||
+     ssx3_game_view_chase_time(&chase,at,93,240,0,1)!=at||
+     ssx3_game_view_chase_time(&chase,at,92,120,0,0)!=at+1388888||
+     ssx3_game_view_chase_time(&chase,at,92,144,0,0)!=at+2083333||
+     ssx3_game_view_chase_time(&chase,at,92,240,0,0)!=at+2083333||
+     ssx3_game_view_chase_time(&chase,1033000000,92,144,0,0)!=1033333333||
+     ssx3_game_view_chase_time(&chase,at,93,144,0,0)!=at||
+     ssx3_game_view_chase_time(&chase,1024000000,92,144,1026000000,0)!=1031555555||
+     ssx3_game_view_chase_time(&chase,1024000000,92,144,1023000000,0)!=1026083333||
+     ssx3_game_view_chase_time(&chase,1024000000,92,144,1034000000,0)!=1026083333||
+     ssx3_game_view_chase_time(&chase,1024000000,92,240,1024000000,0)!=1029555555||
+     ssx3_game_view_chase_time(&chase,at,92,144,1029000000,0)!=1034555555||
+     ssx3_game_view_history_chase(&chase,1034555555,92,&sample)||sample.step!=91||
+     sample.source_ns!=1000000000||fabsf(sample.alpha-0.11f)>1e-6f||
+     ssx3_game_view_history_chase(&chase,1034555555,93,&sample)!=EAGAIN||
+     ssx3_game_view_chase_time(&chase,1039000000,92,144,1044000000,0)!=1044444444||
+     ssx3_game_view_chase_time(&chase,UINT64_MAX,92,144,0,0)!=UINT64_MAX||
+     ssx3_game_view_history_chase(&chase,at,90,&sample)!=EAGAIN||
+     ssx3_game_view_history_chase(&chase,at,93,&sample)!=EAGAIN||
+     ssx3_game_view_history_chase(&chase,1033333334,93,&sample)!=EAGAIN||
+     ssx3_game_view_history_chase(&chase,at,92,&sample)||sample.step!=90||
+     sample.source_ns!=1000000000||fabsf(sample.alpha-0.5f)>1e-6f)return 0;
+  struct ssx3_game_view_chase_draw carried={.camera=single.camera[0],.step=90,.publication=100,.cut=1,
+   .player=1,.scene=2,.alpha=0.75f,.position={10,20,30,1},.selection=61,.carried=1};
+  struct ssx3_game_view_chase_draw published=carried;
+  published.step=91;published.alpha=0;published.publication=101;published.carried=0;
+  published.camera.position[0]+=44;published.position[0]+=4;
+  struct ssx3_game_view_chase_draw joined=published;
+  if(ssx3_game_view_chase_join(&carried,&joined,basis,published.position)||joined.remaining!=0.75f||
+     joined.camera.position[0]!=carried.camera.position[0]+14)return 0;
+  struct ssx3_game_view_chase_draw settled=published;
+  settled.alpha=0.75f;
+  if(ssx3_game_view_chase_join(&joined,&settled,basis,settled.position)||settled.remaining||
+     memcmp(&published.camera,&settled.camera,sizeof settled.camera))return 0;
+  published.cut++;
+  if(ssx3_game_view_chase_join(&carried,&published,basis,published.position)||published.remaining||
+     memcmp(&published.camera,&settled.camera,sizeof settled.camera))return 0;
+  const float origin[4]={80,10,-6,1},shown[4]={84,8,-5,1};
+  struct ssx3_menu_physics_pose air={.rider.position={80,10,-6,1}},
+   contact={.rider.position={128,-14,52,1},.anchor={.position={88,6,-4,1},.valid=1,.submode=5,.rotation_exit=1}},
+   ground={.rider.position={136,-16,48,1}};
+  float target[4];
+  ssx3_menu_physics_chase_position(&air,&air,&contact,0,origin,target);
+  if(memcmp(target,origin,sizeof target))return 0;
+  ssx3_menu_physics_chase_position(&air,&air,&contact,0.5f,(float[4]){104,-2,23,1},target);
+  if(memcmp(target,shown,sizeof target))return 0;
+  ssx3_menu_physics_chase_position(&air,&air,&contact,1,contact.rider.position,target);
+  if(memcmp(target,contact.anchor.position,sizeof target))return 0;
+  const float landed[4]={132,-15,50,1};
+  ssx3_menu_physics_chase_position(&air,&contact,&ground,0.5f,landed,target);
+  if(memcmp(target,(float[4]){92,5,-6,1},sizeof target))return 0;
+  ssx3_menu_physics_chase_position(&contact,&contact,&ground,0.5f,landed,target);
+  if(memcmp(target,landed,sizeof target))return 0;
+  struct ssx3_native_game_camera moved=single.camera[0];
+  moved.position[0]=16;moved.position[1]=-2;moved.position[2]=1;
+  ssx3_native_game_camera_update_view(&moved,basis);
+  if(ssx3_game_view_chase_move(&sample.views.camera[0],basis,origin,shown)||
+     memcmp(&sample.views.camera[0],&moved,sizeof moved)||chase.frames[1].camera[0].position[0]!=12||
+     ssx3_game_view_history_publish_step(&chase,&single,91,90,basis)||
+     ssx3_game_view_history_chase(&chase,at,92,&sample)!=EAGAIN||
+     ssx3_game_view_history_frame(&chase,at,0,92,0,0,&sample))return 0;
+ }
+ {
   struct ssx3_game_view_history resume={0};
   const uint64_t anchor=1000000000;
   if(ssx3_game_view_history_publish_step(&resume,&views,90,90,basis))return 0;
@@ -433,6 +529,23 @@ static int sampled_views(void)
  if(ssx3_game_view_history_frame(&history,10022222223ULL,0,901,0,0,&sample)||
     sample.step!=900||sample.alpha!=0||sample.source_ns!=10000000000ULL)return 0;
  if(ssx3_game_view_history_frame(&history,10033333334ULL,0,902,0,0,&sample)!=EAGAIN)return 0;
+ {
+  struct ssx3_game_view_history pending=history;
+  struct ssx3_game_view_snapshot next=views;
+  uint64_t elapsed=10027777778ULL;
+  if(ssx3_game_view_history_frame(&pending,elapsed,0,902,0,0,&sample)!=EAGAIN)return 0;
+  for(unsigned i=0;i<2;i++){
+   next.camera[i].position[0]+=4;
+   ssx3_native_game_camera_update_view(&next.camera[i],basis);
+  }
+  if(ssx3_game_view_history_publish_step(&pending,&next,902,90,basis)||
+     ssx3_game_view_history_frame(&pending,elapsed,1,902,0,0,&sample)||
+     sample.step!=900||fabsf(sample.alpha-0.5f)>1e-6f||
+     fabsf(sample.views.camera[1].position[0]-1811)>0.0002f)return 0;
+  if(ssx3_game_view_history_frame(&pending,10036111111ULL,0,902,0,0,&sample)||
+     sample.step!=901||fabsf(sample.alpha-0.25f)>1e-6f||
+     fabsf(sample.views.camera[1].position[0]-1812.5f)>0.0002f)return 0;
+ }
  if(ssx3_game_view_history_frame(&history,10022222223ULL,1,901,0,0,&sample)||
     sample.step!=900||sample.alpha!=0||sample.source_ns!=10000000000ULL||sample.views.camera[1].position[0]!=1810)return 0;
  if(ssx3_game_view_history_frame(&history,10000000000ULL,1,900,899,0,&sample)||sample.step!=899||
@@ -754,15 +867,15 @@ static int replay_trigger_views(struct ssx3_render_world *w,struct ssx3_game_vie
  static const int32_t selections[][2]={{32,32},{4,7},{13,13},{18,18}};
  struct ssx3_native_gameplay_state *game=calloc(1,sizeof *game);
  struct ssx3_player_manager *players=calloc(1,sizeof *players);
- struct ssx3_game_view_chase chase={0};struct ssx3_game_view_chase_controller controller={0};
+ struct ssx3_game_view_chase_controller controller={0};
  struct ssx3_native_game_view_layout views={.controllers={&controller},.camera_count=1};
  struct ssx3_game_view view={.game=game};struct ssx3_game_splash_views splash={0};
  struct ssx3_game_view_replay_operation op={0};
  int ok=0,finished=0;
  if(!game||!players)goto done;
- game->views=&views;game->players=players;
- if(ssx3_game_view_chase_construct(&chase,rider,p,w,w->normalization_refinement,w->normalization_half)||
-    ssx3_game_view_controller_construct(&controller,&chase,&view,&splash,0))goto done;
+ game->views=&views;game->players=players;views.owned_views[0]=&view;
+ if(ssx3_game_view_chase_construct(&view.chase,rider,p,w,w->normalization_refinement,w->normalization_half)||
+    ssx3_game_view_controller_construct(&controller,&view.chase,&view,&splash,0))goto done;
  for(size_t i=0;i<sizeof selections/sizeof selections[0];i++){
   struct ssx3_course_trigger_event event={.selection=selections[i][0]};
   players->tick+=4;
@@ -780,16 +893,28 @@ static int replay_trigger_views(struct ssx3_render_world *w,struct ssx3_game_vie
  game->schedule.cameras.count=2;
  controller.algorithms->retiring=&retiring;
  int refused=ssx3_game_view_reset_active(&view,1,&stage)==EBUSY&&!stage&&
-  ssx3_game_view_reset_player(&view,0,1)==EBUSY&&
+  ssx3_game_view_reset_player(&view,rider,1)==EBUSY&&
   ssx3_game_view_retarget(&view,rider,1,&stage)==EBUSY&&!stage&&
   ssx3_game_view_controller_reset(&controller,1)==EBUSY;
  controller.algorithms->retiring=NULL;
  if(!refused||game->schedule.cameras.count!=2)goto done;
+ struct ssx3_player other={.selection_index=1,.local_human_index=-1};
+ if(ssx3_game_view_reset_player(&view,&other,players->tick)||game->schedule.cameras.count!=2)goto done;
+ struct ssx3_game_view_algorithm *active=controller.algorithms->first->algorithm;
+ if(!ssx3_game_view_chases_rider(&view,rider)||ssx3_game_view_chases_rider(&view,&other)||
+    ssx3_game_view_algorithm_retarget(active,rider,&other)||ssx3_game_view_follows_other_rider(&view,&other)||
+    ssx3_game_view_chases_rider(&view,rider)||
+    ssx3_game_view_algorithm_retarget(active,&other,rider)||!ssx3_game_view_follows_other_rider(&view,&other))goto done;
+ game->replay_restore_active=1;
+ if(ssx3_game_view_chases_rider(&view,rider)||ssx3_game_view_reset_player(&view,&other,players->tick)||game->schedule.cameras.count)goto done;
+ game->replay_restore_active=0;game->schedule.cameras.count=2;
+ if(ssx3_game_view_reset_player(&view,rider,players->tick)||game->schedule.cameras.count)goto done;
+ game->schedule.cameras.count=2;
  if(ssx3_game_view_select_controller(&view,3)||game->schedule.cameras.count)goto done;
  ok=1;
 done:
  if(op.stage)ssx3_game_view_controller_replay_abort(&op,&finished);
- if(ssx3_game_view_controller_close(&controller)||ssx3_game_view_chase_close(&chase)||rider->camera_borrowers)ok=0;
+ if(ssx3_game_view_controller_close(&controller)||ssx3_game_view_chase_close(&view.chase)||rider->camera_borrowers)ok=0;
  free(players);free(game);return ok;
 }
 static int replay_camera_motion(struct ssx3_render_world *w,struct ssx3_game_view_process *process)
@@ -825,6 +950,7 @@ static int replay_camera_motion(struct ssx3_render_world *w,struct ssx3_game_vie
   if(id==7&&(memcmp(a.position,b.position,sizeof a.position)||b.target[1]!=head[0][1]))goto done;
   if(id==13&&(b.position[1]==a.position[1]||b.position[1]-a.position[1]>=65))goto done;
   if(ssx3_game_view_algorithm_retarget(list.first->algorithm,&rider,&second)||rider.camera_borrowers||second.camera_borrowers!=1||
+     ssx3_game_view_algorithm_player(list.first->algorithm)!=&second||
      ssx3_game_view_algorithm_reset_player(list.first->algorithm,1,4)||
      ssx3_game_view_algorithm_retarget(list.first->algorithm,&second,&rider)||second.camera_borrowers)goto done;
  }
@@ -1202,6 +1328,10 @@ int ssx3_test_menu_physics_pose(void)
   if(!ssx3_menu_scene_update_pose_matrices(scene)||ssx3_menu_scene_physics_prepare(scene,&time,&stale))goto done;
   stale.rider.valid=1;stale.rider.override=i>=2&&i<5;
   ssx3_menu_scene_physics_commit(scene,&stale);if(stale.pose)goto done;
+  const struct ssx3_menu_physics_pose *held=ssx3_menu_physics_recovery_pose(h,time.step-2);
+  if(i==2||i==3||i==5||i==6){
+   if(!held||held->time.step!=(i<5?6u:9u)||held->rider.override!=(i<5))goto done;
+  }else if(held)goto done;
   if(i==0||i==2||i==5){
    if(h->older.pose||h->previous.pose||ssx3_menu_scene_physics_pair(scene,&stale,&next)!=EAGAIN)goto done;
   }else{

@@ -1,4 +1,5 @@
 #include "input/main_input_session.h"
+#include "input/poll.h"
 #include "platform/common/menu_input.h"
 #include "input/sdl_input_queue.h"
 #include "platform/common/frame_profile.h"
@@ -12,7 +13,7 @@ struct ssx3_native_main_input_session {
  pthread_t actor;ssx3_host_input *host;SDL_Window *window;Uint32 window_id;
  struct ssx3_native_sdl_input_bridge *bridge;struct ssx3_native_controller *controller[4];int focus_known,focused;
  struct ssx3_host_menu_input *menu;uint32_t source_width,source_height;unsigned blocked,pressed,filter_blocked,neutral;
- uint64_t input_generation,joystick,controller_events,motion,last_report_ns;
+ uint64_t poll_ns,input_generation,joystick,controller_events,motion,last_report_ns;
  unsigned peak_retained,service_failed;
  struct ssx3_native_controller_result service_error;
  int32_t press_x,press_y,mouse_x,mouse_y;struct ssx3_host_menu_input_geometry geometry;
@@ -27,6 +28,7 @@ int ssx3_native_main_input_open(struct ssx3_native_main_input_session **out,ssx3
  if(!s->window_id||SDL_GetWindowFromID(s->window_id)!=window){result->native_error=EINVAL;return 0;}
  if(!ssx3_native_sdl_input_bridge_open(&s->bridge,host,sdl,signal,&result->native_error))return 0;
  for(unsigned i=0;i<4;i++){if(!ssx3_native_controller_open(&s->controller[i],ssx3_native_sdl_input_bridge_owner(s->bridge),NULL,NULL,NULL,0,0,0,refresh,duration,result))return 0;
+  ssx3_native_controller_start_polling(s->controller[i]);
   if(!ssx3_native_controller_use_default(s->controller[i],i)){result->native_error=EINVAL;return 0;}}
  return 1;
 }
@@ -88,6 +90,24 @@ static int SDLCALL collect_menu_event(void *context,SDL_Event *event)
 }
 int ssx3_native_main_input_port_snapshot(struct ssx3_native_main_input_session *s,unsigned port,ssx3_host_input_selection *selection,uint64_t *token)
 {return on_main(s)&&ssx3_native_sdl_input_bridge_port_snapshot(s->bridge,port,selection,token);}
+uint64_t ssx3_native_main_input_poll_deadline(const struct ssx3_native_main_input_session *s)
+{return s?s->poll_ns:0;}
+static int poll_controllers(struct ssx3_native_main_input_session *s,struct ssx3_native_controller_result *result)
+{
+ if(!s->focused){s->poll_ns=0;return 1;}
+ struct timespec now;int e=ssx3_host_monotonic(&now);
+ if(e){result->native_error=e;return 0;}
+ uint64_t at=(uint64_t)now.tv_sec*1000000000u+now.tv_nsec;
+ if(at<s->poll_ns)return 1;
+ uint64_t next=s->poll_ns?s->poll_ns:at;
+ s->poll_ns=0;
+ for(unsigned i=0;i<4;i++)if(ssx3_native_controller_has_handle(s->controller[i])){
+  struct ssx3_native_controller_result sample={0};
+  if(!ssx3_native_controller_poll(s->controller[i],&sample)){*result=sample;return 0;}
+  s->poll_ns=at+SSX3_INPUT_POLL_NS-(at-next)%SSX3_INPUT_POLL_NS;
+ }
+ return 1;
+}
 int ssx3_native_main_input_dispatch(struct ssx3_native_main_input_session *s,struct ssx3_native_controller_result *result)
 {
  if(!result)return 0;memset(result,0,sizeof *result);
@@ -124,7 +144,7 @@ int ssx3_native_main_input_dispatch(struct ssx3_native_main_input_session *s,str
  int input_ok=ssx3_native_sdl_input_bridge_pump(s->bridge,s->controller,4,&input_result);
  *result=input_result;if(focus_error!=SSX3_HOST_INPUT_OK)result->host=focus_error;
  if(!window_valid&&!result->native_error)result->native_error=EINVAL;
- return window_valid&&focus_error==SSX3_HOST_INPUT_OK&&input_ok;
+ return window_valid&&focus_error==SSX3_HOST_INPUT_OK&&input_ok&&poll_controllers(s,result);
 }
 int ssx3_native_main_input_capture_fd(struct ssx3_native_main_input_session *s)
 {return on_main(s)&&s->bridge?ssx3_native_input_owner_capture_fd(ssx3_native_sdl_input_bridge_owner(s->bridge)):-1;}
@@ -134,7 +154,12 @@ int ssx3_native_main_input_service_pending(struct ssx3_native_main_input_session
  int ready=0;
  int e=ssx3_native_input_owner_wait_capture(ssx3_native_sdl_input_bridge_owner(s->bridge),0,&ready);
  if(e){s->service_error=(struct ssx3_native_controller_result){.native_error=e};s->service_failed=1;return 0;}
- if(!ready)return 0;
+ if(!ready){
+  if(!s->poll_ns)return 0;
+  struct ssx3_native_controller_result result={0};
+  if(!poll_controllers(s,&result)){s->service_error=result;s->service_failed=1;}
+  return 0;
+ }
  if(!ssx3_native_main_input_dispatch(s,&s->service_error)){s->service_failed=1;return 0;}
  return 1;
 }
@@ -145,8 +170,9 @@ int ssx3_native_main_input_service_until(struct ssx3_native_main_input_session *
  for(;;){
   struct timespec now;int e=ssx3_host_monotonic(&now);if(e)return e;
   if((uint64_t)now.tv_sec*1000000000u+now.tv_nsec>=until)return 0;
-  int ready=0;e=ssx3_native_input_owner_wait_capture(owner,until,&ready);
-  if(e||!ready)return e;
+  uint64_t wake=s->poll_ns&&s->poll_ns<until?s->poll_ns:until;
+  int ready=0;e=ssx3_native_input_owner_wait_capture(owner,wake,&ready);
+  if(e||(!ready&&wake==until))return e;
   struct ssx3_native_controller_result result={0};
   if(!ssx3_native_main_input_dispatch(s,&result))return result.native_error?result.native_error:EIO;
  }

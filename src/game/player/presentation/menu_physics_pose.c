@@ -7,15 +7,30 @@
 #include <string.h>
 static int valid_stamp(const struct ssx3_native_physics_stamp *time)
 {return time&&!ssx3_native_physics_stamp_validate(time);}
-static int adjacent(const struct ssx3_menu_physics_pose *a,const struct ssx3_menu_physics_pose *b)
+static int consecutive(const struct ssx3_menu_physics_pose *a,const struct ssx3_menu_physics_pose *b)
 {
  if(!a||!b||!a->pose||!b->pose||a->pose->kind!=SSX3_MENU_POSE_MATRICES||b->pose->kind!=SSX3_MENU_POSE_MATRICES||!valid_stamp(&a->time)||!valid_stamp(&b->time))return 0;
  return a->time.owner==b->time.owner&&a->time.epoch==b->time.epoch&&a->time.rate==b->time.rate&&
   a->time.step!=UINT64_MAX&&a->time.step+1==b->time.step&&a->cut==b->cut&&
-  a->rider.valid==b->rider.valid&&(!a->rider.valid||a->rider.override==b->rider.override)&&
+  a->rider.valid==b->rider.valid&&
   a->pose->origin==b->pose->origin&&a->pose->count==b->pose->count&&a->pose->weight_count==b->pose->weight_count&&
   !memcmp(a->scale,b->scale,sizeof a->scale)&&!memcmp(a->pose->scale,a->scale,sizeof a->scale)&&
   !memcmp(b->pose->scale,b->scale,sizeof b->scale);
+}
+static int adjacent(const struct ssx3_menu_physics_pose *a,const struct ssx3_menu_physics_pose *b)
+{
+ return consecutive(a,b)&&(!a->rider.valid||a->rider.override==b->rider.override);
+}
+void ssx3_menu_physics_chase_position(const struct ssx3_menu_physics_pose *base,const struct ssx3_menu_physics_pose *a,
+ const struct ssx3_menu_physics_pose *b,float alpha,const float shown[4],float out[4])
+{
+ for(unsigned i=0;i<3;i++){
+  double position=shown[i];
+  if(base!=a&&a->anchor.rotation_exit)position+=(double)a->anchor.position[i]-a->rider.position[i];
+  if(b->anchor.rotation_exit)position+=alpha*((double)b->anchor.position[i]-b->rider.position[i]);
+  out[i]=(float)position;
+ }
+ out[3]=shown[3];
 }
 static float hip_turn(const struct ssx3_menu_pose_snapshot *a,const struct ssx3_menu_pose_snapshot *b,unsigned index)
 {
@@ -101,16 +116,35 @@ void ssx3_menu_scene_physics_commit(struct ssx3_menu_mesh_scene *scene,struct ss
   else ssx3_menu_physics_pose_release(&history->previous);
   history->previous=history->current;
  }else{
+  if(history->current.pose){
+   history->recovery_step=consecutive(&history->current,record)?record->time.step:0;
+   if(history->recovery_step&&ssx3_frame_profile_enabled())
+    ssx3_frame_profile_log("NATIVE_BOARD_CHANGE step=%llu override=%u\n",
+     (unsigned long long)record->time.step,record->rider.override);
+  }
   ssx3_menu_physics_pose_release(&history->previous);
   ssx3_menu_physics_pose_release(&history->current);
  }
  history->current=*record;memset(record,0,sizeof *record);
+}
+const struct ssx3_menu_physics_pose *ssx3_menu_physics_recovery_pose(const struct ssx3_menu_physics_history *history,uint64_t step)
+{
+ if(!history||step>=history->recovery_step||!history->current.pose)return NULL;
+ const struct ssx3_menu_physics_pose *record=&history->current;
+ if(record->time.step<=step||record->time.step-step>(record->time.rate==90?2u:1u))return NULL;
+ if(record->time.step!=history->recovery_step){
+  if(!adjacent(&history->previous,record))return NULL;
+  record=&history->previous;
+ }
+ if(record->time.step!=history->recovery_step||record->cut!=history->cut||!record->rider.valid)return NULL;
+ return record;
 }
 int ssx3_menu_scene_physics_cut(struct ssx3_menu_mesh_scene *scene)
 {
  if(!scene)return EINVAL;if(scene->physics_history.cut==UINT64_MAX)return EOVERFLOW;
  ssx3_menu_physics_pose_release(&scene->physics_history.older);
  ssx3_menu_physics_pose_release(&scene->physics_history.previous);ssx3_menu_physics_pose_release(&scene->physics_history.current);
+ scene->physics_history.recovery_step=0;
  ++scene->physics_history.cut;return 0;
 }
 int ssx3_menu_scene_physics_pair(struct ssx3_menu_mesh_scene *scene,struct ssx3_menu_physics_pose *previous,struct ssx3_menu_physics_pose *current)

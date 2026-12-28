@@ -12,6 +12,36 @@ lock, prior-tail, present, capture, clear/fog, sort, early-current, flush, textu
 reap and unlock costs. Default play leaves tracing disabled; no waits, clocks,
 GPU completion or game arithmetic are substituted.
 
+[Player pickup markers](../../../src/game/player/state/lifecycle.c) use
+`NATIVE_BOOST_PICKUP` for each speed or trick award. Match the monotonic
+start time to the surrounding `NATIVE_SIM_STEP` and `NATIVE_PRESENT_TIMING`
+records. Check the rider index before attributing an award to the human.
+`remaining_bits` holds the updated duration as raw float bits. Cue and
+speech durations cover the synchronous requests, excluding later mixing.
+Check successive `NATIVE_RIDER_SAMPLE` steps and fractions within one
+epoch to distinguish uneven movement from a late present. The camera
+position is the view passed to rendering. On the matching
+`NATIVE_POSE_DRAW` marker, `chase_move=1` means the view moved with the
+[completed rider pose](Frame%20pacing.md#chase-camera-between-updates).
+A missing field in older logs means the feature was unavailable.
+
+For [capped live draws](Frame%20pacing.md#scheduling-draws-before-presentation),
+`NATIVE_DRAW_BUDGET` reports the current frame's `start_ns`,
+`wait_start_ns` and `deadline_ns`. Subtract start from wait start to measure
+work before pacing. Compare that with `peak_ns`, the decaying high value
+used for scheduling. `next_ns` gives the next presentation deadline.
+`draw_after_ns` is the earliest draw time requested by this estimate.
+Zero disables the extra wait. Use `NATIVE_FRAME_PACING.wait_ns` for
+time left in the final wait. Measure input age from the matched poses below.
+
+`NATIVE_CAMERA_RECOVERY` identifies the recovering rider and the active
+and embedded chase targets. `keep=1` means their view history survives.
+Match `NATIVE_BOARD_CHANGE` to `NATIVE_RIDER_RECOVERY` by physics step.
+The latter records use of the first pose after a cut and replacement of
+stale effect samples. `NATIVE_SCENE_UNAVAILABLE` reports the stage and
+rider when a regular draw cannot use the sampled scene. An earlier
+rider marker in that draw shows attempted work only.
+
 [Source present markers](../../../src/game/rendering/startup/graphics_owner.c) copy
 only actual completed publication/ACK receipts. [Vulkan API markers](../../../src/runtime/vulkan/present.c)
 surround actual queue-present attempts, retaining success/suboptimal acceptance
@@ -37,6 +67,60 @@ workflow and preserve executable identity. Per-frame logging, queries, overlay
 and CPU sampling add overhead. Main/independent source reviews, nine isolated
 parser/plot boundary cases, production-title compilation and the real capture
 below passed. Exact GPU-command-to-content-frame identity remains open.
+
+## GPU batch timestamps
+
+Use `SSX3_PROFILE_FRAMES=1` with `SSX3_PROFILE_GPU_BATCHES=1` alongside
+the time-series switch to retain every completed GPU timestamp pair in
+`gpu-batches.csv`. The [Vulkan device](../../../src/runtime/vulkan/device.c)
+normally logs only a sample of these pairs. Stream 0 covers renderer
+commands and stream 1 covers output. Check serial continuity in each
+generation and reject missing or unavailable timestamps before measuring gaps.
+
+Within the same device queue use the timestamp period encoded as
+`period_f32_bits` in nanoseconds per tick. Account for `valid_bits` wrap.
+A positive gap between successive GPU spans measures time outside those
+commands. It can include other clients or driver work. The host
+`monotonic_ns` records collection after the fence. Never subtract a GPU
+timestamp from that host clock. See the [Snow Jam comparison](Frame%20pacing.md#uncapped-gpu-gaps-and-input-timing).
+
+## Matching input to presentation
+
+A step can use a fresh [gamepad report](Frame%20pacing.md#gamepad-sampling)
+while reusing a logical input row. `held` and `end_ns` describe the row.
+`poll_ns` gives the newest eligible poll, `polls` counts reports since the
+previous cutoff and `taps` identifies short presses carried into the
+sample. Bits 0–7 represent digital controls and bits 8–13 face and
+shoulder buttons. `NATIVE_PAD_RATE` counts successful application polls
+over the recorded interval. See `pad-rate.csv`. This count includes the
+regular capture and cannot measure the device's own report frequency.
+
+At 90 Hz, [human input](../../../src/game/replay/player_causal_input.c)
+records the actual decoded row and cutoff in `NATIVE_STEP_INPUT`.
+`NATIVE_POSE_DRAW` records the pose pair and the newer pose's weight
+after the final view. The analyzer exports both markers separately and
+writes `input-poses.csv` for the first observed contribution of each
+fresh step. It matches physics owner, epoch, step and human roster index,
+then renderer and physical command bank. The [frame loop](../../../src/game/rendering/frames/frame.c)
+presents the prior bank before rotating the bank built for the new pose.
+The analyzer requires a successful `NATIVE_RENDERER_FRAME` from
+`draw_cycle` to the next `cycle`, then a source publication for the same
+renderer and physical frame number after that rotation. A present inside
+the draw cycle belongs to the earlier pose. The analyzer requires one
+accepted Vulkan present inside the matched publication interval. Steps without a fresh sample, backlog
+delivery, weights rounded to zero, camera cuts and ambiguous matches
+do not qualify. Use uninterrupted traces and check coverage against
+`step-input.csv` before comparing runs.
+
+`cutoff_ms`, `read_ms`, `draw_ms` and `present_ms` all start at
+`sample_ns`, the eligible poll time or the row end on earlier traces. Subtract adjacent values for stage costs.
+Weight describes pose interpolation. A packet can leave the visible
+rider unchanged. This trace does not measure first changed pixels.
+
+`NATIVE_MODE4_CONTACT` records the local player's nearest contact,
+validation result and rail actor flag. Match `mode4-contact.csv` to
+the input step by owner, epoch and step to distinguish a rejected
+contact from an unavailable pose.
 
 ## Windows audio and display traces
 

@@ -1,5 +1,7 @@
 #include "services/errors/diagnostics.h"
 #include "services/saves/autosave.h"
+#include "gameplay/session/owner.h"
+#include "replay/replay_owner.h"
 #include "services/saves/save_container.h"
 #include "services/saves/game_save_encode.h"
 #include "services/saves/save_manager.h"
@@ -39,13 +41,18 @@ static void snapshot(void *context)
  if(!owner->ready||owner->closing||!owner->characters||p->save_close_active)return;
  int rider=owner->characters->selections[0].character;
  if(rider<0||rider>=10)return;
- if(!p->autosave)p->autosave=calloc(1,sizeof *p->autosave);
  struct ssx3_autosave *a=p->autosave;
+ if(!a)a=calloc(1,sizeof *a);
  if(!a){report(p,ENOMEM);return;}
  int e=ssx3_game_save_snapshot_profile(owner->characters,0,a->pending);
- if(e){report(p,e);return;}
+ if(e){
+  if(!p->autosave)free(a);
+  report(p,e);
+  return;
+ }
  ssx3_diagnostic("autosave queued rider=%d",rider);
  a->queued=1;
+ p->autosave=a;
  atomic_store(&p->autosave_notice,1);
 }
 void ssx3_autosave_request(struct ssx3_native_first_state_process *p)
@@ -56,13 +63,20 @@ void ssx3_autosave_request(struct ssx3_native_first_state_process *p)
  int e=0;
  if(!ssx3_game_services_invoke(&call,snapshot,&e))report(p,e?e:EIO);
 }
+void ssx3_autosave_rider_reward(struct ssx3_native_gameplay_state *g,int selection)
+{
+ if(selection||!g||!g->process||!g->replay||g->process->game_mode.selection.session)return;
+ if(g->replay->state!=0&&g->replay->state<10)return;
+ ssx3_autosave_request(g->process->frontend);
+}
 static int begin(struct ssx3_native_first_state_process *p,struct ssx3_autosave *a)
 {
+ a->queued=0;
  struct ssx3_save_trailer trailer;
  int e=ssx3_save_trailer_build(&trailer,ssx3_autosave_name,a->pending,sizeof a->pending,0);
  if(e)return e;
  ssx3_save_trailer_token(&trailer,a->signature);
- if(!memcmp(a->signature,p->last_autosave,sizeof a->signature)){a->queued=0;return 0;}
+ if(!memcmp(a->signature,p->last_autosave,sizeof a->signature))return 0;
  e=ssx3_native_save_device_open(&a->device,p->save_dir_fd);
  if(e)return e;
  if(!ssx3_native_save_device_local(a->device))return ENODEV;
@@ -75,7 +89,7 @@ static int begin(struct ssx3_native_first_state_process *p,struct ssx3_autosave 
  e=ssx3_native_save_device_create_profile(a->device,ssx3_autosave_name,&created);
  if(!e)e=ssx3_native_save_device_begin_data(a->device,ssx3_autosave_name,SSX3_SAVE_STORE_DATA,
     a->signature,a->pending,sizeof a->pending,NULL,NULL);
- if(!e){a->queued=0;a->writing=1;}
+ if(!e)a->writing=1;
  return e;
 }
 static int advance(struct ssx3_native_first_state_process *p,struct ssx3_autosave *a)
@@ -112,7 +126,6 @@ void ssx3_autosave_update(struct ssx3_native_first_state_process *p)
  if(!a->error){
   a->error=advance(p,a);
   if(!a->error&&a->writing)return;
-  if(a->error&&!a->writing)a->queued=0;
  }
  if(a->device){
   if(a->writing&&ssx3_native_save_device_busy(a->device)){

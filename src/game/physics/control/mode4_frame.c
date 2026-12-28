@@ -1,6 +1,7 @@
 /* Mode 4 Physics operations over the real Player, World and service owners.
  * Whole-Player frame scheduling remains a separate admission boundary. */
 #include "player/state/owner.h"
+#include "platform/common/frame_profile.h"
 #include "player/state/reset.h"
 #include "physics/contacts/mode4_contact.h"
 #include "player/state/process.h"
@@ -454,6 +455,13 @@ int ssx3_player_mode4_first_frame(struct ssx3_player *p,
  int found,accepted;float elapsed,normal_speed,speed_term,speed_squared;
  int e=mode4_ground_input(p,s,&contact,&found,&accepted,&elapsed,&normal_speed,&speed_term,&speed_squared);
  if(e)return e;
+ if(ssx3_frame_profile_enabled()&&s->physics_step&&p->local_human_index>=0){
+  const struct ssx3_native_physics_stamp *stamp=&s->physics_step->stamp;
+  ssx3_frame_profile_log("NATIVE_MODE4_CONTACT monotonic_ns=%llu owner=%llu epoch=%llu step=%llu tick=%u player=%d found=%d accepted=%d rail=%u\n",
+   (unsigned long long)ssx3_frame_profile_clock(CLOCK_MONOTONIC),(unsigned long long)stamp->owner,
+   (unsigned long long)stamp->epoch,(unsigned long long)stamp->step,stamp->legacy_tick,p->local_human_index,
+   found,accepted,(unsigned)p->camera_flag_609);
+ }
  if(found){
   if(accepted){
    float offset,tilt;

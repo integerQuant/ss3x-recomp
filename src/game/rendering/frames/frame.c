@@ -29,7 +29,7 @@ static int prior_tail(struct ssx3_renderer *r,struct ssx3_command_banks *banks)
  if (ssx3_renderer_has_error(r)) return 0;
  return select_relative(r,banks,1);
 }
-static int early_current(struct ssx3_renderer *r,struct ssx3_command_banks *banks)
+static int early_current(struct ssx3_renderer *r,struct ssx3_command_banks *banks,int join_tail)
 {
  if (!select_relative(r,banks,-1)) return 0;
  if (!ssx3_renderer_update_projection_constants(r)) return 0;
@@ -37,6 +37,10 @@ static int early_current(struct ssx3_renderer *r,struct ssx3_command_banks *bank
  atomic_thread_fence(memory_order_seq_cst);
  if (!ssx3_renderer_select_matrix(r,0)) return 0;
  ssx3_command_bank_execute_before(banks,r,8);
+ if (join_tail && banks->cursor && !ssx3_renderer_has_error(r) && !r->graphics->frame_candidate) {
+  if (!ssx3_renderer_select_matrix(r,0)) return 0;
+  ssx3_command_bank_execute_before(banks,r,33);
+ }
  if (ssx3_renderer_has_error(r)) return 0;
  return select_relative(r,banks,1);
 }
@@ -100,7 +104,7 @@ static void renderer_profile_stage(struct renderer_profile *p,unsigned phase)
  if(p->phase<11){p->wall[p->phase]=ssx3_frame_profile_sum(p->wall[p->phase],ssx3_frame_profile_delta(p->last.wall_ns,now.wall_ns));p->cpu[p->phase]=ssx3_frame_profile_sum(p->cpu[p->phase],ssx3_frame_profile_delta(p->last.cpu_ns,now.cpu_ns));}
  p->last=now;p->phase=phase;
 }
-static void renderer_frame_run(struct ssx3_renderer *r,struct ssx3_command_banks *banks,struct renderer_profile *profile,int extra)
+static void renderer_frame_run(struct ssx3_renderer *r,struct ssx3_command_banks *banks,struct renderer_profile *profile,int extra,int join_tail)
 {
  const char *stage="prepare";
  uint32_t height=ssx3_renderer_frame_height(r);
@@ -135,7 +139,7 @@ static void renderer_frame_run(struct ssx3_renderer *r,struct ssx3_command_banks
   renderer_profile_stage(profile,5);
   if(!ssx3_graphics_clear_finish(r->graphics)){stage="clear_finish";ok=0;}
  }
- if (ok) {renderer_profile_stage(profile,7);stage="early_current";ok=early_current(r,banks);}
+ if (ok) {renderer_profile_stage(profile,7);stage="early_current";ok=early_current(r,banks,join_tail);}
  if (ok) {renderer_profile_stage(profile,8);stage="flush";ok=r->textures.retired?ssx3_graphics_flush(r->graphics):ssx3_graphics_submit_early(r->graphics);}
  /* The real frame has consumed its packets. Release only detached images
   * whose last admitted command has actually completed or retired. */
@@ -152,16 +156,16 @@ static void renderer_frame_run(struct ssx3_renderer *r,struct ssx3_command_banks
   * clear, depth/stencil state and resource synchronization above remain. */
 }
 
-static void submit_frame(struct ssx3_renderer *r,struct ssx3_command_banks *banks,int extra)
+static void submit_frame(struct ssx3_renderer *r,struct ssx3_command_banks *banks,int extra,int join_tail)
 {
  if(!ssx3_frame_profile_enabled()){
   uint32_t before=r->frame_sequence;
-  renderer_frame_run(r,banks,NULL,extra);
+  renderer_frame_run(r,banks,NULL,extra,join_tail);
   ssx3_scene_light_profile_report(before);
   return;
  }
  struct renderer_profile profile={.valid=3};profile.start=profile.last=ssx3_frame_profile_now();
- uint32_t before=r->frame_sequence;renderer_frame_run(r,banks,&profile,extra);renderer_profile_stage(&profile,11);
+ uint32_t before=r->frame_sequence;renderer_frame_run(r,banks,&profile,extra,join_tail);renderer_profile_stage(&profile,11);
  ssx3_scene_light_profile_report(before);
  ssx3_graphics_profile_snapshot(r->graphics,r,before);
  ssx3_frame_profile_log("NATIVE_RENDERER_FRAME renderer=%llu cycle_before=%u cycle_after=%u frame_number=%d source_frame=%d extra=%d start_ns=%llu monotonic_ns=%llu wall_ns=%llu cpu_ns=%llu clock_valid=%u result=%d prepare_ns=%llu lock_ns=%llu tail_ns=%llu present_ns=%llu capture_ns=%llu clear_ns=%llu sort_ns=%llu early_ns=%llu flush_ns=%llu reap_ns=%llu unlock_ns=%llu prepare_cpu_ns=%llu lock_cpu_ns=%llu tail_cpu_ns=%llu present_cpu_ns=%llu capture_cpu_ns=%llu clear_cpu_ns=%llu sort_cpu_ns=%llu early_cpu_ns=%llu flush_cpu_ns=%llu reap_cpu_ns=%llu unlock_cpu_ns=%llu\n",
@@ -171,6 +175,8 @@ static void submit_frame(struct ssx3_renderer *r,struct ssx3_command_banks *bank
   (unsigned long long)profile.cpu[0],(unsigned long long)profile.cpu[1],(unsigned long long)profile.cpu[2],(unsigned long long)profile.cpu[3],(unsigned long long)profile.cpu[4],(unsigned long long)profile.cpu[5],(unsigned long long)profile.cpu[6],(unsigned long long)profile.cpu[7],(unsigned long long)profile.cpu[8],(unsigned long long)profile.cpu[9],(unsigned long long)profile.cpu[10]);
 }
 void ssx3_native_renderer_frame(struct ssx3_renderer *r,struct ssx3_command_banks *banks)
-{submit_frame(r,banks,0);}
+{submit_frame(r,banks,0,0);}
 void ssx3_native_renderer_sample_frame(struct ssx3_renderer *r,struct ssx3_command_banks *banks)
-{submit_frame(r,banks,1);}
+{submit_frame(r,banks,1,0);}
+void ssx3_native_renderer_ride_sample(struct ssx3_renderer *r,struct ssx3_command_banks *banks)
+{submit_frame(r,banks,1,1);}

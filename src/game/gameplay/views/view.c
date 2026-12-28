@@ -1,4 +1,7 @@
 #include "gameplay/views/view.h"
+#include "platform/common/frame_profile.h"
+#include "replay/replay_owner.h"
+#include "player/state/owner.h"
 #include "gameplay/views/layout.h"
 #include "services/process/game_loop.h"
 #include "services/process/process_callbacks.h"
@@ -92,16 +95,53 @@ int ssx3_game_view_reset_active(struct ssx3_game_view *o,uint32_t tick,unsigned 
  if(phase==3)*stage=owner|0x04000000u;
  return 0;
 }
-int ssx3_game_view_reset_player(struct ssx3_game_view *o,int32_t identity,uint32_t tick)
+static const struct ssx3_player *live_target(const struct ssx3_game_view *o)
 {
- if(!o||!o->constructed||!o->game)return EINVAL;
+ if(!o||!o->constructed||!o->game||o->selected_controller!=2||!o->controller||!o->chase.constructed)return NULL;
+ const struct ssx3_game_view_algorithm_list *list=o->controller->algorithms;
+ const struct ssx3_native_gameplay_state *game=o->game;
+ const struct ssx3_player *target=o->chase.calculation.target.player;
+ if(!target||target->local_human_index<0||!list||list->retiring||
+    o->controller->pending_algorithm||o->controller->replay_busy||!list->first||
+    !game->views||game->views->camera_count!=1||game->views->owned_views[0]!=o||
+    game->replay_restore_active||game->replay_restore_damaged||
+    (game->replay&&(game->replay->timed_position||(game->replay->state>0&&game->replay->state<10))))return NULL;
+ for(const struct ssx3_game_view_algorithm_node *n=list->first;n;n=n->next)
+  if(ssx3_game_view_algorithm_player(n->algorithm)!=target)return NULL;
+ return target;
+}
+int ssx3_game_view_follows_other_rider(const struct ssx3_game_view *o,const struct ssx3_player *player)
+{
+ if(!player||player->local_human_index>=0||player->selection_index<0)return 0;
+ const struct ssx3_player *target=live_target(o);
+ return target&&target->selection_index!=player->selection_index;
+}
+int ssx3_game_view_chases_rider(const struct ssx3_game_view *o,const struct ssx3_player *player)
+{
+ if(!player||live_target(o)!=player)return 0;
+ const struct ssx3_game_view_chase_controller *c=o->controller;
+ int selection=ssx3_game_view_algorithm_selection(c->algorithms->first->algorithm);
+ return c->algorithms->count==1&&selection>=60&&selection<=62;
+}
+int ssx3_game_view_reset_player(struct ssx3_game_view *o,const struct ssx3_player *player,uint32_t tick)
+{
+ if(!o||!o->constructed||!o->game||!player)return EINVAL;
+ int32_t identity=player->selection_index;
  struct ssx3_game_view_algorithm_list *list;
  if(o->selected_controller==0||o->selected_controller==1)list=o->manual?o->manual->algorithms:NULL;
  else if(o->selected_controller==2)list=o->controller?o->controller->algorithms:NULL;
  else if(o->selected_controller==3)list=o->script?o->script->algorithms:NULL;
  else return ENOTSUP;
  if(!list)return ENODATA;if(list->retiring)return EBUSY;
- ssx3_gameplay_camera_history_clear(&o->game->schedule,"player_reset");
+ if(!o->chase.constructed||!o->chase.calculation.target.player)return ENODATA;
+ int keep=ssx3_game_view_follows_other_rider(o,player);
+ if(ssx3_frame_profile_enabled()){
+  const struct ssx3_player *active=list->first?ssx3_game_view_algorithm_player(list->first->algorithm):NULL;
+  ssx3_frame_profile_log("NATIVE_CAMERA_RECOVERY tick=%u rider=%d active=%d chase=%d nodes=%u keep=%d step=%llu\n",
+   tick,identity,active?active->selection_index:-1,ssx3_game_view_target_identity(&o->chase.calculation.target),
+   list->count,keep,(unsigned long long)o->game->schedule.committed);
+ }
+ if(!keep)ssx3_gameplay_camera_history_clear(&o->game->schedule,"player_reset");
  for(struct ssx3_game_view_algorithm_node *n=list->first;n;n=n->next){
   int e=ssx3_game_view_algorithm_reset_player(n->algorithm,identity,tick);if(e)return e;
  }

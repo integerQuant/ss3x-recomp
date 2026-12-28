@@ -11,6 +11,8 @@
 #include "player/animation/events.h"
 #include "player/animation/sound.h"
 #include "frontend/animation/owner.h"
+#include "frontend/scenes/mesh_scene.h"
+#include "frontend/scenes/scene_lifetime.h"
 #include "rendering/renderer/owner.h"
 #include "services/numeric/renderer_numeric.h"
 #include "gameplay/session/owner.h"
@@ -38,7 +40,12 @@ int ssx3_player_resume_course(struct ssx3_player *p,const struct ssx3_player_res
  if(reset_camera){
   struct ssx3_native_game_view_layout *views=s->module->views;
   if(!views||!views->owned_views[0]||!s->players)return ENODATA;
-  e=ssx3_game_view_reset_player(views->owned_views[0],p->selection_index,ssx3_player_manager_tick(s->players));if(e)return e;
+  e=ssx3_game_view_reset_player(views->owned_views[0],p,ssx3_player_manager_tick(s->players));if(e)return e;
+  if(s->physics_step&&s->module->schedule.cameras.count&&p->local_human_index<0){
+   struct ssx3_menu_mesh_scene *scene=ssx3_menu_scene_lifetime_scene(p->scene_lifetime);
+   if(!scene)return ENODATA;
+   scene->physics_history.recovery_step=s->physics_step->stamp.step;
+  }
  }
  return ssx3_wscript_process_enqueue_player_reset(s->scripts);
 }
