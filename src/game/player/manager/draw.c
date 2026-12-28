@@ -854,10 +854,9 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
     ssx3_game_view_chases_rider(g->views->owned_views[0],roster[0])){
   const struct ssx3_native_draw_budget *budget=&s->draw_budget;
   uint64_t planned=0;
-  if(s->uncapped)planned=time.elapsed_ns;
-  else if(budget->rate==numerator&&budget->origin_ns==clock->origin_ns&&budget->deadline_ns>=now)
+  if(!s->uncapped&&budget->rate==numerator&&budget->origin_ns==clock->origin_ns&&budget->deadline_ns>=now)
    planned=budget->deadline_ns-clock->origin_ns;
-  view_ns=ssx3_game_view_chase_time(&s->cameras,planned?time.elapsed_ns:sample_ns,time.step,numerator,planned);
+  view_ns=ssx3_game_view_chase_time(&s->cameras,planned?time.elapsed_ns:sample_ns,time.step,numerator,planned,s->uncapped);
   e=ssx3_game_view_history_chase(&s->cameras,view_ns,time.step,&sample);
   if(e&&e!=EAGAIN)return e;
   chase=!e;

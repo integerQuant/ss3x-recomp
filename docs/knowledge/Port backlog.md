@@ -52,6 +52,8 @@ receipt filenames and machine paths in ignored local context.
 - [x] PF1u — [Chase camera pacing](presentation/Frame%20pacing.md#chase-camera-between-updates) at 144 FPS on Snow Jam. Compared starts, completed pose pairs, frame spacing and input age.
 - [ ] PF1w — Check chase orientation and camera clearance against steep turns and close scenery. Check the [uncapped camera correction at tick 1636](presentation/Frame%20pacing.md#snow-jam-latency-comparison). Compare latency across more starts and GPU loads.
 - [x] PF1x — [Reserved draw time](presentation/Frame%20pacing.md#scheduling-draws-before-presentation) from presentation feedback. Verified capped and uncapped live play on Linux at 90 Hz.
+- [x] PF1y — Measured [submission gaps and command bank timing](presentation/Frame%20pacing.md#uncapped-gpu-gaps-and-input-timing) with GPU timestamps. Joined the sampled late draws and reduced uncapped pose delay.
+- [ ] PF1z — After PF1k, isolate resources for preparing the main scene during the earlier GPU work. Measure the gap after that work retires, pose latency and graphics engine use. Keep visibility reads ordered and avoid another queued frame.
 - [ ] PF1k — Audit lifetime of descriptors, uniform and geometry ranges for large secondary command buffers. Keep the early scene split out after the [GPU memory fault](presentation/Frame%20pacing.md#snow-jam-opening-sequence).
 - [x] PF1l — Trace [gate lighting](presentation/Frame%20pacing.md#snow-jam-gate-lighting-and-scenery-clipping) and verify scenery clipping against passing samples.
 - [ ] PF1m — [Measure fragment work](presentation/Lighting%20modernization.md#1-measure-work-by-material-and-state-implemented) on sky, scenery, projections and beams. Isolate alpha and depth costs before changing shading.

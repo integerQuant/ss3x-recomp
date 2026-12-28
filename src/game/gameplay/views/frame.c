@@ -235,7 +235,7 @@ int ssx3_game_view_history_sample(const struct ssx3_game_view_history *history,u
  return history_sample(history,elapsed,0,90,out);
 }
 uint64_t ssx3_game_view_chase_time(const struct ssx3_game_view_history *history,uint64_t elapsed,
- uint64_t completed,uint32_t rate,uint64_t planned)
+ uint64_t completed,uint32_t rate,uint64_t planned,int uncapped)
 {
  if(!history||history->count<2||history->count>3||rate<=90||completed<3)return elapsed;
  const uint64_t second=1000000000;
@@ -245,9 +245,12 @@ uint64_t ssx3_game_view_chase_time(const struct ssx3_game_view_history *history,
  uint64_t lead=second*(rate-90)/(180ULL*rate);
  if(lead>second/2/rate)lead=second/2/rate;
  int scheduled=planned&&planned>=elapsed&&planned-elapsed<=second/rate;
- if(scheduled)lead=planned-elapsed+second/180;
+ if(uncapped){
+  if((__uint128_t)elapsed*90/second!=completed)return elapsed;
+  lead=second/90;
+ }else if(scheduled)lead=planned-elapsed+second/180;
  __uint128_t limit=((__uint128_t)(step+3)*second-1)/90;
- if(scheduled||step==completed)limit=((__uint128_t)(completed+2)*second-1)/90;
+ if(uncapped||scheduled||step==completed)limit=((__uint128_t)(completed+2)*second-1)/90;
  if(limit<=elapsed||elapsed>UINT64_MAX-lead)return elapsed;
  return elapsed+lead>limit?(uint64_t)limit:elapsed+lead;
 }

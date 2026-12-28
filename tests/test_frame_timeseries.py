@@ -19,14 +19,23 @@ class FrameTimeseriesTests(unittest.TestCase):
                    begin_ns=10, end_ns=20, cutoff_ns=30, monotonic_ns=40)
         pose = dict(renderer=4, cycle=9, owner=2, epoch=3, step=7, next_step=8,
                     latest=9, alpha_ppm=250000, monotonic_ns=50)
-        frame = dict(renderer=4, cycle=9, publication=3, accepted_frame=True, start_ns=60, monotonic_ns=90)
+        rotation = dict(renderer=4, cycle_before=9, cycle_after=10, frame_number=14,
+                        start_ns=51, monotonic_ns=59, result=0, clock_valid=3)
+        frame = dict(renderer=4, cycle=10, frame_number=14, publication=3, accepted_frame=True, start_ns=60, monotonic_ns=90)
         present = dict(accepted_frame=True, start_ns=70, monotonic_ns=80, submission=23)
 
-        def match(inputs=(row,), poses=(pose,), frames=(frame,), api=(present,), cuts=()):
+        def match(inputs=(row,), poses=(pose,), frames=(frame,), api=(present,), cuts=(), rotations=(rotation,)):
             return input_pose_intervals({'NATIVE_STEP_INPUT': inputs, 'NATIVE_POSE_DRAW': poses,
-                                         'NATIVE_CAMERA_CLEAR': cuts}, frames, api)
+                                         'NATIVE_RENDERER_FRAME': rotations, 'NATIVE_CAMERA_CLEAR': cuts}, frames, api)
 
         hit, = match()
+        self.assertEqual((hit['draw_cycle'], hit['cycle']), (9, 10))
+        self.assertFalse(match(frames=[dict(frame, cycle=9)]))
+        self.assertFalse(match(rotations=[]))
+        self.assertFalse(match(rotations=[rotation, rotation]))
+        for change in (dict(result=1), dict(clock_valid=0), dict(frame_number=15), dict(cycle_after=11),
+                       dict(monotonic_ns=61), dict(start_ns=48)):
+            self.assertFalse(match(rotations=[dict(rotation, **change)]))
         self.assertEqual((hit['row'], hit['weight_ppm'], hit['submission']), (5, 250000, 23))
         self.assertEqual((hit['cutoff_ms'], hit['read_ms'], hit['draw_ms'], hit['present_ms']),
                          (0.00001, 0.00002, 0.00003, 0.00006))
@@ -44,10 +53,12 @@ class FrameTimeseriesTests(unittest.TestCase):
         self.assertFalse(match(cuts=[dict(monotonic_ns=45)]))
         self.assertFalse(match(poses=[dict(pose, alpha_ppm=0)]))
         later = dict(pose, cycle=10, step=8, next_step=9, monotonic_ns=100)
-        frames = [frame, dict(frame, cycle=10, start_ns=110, monotonic_ns=140)]
+        rotations = [rotation, dict(rotation, cycle_before=10, cycle_after=11, frame_number=15,
+                                    start_ns=101, monotonic_ns=109)]
+        frames = [frame, dict(frame, cycle=11, frame_number=15, start_ns=110, monotonic_ns=140)]
         api = [present, dict(present, start_ns=120, monotonic_ns=130)]
-        self.assertEqual(match(poses=[pose, later], frames=frames, api=api), [hit])
-        second, = match(poses=[dict(pose, alpha_ppm=0), later], frames=frames, api=api)
+        self.assertEqual(match(poses=[pose, later], frames=frames, api=api, rotations=rotations), [hit])
+        second, = match(poses=[dict(pose, alpha_ppm=0), later], frames=frames, api=api, rotations=rotations)
         self.assertEqual((second['weight_ppm'], second['present_ns']), (750000, 130))
 
     def test_source_ack_identity_failure_and_generation(self):
@@ -127,6 +138,8 @@ class FrameTimeseriesTests(unittest.TestCase):
                       'monotonic_ns={time} clock_valid=3 result=1 complete=1 acknowledged=1')
             log.write_text('\n'.join([marker.format(time=990_000_000, course=2, tick=1),
                                       source.format(time=1_000_000_000, pub=1),
+                                      'NATIVE_GPU_TIMING stream=0 serial=9 monotonic_ns=1000000000 '
+                                      'gpu_begin=100 gpu_end=130 gpu_ticks=30 valid_bits=64 period_f32_bits=41200000',
                                       source.format(time=1_020_000_000, pub=2),
                                       marker.format(time=1_025_000_000, course=5, tick=1),
                                       source.format(time=1_040_000_000, pub=3)]))
@@ -135,11 +148,14 @@ class FrameTimeseriesTests(unittest.TestCase):
             self.assertEqual(len(summary['course_bins']), 1)
             self.assertEqual(summary['course_bins'][0]['frames'], 1)
             self.assertEqual(summary['course_bins'][0]['p95_ms'], 20)
+            self.assertEqual(summary['diagnostic_rows']['gpu-batches'], 1)
+            self.assertIn('gpu_begin', (root / 'output/gpu-batches.csv').read_text())
             self.assertTrue((root / 'output/source-frames.csv').is_file())
             self.assertTrue((root / 'output/frametimes.svg').is_file())
             clipped = analyze(log, root / 'clipped', plots=False, begin=1.01)
             self.assertEqual(clipped['source_publications'], 2)
             self.assertEqual(clipped['course_bins'], [])
+            self.assertEqual(clipped['diagnostic_rows']['gpu-batches'], 0)
             old = root / 'old.log'
             old.write_text('NATIVE_GPU_TIMING serial=1 monotonic_ns=100 gpu_ticks=10 valid_bits=64\n')
             self.assertEqual(read_native(old)['NATIVE_SOURCE_FRAME'], [])

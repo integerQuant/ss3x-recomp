@@ -68,6 +68,22 @@ and CPU sampling add overhead. Main/independent source reviews, nine isolated
 parser/plot boundary cases, production-title compilation and the real capture
 below passed. Exact GPU-command-to-content-frame identity remains open.
 
+## GPU batch timestamps
+
+Use `SSX3_PROFILE_FRAMES=1` with `SSX3_PROFILE_GPU_BATCHES=1` alongside
+the time-series switch to retain every completed GPU timestamp pair in
+`gpu-batches.csv`. The [Vulkan device](../../../src/runtime/vulkan/device.c)
+normally logs only a sample of these pairs. Stream 0 covers renderer
+commands and stream 1 covers output. Check serial continuity in each
+generation and reject missing or unavailable timestamps before measuring gaps.
+
+Within the same device queue use the timestamp period encoded as
+`period_f32_bits` in nanoseconds per tick. Account for `valid_bits` wrap.
+A positive gap between successive GPU spans measures time outside those
+commands. It can include other clients or driver work. The host
+`monotonic_ns` records collection after the fence. Never subtract a GPU
+timestamp from that host clock. See the [Snow Jam comparison](Frame%20pacing.md#uncapped-gpu-gaps-and-input-timing).
+
 ## Matching input to presentation
 
 A step can use a fresh [gamepad report](Frame%20pacing.md#gamepad-sampling)
@@ -85,8 +101,13 @@ records the actual decoded row and cutoff in `NATIVE_STEP_INPUT`.
 after the final view. The analyzer exports both markers separately and
 writes `input-poses.csv` for the first observed contribution of each
 fresh step. It matches physics owner, epoch, step and human roster index,
-then renderer and cycle. It requires a completed publication with one
-accepted Vulkan present inside its interval. Steps without a fresh sample, backlog
+then renderer and physical command bank. The [frame loop](../../../src/game/rendering/frames/frame.c)
+presents the prior bank before rotating the bank built for the new pose.
+The analyzer requires a successful `NATIVE_RENDERER_FRAME` from
+`draw_cycle` to the next `cycle`, then a source publication for the same
+renderer and physical frame number after that rotation. A present inside
+the draw cycle belongs to the earlier pose. The analyzer requires one
+accepted Vulkan present inside the matched publication interval. Steps without a fresh sample, backlog
 delivery, weights rounded to zero, camera cuts and ambiguous matches
 do not qualify. Use uninterrupted traces and check coverage against
 `step-input.csv` before comparing runs.

@@ -20,6 +20,7 @@ int ssx3_renderer_frame_clear_targets(struct ssx3_renderer *,const ssx3_native_g
 int ssx3_renderer_frame_fog_color(struct ssx3_renderer *,const uint8_t rgba[4]);
 void ssx3_renderer_frame_advance(int32_t *,int32_t *,int);
 int ssx3_renderer_frame_rotate_reset_map(struct ssx3_renderer *,struct ssx3_command_banks *,int);
+void ssx3_native_renderer_ride_sample(struct ssx3_renderer *,struct ssx3_command_banks *);
 void ssx3_native_renderer_sample_frame(struct ssx3_renderer *,struct ssx3_command_banks *);
 void ssx3_native_renderer_frame(struct ssx3_renderer *,struct ssx3_command_banks *);
 #endif

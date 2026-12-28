@@ -38,7 +38,11 @@ downloaded files against v0.3.4. Use a release tag when packaging.
 keeps the single-player chase view moving on Snow Jam at 90 Hz.
 [Chase camera pacing](knowledge/presentation/Frame%20pacing.md#chase-camera-between-updates)
 now uses completed rider motion across short gaps in the camera history.
-Check the [uncapped camera correction](knowledge/presentation/Frame%20pacing.md#snow-jam-latency-comparison)
+[Uncapped SSAA](knowledge/presentation/Frame%20pacing.md#uncapped-gpu-gaps-and-input-timing)
+now uses the latest completed pose pair and combines eligible late draws.
+Read the corrected latency tables. Older reports matched the previous bank.
+Under PF1k and PF1z check storage ownership before preparing the main
+scene while earlier GPU work runs. Check the [uncapped camera correction](knowledge/presentation/Frame%20pacing.md#snow-jam-latency-comparison)
 against the original view when a new camera update arrives.
 The [draw admission close](knowledge/behavior/Cancellation%20and%20shutdown.md#gameplay-window-close)
 passed at the original failure boundary. Next check [physical gamepads](knowledge/presentation/Frame%20pacing.md#gamepad-sampling)
@@ -63,7 +67,7 @@ desktop RX 9060 XT (remaining `0.14 ms` is full-resolution depth/blend ROP
 bound), so it stays experimental/opt-in pending Steam Deck measurement. Next
 checkpoints: matched visual review of `beam_depth` and Stage 4 conservative
 projection scissor bounds for racing (`terrain_projected` is `0.453 ms` / 35.1%
-of racing GPU). Preserve the reference path and current batch boundary. A
+of racing GPU). Preserve the reference path and the scene submission boundary before rider shadows. A
 separate earlier submission caused a GPU memory fault and was withdrawn. For [uncapped gameplay](knowledge/presentation/Frame%20pacing.md#uncapped-gameplay)
 check whether input service changes with the timing of fence waits. Check BC filtering
 and fallback on more drivers. Windows needs native checks of [backup staging

@@ -2,6 +2,74 @@
 
 [Graphics presentation](Graphics%20presentation.md)
 
+## Uncapped GPU gaps and input timing
+
+On Linux with an RX 9060 XT, Snow Jam at 1920 × 1080 and 2× SSAA renders
+3840 × 2160 before downsampling. The game used 90 Hz physics, Maximum
+terrain, immediate presentation and no software cap. Headless Gamescope
+and the virtual pad stayed the same. With basic tracing, the original
+ride averaged 384.7 FPS and 69.1% graphics engine use. Matching the
+[correct command bank](Frame%20time%20analysis.md#matching-input-to-presentation)
+puts that ride at 11.27 ms poll to present, correcting the earlier 8.64 ms.
+
+Both runs below also recorded [every GPU batch](Frame%20time%20analysis.md#gpu-batch-timestamps).
+Each covers one start at race ticks 301–2800. Course lines varied. The
+extra timestamp queries and logging add overhead.
+
+| Measurement | Before | Joined draws and newer pose |
+| --- | ---: | ---: |
+| Accepted presents | 15,533 | 16,467 |
+| Mean FPS | 372.8 | 395.2 |
+| FPS from mean of slowest 1% of intervals | 256.6 | 272.9 |
+| Interval p95, ms | 3.35 | 3.15 |
+| Longest interval, ms | 6.24 | 7.39 |
+| Game graphics engine busy, mean | 68.3% | 68.9% |
+| Mean time between GPU batches per frame, ms | 1.04 | 0.95 |
+| Physics steps matched to presents | 3,750 / 3,750 | 3,749 / 3,749 |
+| Poll to physics read, mean ms | 1.91 | 1.86 |
+| Read to first contributing pose draw, mean ms | 5.75 | 0.66 |
+| Pose draw to accepted present, mean ms | 3.75 | 3.08 |
+| **Poll to present, mean ms** | **11.42** | **5.60** |
+| Poll to present p95, ms | 13.64 | 7.64 |
+
+The [uncapped chase sampler](../../../src/game/gameplay/views/frame.c)
+uses one physics step of history when the actual elapsed time agrees
+with the completed step. This removes half a step of interpolation delay
+without predicting a pose. All measured pose advances were positive.
+The first contributing step had mean weight 15.8%, up from 12.1%.
+Camera translation from the most recent snapshot applied to 63% of
+draws, up from 46%. Check clearance near walls and camera corrections
+during turns separately. Timing alone cannot verify the resulting view.
+
+The [sampled ride](../../../src/game/rendering/frames/gameplay_scene_draw.c)
+already has a captured overlay and published lens data. On extra live
+frames with one view and AA off or SSAA, the [renderer](../../../src/game/rendering/frames/frame.c)
+now emits the late effects and UI just after the early commands of that
+bank, preserving sort order and matrix selection. The next callback
+still handles the sampled lens bank. Regular draws retain their query
+reads. Capture, playback, menu and postprocessing paths keep their
+existing split. The change adds no queued frame.
+
+Before the change 15,480 frames used five GPU submissions. Afterwards
+13,941 used four. On those four-submission frames the mean gaps were
+0.12 ms before clear, 0.12 ms before early geometry, 0.50 ms before the
+main scene and 0.19 ms before output. The largest gap follows the work
+before rider shadows. The [graphics owner](../../../src/game/rendering/startup/graphics_owner.c)
+retires that work before Main prepares the joined scene. From the
+retirement timestamp to the end of the renderer flush averaged 0.42 ms
+on ordinary four- and five-submission frames. This overlaps the 0.50 ms
+gap and includes command recording and submission. The limiter waited
+under 0.001 ms per frame.
+
+The driver's per-process graphics engine counter and Vulkan timestamp
+spans measure different work. Combining submissions cut both gaps and
+GPU work per frame. More FPS left average engine use near 69%. To overlap
+the remaining preparation, isolate geometry, uniform and descriptor
+storage while the earlier batch is still in flight. Preserve visibility
+results and image ownership through its fence. Review the
+[prior GPU fault](#snow-jam-gate-lighting-and-scenery-clipping) before
+changing those lifetimes.
+
 ## Scheduling draws before presentation
 
 The limiter already waited only until the absolute frame deadline. It did
@@ -20,9 +88,9 @@ the loop earlier. The limiter still checks the remaining time after drawing.
 An overrun can still miss the target.
 
 For a [normal chase view](#chase-camera-between-updates), a valid upcoming
-deadline within one render interval anchors the pose. Uncapped draws use
-the current time. The sampler reduces the old two-step delay by half a
-physics step, targeting 16.67 ms of history at 90 Hz. It stops at the
+deadline within one render interval anchors the capped pose. The sampler
+targets 16.67 ms of history at 90 Hz when capped. [Uncapped draws](#uncapped-gpu-gaps-and-input-timing)
+now target 11.11 ms. It stops at the
 latest completed step. If the camera is two steps old the rider can cross
 into the second retained pair. Camera translation still starts at the
 pose belonging to the camera. Both movements require a consistent cut
@@ -30,9 +98,17 @@ and board state. Physics, input cutoffs and Replay records stay unchanged.
 
 ### Snow Jam latency comparison
 
+The latency tables on this page use the [command bank that reached
+presentation](Frame%20time%20analysis.md#matching-input-to-presentation).
+Earlier results credited the frame already being presented when the
+rider commands were built. Reprocessing the saved traces added one
+actual render interval to each match. For example the revised 144 FPS
+ride measured 16.36 ms after correction, up from 9.41 ms.
+
 Optimized Linux build, headless Gamescope, 1280 × 800, AA off,
 90 Hz physics and a virtual controller. Each column covers one ride
-at ticks 301–2800. The baseline is the last column of the
+at ticks 301–2800. The uncapped column predates the move to one step of history.
+The baseline is the last column of the
 [previous comparison](#presentation-timing). Start phase and lines
 through the course varied. Times are means in milliseconds unless marked.
 
@@ -46,13 +122,13 @@ through the course varied. Times are means in milliseconds unless marked.
 | Poll to physics cutoff | 0.40 | 0.47 | 0.47 |
 | Cutoff to input read | 3.13 | 0.63 | 0.96 |
 | Input read to first contributing pose draw | 6.98 | 6.72 | 5.76 |
-| Pose draw to accepted Vulkan present | 5.12 | 1.59 | 0.47 |
-| **Poll to present** | **15.63** | **9.41** | **7.65** |
-| Poll to present p95 | 18.60 | 12.44 | 8.71 |
+| Pose draw to accepted Vulkan present | 12.06 | 8.54 | 2.24 |
+| **Poll to present** | **22.57** | **16.36** | **9.43** |
+| Poll to present p95 | 25.54 | 19.38 | 10.69 |
 
 Both capped runs had zero missed deadlines. The revised draw reserve
 averaged 1.88 ms for 0.90 ms of preparation. A first attempt averaged
-9.69 ms but produced three uneven pose advances. Using the actual draw
+16.64 ms but produced three uneven pose advances. Using the actual draw
 time to validate the target and allowing the second completed pair
 restored 0.625 physics steps per frame across all 5,999 capped intervals.
 
@@ -112,8 +188,8 @@ without assuming the clocks lined up across separate runs.
 | Report age at cutoff, mean | 0.46 ms | 0.47 ms |
 | Report age at cutoff, p95 | 0.96 ms | 0.95 ms |
 | Poll to physics read, mean | 1.93 ms | 2.40 ms |
-| Poll to first accepted Vulkan present using the pose, mean | 19.02 ms | 16.64 ms |
-| Poll to that present, p95 | 22.18 ms | 19.70 ms |
+| Poll to first accepted Vulkan present using the pose, mean | 27.35 ms | 23.43 ms |
+| Poll to that present, p95 | 30.52 ms | 28.97 ms |
 | Frame intervals over 10 ms | 0 | 273 |
 
 Every report met its cutoff. After each measurement window the virtual
@@ -142,18 +218,18 @@ waiting for the next poll, hardware latency and display scanout.
 | --- | ---: | ---: |
 | Capture to physics read, mean | 6.97 ms | 7.68 ms |
 | Read to first contributing pose draw, mean | 12.14 ms | 11.46 ms |
-| Draw to queue present, mean | 3.97 ms | 3.39 ms |
-| Total mean | 23.08 ms | 22.52 ms |
-| Total median | 26.67 ms | 21.55 ms |
-| Total p95 | 27.56 ms | 30.46 ms |
-| Total maximum | 27.70 ms | 34.86 ms |
+| Draw to queue present, mean | 12.31 ms | 10.41 ms |
+| Total mean | 31.42 ms | 29.55 ms |
+| Total median | 35.00 ms | 28.50 ms |
+| Total p95 | 35.89 ms | 37.41 ms |
+| Total maximum | 36.16 ms | 41.85 ms |
 
 The latest-poll comparison gave 5.36 and 5.17 ms in these same runs.
 A new poll can arrive while a frame using older input is in flight.
 The earlier 4.79 and 11.46 ms figures cannot establish a regression.
 The capture interval averaged 16.67 ms. At 120 FPS, inputs landing on
-every third physics step averaged 18.82 ms to present. The group two
-steps later averaged 27.15 ms. The clocks can shift a response by a
+every third physics step averaged 27.16 ms to present. The group two
+steps later averaged 35.48 ms. The clocks can shift a response by a
 whole frame.
 
 The [presentation sampler](../../../src/game/gameplay/views/frame.c)
@@ -218,8 +294,8 @@ only after the measurement window to check [window close](../behavior/Cancellati
 | Frame interval p95, ms | 9.80 | 6.97 | 6.98 | 6.99 |
 | Longest interval, ms | 13.58 | 7.03 | 7.82 | 7.30 |
 | Input age at physics cutoff, mean ms | 0.47 | 0.46 | 0.44 | 0.40 |
-| Poll to first contributing present, mean ms | 16.64 | 17.06 | 20.05 | 15.63 |
-| Poll to first contributing present, p95 ms | 19.70 | 20.08 | 23.47 | 18.60 |
+| Poll to first contributing present, mean ms | 23.43 | 24.00 | 26.99 | 22.57 |
+| Poll to first contributing present, p95 ms | 28.97 | 27.00 | 30.42 | 25.54 |
 
 The [input trace](Frame%20time%20analysis.md#matching-input-to-presentation)
 matched every measured step to a fresh virtual gamepad poll and an

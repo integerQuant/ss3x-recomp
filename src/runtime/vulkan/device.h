@@ -65,7 +65,7 @@ struct ssx3_vk_context {
 #endif
  struct ssx3_vk_context *original_self;
  VkInstance instance;VkPhysicalDevice physical;VkDevice device;
- VkQueue queue;uint32_t queue_family,queue_timestamp_valid_bits;unsigned profiling_enabled,profile_draw_groups,draw_group_sequence,profile_fragments,profile_fragment_stride,fragment_stat_sequence,fragment_stat_unavailable_logged,profile_lighting;VkCommandPool command_pool;
+ VkQueue queue;uint32_t queue_family,queue_timestamp_valid_bits;unsigned profiling_enabled,profile_gpu_batches,profile_draw_groups,draw_group_sequence,profile_fragments,profile_fragment_stride,fragment_stat_sequence,fragment_stat_unavailable_logged,profile_lighting;VkCommandPool command_pool;
  VkCommandBuffer command;VkFence fence;
  VkPhysicalDeviceProperties properties;
  VkPhysicalDeviceMemoryProperties memory;

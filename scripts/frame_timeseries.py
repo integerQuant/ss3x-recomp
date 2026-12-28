@@ -10,6 +10,7 @@ import struct
 
 
 DIAGNOSTICS = {
+    'NATIVE_GPU_TIMING': 'gpu-batches',
     'NATIVE_WASAPI': 'wasapi', 'NATIVE_VIDEO_APPLY': 'display-changes',
     'NATIVE_VIDEO_CHOICE': 'render-choices', 'NATIVE_FRAME_PACING': 'frame-pacing',
     'NATIVE_STEP_INPUT': 'step-input', 'NATIVE_POSE_DRAW': 'pose-draw',
@@ -158,13 +159,24 @@ def input_pose_intervals(data, source, presented):
 
     steps = unique(data['NATIVE_STEP_INPUT'], ('owner', 'epoch', 'step', 'index'))
     poses = unique(data['NATIVE_POSE_DRAW'], ('renderer', 'cycle'))
+    rotations = unique(data['NATIVE_RENDERER_FRAME'], ('renderer', 'cycle_after'))
     cuts = [r['monotonic_ns'] for r in data['NATIVE_CAMERA_CLEAR']]
     api = sorted((r for r in presented if r['accepted_frame']), key=lambda r: r['start_ns'])
     starts = [r['start_ns'] for r in api]
     output = []
     for frame in source:
-        pose = poses.get((frame.get('renderer'), frame.get('cycle')))
-        if not pose or not frame['accepted_frame'] or not 0 < pose['monotonic_ns'] <= frame.get('start_ns', 0):
+        rotation = rotations.get((frame.get('renderer'), frame.get('cycle')))
+        if not rotation or not frame['accepted_frame'] or rotation.get('result') != 0:
+            continue
+        cycle = rotation.get('cycle_before')
+        if (not isinstance(cycle, int) or (cycle + 1) % (1 << 32) != frame['cycle']
+                or not rotation.get('clock_valid', 0) & 1
+                or rotation.get('frame_number') != frame.get('frame_number')
+                or not isinstance(frame.get('frame_number'), int)):
+            continue
+        pose = poses.get((frame['renderer'], cycle))
+        if not pose or not (0 < pose['monotonic_ns'] <= rotation.get('start_ns', 0)
+                            <= rotation.get('monotonic_ns', 0) <= frame.get('start_ns', 0)):
             continue
         left = bisect.bisect_left(starts, frame['start_ns'])
         right = bisect.bisect_right(starts, frame['monotonic_ns'])
@@ -197,7 +209,7 @@ def input_pose_intervals(data, source, presented):
                     continue
                 if bisect.bisect_right(cuts, captured) != bisect.bisect_right(cuts, end):
                     continue
-                output.append(dict(row, cycle=frame['cycle'], publication=frame['publication'],
+                output.append(dict(row, draw_cycle=cycle, cycle=frame['cycle'], publication=frame['publication'],
                                    submission=present.get('submission'), source=pose.get('source'),
                                    weight_ppm=weight, sample_ns=captured, present_ns=end, draw_ns=pose['monotonic_ns'],
                                    cutoff_ms=(cutoff - captured) / 1e6, read_ms=(read - captured) / 1e6,
