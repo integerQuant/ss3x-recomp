@@ -12,6 +12,8 @@ import struct
 DIAGNOSTICS = {
     'NATIVE_WASAPI': 'wasapi', 'NATIVE_VIDEO_APPLY': 'display-changes',
     'NATIVE_VIDEO_CHOICE': 'render-choices', 'NATIVE_FRAME_PACING': 'frame-pacing',
+    'NATIVE_STEP_INPUT': 'step-input', 'NATIVE_POSE_DRAW': 'pose-draw',
+    'NATIVE_MODE4_CONTACT': 'mode4-contact',
 }
 
 KINDS = {
@@ -19,7 +21,7 @@ KINDS = {
     'NATIVE_SOURCE_FRAME', 'NATIVE_PRESENT_TIMING', 'NATIVE_RENDERER_FRAME',
     'NATIVE_LOOP_FRAME', 'NATIVE_SCENE_FRAME', 'NATIVE_COURSE_MARKER',
     'NATIVE_GPU_TIMING_TOTALS', 'NATIVE_DRAW_POLICY', 'NATIVE_GRAPHICS_COUNTS',
-    'NATIVE_IMAGE_TOTALS',
+    'NATIVE_IMAGE_TOTALS', 'NATIVE_CAMERA_CLEAR',
 }
 
 GRAPHICS_COUNTERS = ('batches', 'packets', 'other', 'capacity', 'target', 'eviction',
@@ -139,6 +141,62 @@ def intervals(rows, source):
             previous[key] = (timestamp, row.get('publication') if source else row.get('submission', 0))
         row['accepted_frame'] = bool(valid and accepted)
         output.append(row)
+    return output
+
+
+def input_pose_intervals(data, source, presented):
+    if not data['NATIVE_STEP_INPUT'] or not data['NATIVE_POSE_DRAW']:
+        return []
+
+    def unique(rows, fields):
+        result = {}
+        for row in rows:
+            key = tuple(row.get(name) for name in fields)
+            if all(isinstance(value, int) for value in key):
+                result[key] = row if key not in result else None
+        return result
+
+    steps = unique(data['NATIVE_STEP_INPUT'], ('owner', 'epoch', 'step', 'index'))
+    poses = unique(data['NATIVE_POSE_DRAW'], ('renderer', 'cycle'))
+    cuts = [r['monotonic_ns'] for r in data['NATIVE_CAMERA_CLEAR']]
+    api = sorted((r for r in presented if r['accepted_frame']), key=lambda r: r['start_ns'])
+    starts = [r['start_ns'] for r in api]
+    output = []
+    for frame in source:
+        pose = poses.get((frame.get('renderer'), frame.get('cycle')))
+        if not pose or not frame['accepted_frame'] or not 0 < pose['monotonic_ns'] <= frame.get('start_ns', 0):
+            continue
+        left = bisect.bisect_left(starts, frame['start_ns'])
+        right = bisect.bisect_right(starts, frame['monotonic_ns'])
+        if right != left + 1:
+            continue
+        present = api[left]
+        end = present['monotonic_ns']
+        if not present['start_ns'] <= end <= frame['monotonic_ns']:
+            continue
+        alpha = pose.get('alpha_ppm', -1)
+        if not isinstance(alpha, int) or not 0 <= alpha <= 1000000 or not isinstance(pose.get('step'), int):
+            continue
+        if pose.get('next_step') != pose['step'] + 1 or pose['next_step'] > pose.get('latest', 0):
+            continue
+        for step, weight in ((pose['step'], 1000000 - alpha), (pose['next_step'], alpha)):
+            if not weight:
+                continue
+            for index in range(2):
+                row = steps.pop((pose.get('owner'), pose.get('epoch'), step, index), None)
+                if not row or not row.get('row') or row.get('held') != 0 or row.get('backlog') != 0:
+                    continue
+                captured, cutoff, read = row.get('end_ns', 0), row.get('cutoff_ns', 0), row['monotonic_ns']
+                if not 0 < row.get('begin_ns', 0) <= captured <= cutoff <= read <= pose['monotonic_ns']:
+                    continue
+                if bisect.bisect_right(cuts, captured) != bisect.bisect_right(cuts, end):
+                    continue
+                output.append(dict(row, cycle=frame['cycle'], publication=frame['publication'],
+                                   submission=present.get('submission'), source=pose.get('source'),
+                                   weight_ppm=weight, present_ns=end, draw_ns=pose['monotonic_ns'],
+                                   cutoff_ms=(cutoff - captured) / 1e6, read_ms=(read - captured) / 1e6,
+                                   draw_ms=(pose['monotonic_ns'] - captured) / 1e6,
+                                   present_ms=(end - captured) / 1e6))
     return output
 
 
@@ -391,6 +449,7 @@ def analyze(native, out, mango_path=None, player=0, bin_width=5, plots=True, beg
         if row['accepted_frame']:
             previous[key] = row
     gpu = gpu_intervals(data['NATIVE_GPU_TIMING_TOTALS'])
+    inputs = input_pose_intervals(data, source, presented)
     def in_window(row):
         time = row.get('event_ns', row.get('monotonic_ns', 0)) / 1e9
         return (begin is None or time >= begin) and (end is None or time <= end)
@@ -422,6 +481,10 @@ def analyze(native, out, mango_path=None, player=0, bin_width=5, plots=True, beg
                        ('image-intervals', images)):
         write_csv(out / (name + '.csv'), rows)
     details = {}
+    details['input-poses'] = [row for row in inputs if in_window(row)
+                              and (begin is None or row['end_ns'] / 1e9 >= begin)
+                              and (end is None or row['present_ns'] / 1e9 <= end)]
+    write_csv(out / 'input-poses.csv', details['input-poses'])
     for kind, name in DIAGNOSTICS.items():
         rows = [row for row in data[kind] if row.get('monotonic_ns', 0) > 0 and in_window(row)
                 and (begin is None or row.get('start_ns', row['monotonic_ns']) / 1e9 >= begin)]

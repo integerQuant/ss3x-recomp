@@ -1,4 +1,5 @@
 #include "replay/player_causal_replay.h"
+#include "platform/common/frame_profile.h"
 #include "replay/replay_file.h"
 #include "replay/player_causal_input.h"
 #include "player/manager/manager.h"
@@ -338,6 +339,16 @@ int ssx3_player_causal_input_read(struct ssx3_player_manager *m,struct ssx3_play
  if(!b->literal){
   struct ssx3_player_human *h=NULL;e=ssx3_player_causal_human(p,&h);if(e)return e;
   if(!h||o->routes[i].generation!=h->input_delivery.generation)return ESTALE;
+  if(ssx3_frame_profile_enabled()){
+   const struct ssx3_native_decoded_loan *loan=&o->groups[b->group].loan;
+   const struct ssx3_native_decoded_snapshot *row=loan->snapshot;
+   const struct ssx3_native_physics_stamp *stamp=&m->state3_pose_frame.stamp;
+   if(row)ssx3_frame_profile_log("NATIVE_STEP_INPUT monotonic_ns=%llu owner=%llu epoch=%llu step=%llu tick=%u index=%u mode=%d row=%llu begin_ns=%llu end_ns=%llu cutoff_ns=%llu held=%u backlog=%u\n",
+    (unsigned long long)ssx3_frame_profile_clock(CLOCK_MONOTONIC),(unsigned long long)stamp->owner,
+    (unsigned long long)stamp->epoch,(unsigned long long)stamp->step,stamp->legacy_tick,i,p->physics.mode,
+    (unsigned long long)row->sequence,(unsigned long long)row->begin_ns,(unsigned long long)row->end_ns,
+    (unsigned long long)o->cutoff,(unsigned)(loan->kind==2),(unsigned)(h->input_delivery.backlog.first!=NULL));
+  }
   if(h->input_delivery.backlog.first){
    struct causal_group *g=&o->groups[b->group];const struct ssx3_native_decoded_snapshot *snapshot=NULL;
    e=ssx3_native_process_input_decoded_view(b->source,g->reader,&g->loan,&snapshot);if(e)return e;

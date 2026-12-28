@@ -369,11 +369,9 @@ The new trace stayed within 0.000016 of the expected 0.75. The longest
 present gap fell from 11.45 to 8.43 ms. Both averaged 120 FPS. Opponents,
 lines and the phase between the input and display clocks vary by run.
 
-Input requests averaged 16.67 ms apart in both rides. The time from the
-latest input request to a regular present averaged 4.79 and 11.46 ms
-respectively. This comparison does not identify which input row the
-displayed pose used or when it reached the screen. Check the phase
-dependence before drawing conclusions about control latency.
+The [input and pose trace](../presentation/Frame%20pacing.md#input-to-rider-pose)
+explains why timing a present against the latest poll gave different
+results between runs.
 
 Across the full retest all six riders agreed on time and camera in
 23,865 sampled frames after tick 300. The 200 updates that shared a
@@ -382,13 +380,16 @@ clock slot with the preceding draw were followed by increments of
 increments outside 0.5–1 steps. No regular draw fell back to the live
 scene and no frame deadline was missed.
 
-Both rides repeated one local rider position near a possible rail exit
-on segment 57. The simulation advanced about two steps of distance in
-three steps across that transition. Xbox routine 0x46E10 can update
-velocity without advancing position on declined contact and can skip
-both on a miss. The [native implementation](../../../src/game/physics/control/mode4_frame.c)
-retains those branches. The trace does not identify the contact branch
-so the observation remains open.
+### Segment 57 contact
+
+On Snow Jam the rider briefly held position before going airborne.
+The 120 and 144 FPS traces at 90 Hz both showed a mode 4 contact
+that the game found and then declined. Neither contact carried the
+rail actor flag. The next physics step was airborne. The
+[native contact response](../../../src/game/physics/control/mode4_frame.c)
+matches the Xbox branch, which changes velocity and updates the
+transform without advancing position during that step. Preserve
+this behavior.
 
 ## Green Station and the yellow question mark
 

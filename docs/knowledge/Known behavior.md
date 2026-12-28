@@ -7,6 +7,7 @@ still requires investigation before removing its guard.
 
 ## Corrections by subject
 
+- [Input timing and camera history](presentation/Frame%20pacing.md#input-to-rider-pose) and [Snow Jam contact](behavior/Course%20entry%20and%20rider%20timing.md#segment-57-contact)
 - [Opponent recovery and board detachment](behavior/Course%20entry%20and%20rider%20timing.md#opponent-recovery)
 - [Boost pickups and uneven rider motion](behavior/Course%20entry%20and%20rider%20timing.md#boost-pickups)
 - [Green challenge markers](behavior/Career%20race%20transitions.md#green-challenge-markers) and [Peak 2 wind and mist](behavior/Career%20race%20transitions.md#peak-2-wind-and-mist)

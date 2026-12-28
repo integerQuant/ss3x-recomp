@@ -2,6 +2,73 @@
 
 [Graphics presentation](Graphics%20presentation.md)
 
+## Input to rider pose
+
+Snow Jam on Linux at 1280 × 800, AA off and 90 Hz physics used a
+virtual controller in headless Gamescope. Each cap ran once with its
+matching refresh setting. The [input trace](Frame%20time%20analysis.md#matching-input-to-presentation)
+matched all 2,500 new rows read during ticks 301–2800 in each run.
+Times start at completion of a controller capture and end when Vulkan
+accepts the first frame using the resulting pose. They exclude time
+waiting for the next poll, hardware latency and display scanout.
+
+| Stage | 120 FPS | 144 FPS |
+| --- | ---: | ---: |
+| Capture to physics read, mean | 6.97 ms | 7.68 ms |
+| Read to first contributing pose draw, mean | 12.14 ms | 11.46 ms |
+| Draw to queue present, mean | 3.97 ms | 3.39 ms |
+| Total mean | 23.08 ms | 22.52 ms |
+| Total median | 26.67 ms | 21.55 ms |
+| Total p95 | 27.56 ms | 30.46 ms |
+| Total maximum | 27.70 ms | 34.86 ms |
+
+The latest-poll comparison gave 5.36 and 5.17 ms in these same runs.
+A new poll can arrive while a frame using older input is in flight.
+The earlier 4.79 and 11.46 ms figures cannot establish a regression.
+The capture interval averaged 16.67 ms. At 120 FPS, inputs landing on
+every third physics step averaged 18.82 ms to present. The group two
+steps later averaged 27.15 ms. The clocks can shift a response by a
+whole frame.
+
+The [presentation sampler](../../../src/game/gameplay/views/frame.c)
+keeps two physics steps of history. Interpolation lets the newest input
+contribute before both steps have elapsed. Moving each sample forward
+one step would have required an unfinished rider pose in 918 of 5,001
+draws at 120 FPS and 919 of 5,999 at 144 FPS. The
+[scheduler](../../../src/game/gameplay/session/schedule.c) publishes
+camera and effect snapshots on input updates. At 144 FPS all 133 gaps
+over 10 ms between queue presents followed an extra draw deferred for
+camera history. No gap exceeded 10 ms at 120 FPS.
+
+First investigate the phase of capture, physics and camera publication.
+Keep actual input cutoffs and Replay ordering. Check whether a more
+recent view can be composed from completed state without advancing the
+camera controller twice. Compare frame spacing and input p95 together.
+A shorter fixed delay alone would run out of history.
+
+### NVIDIA Reflex feasibility
+
+[NVIDIA](https://developer.nvidia.com/vulkan-driver) lists
+[VK_NV_low_latency2](https://docs.vulkan.org/refpages/latest/refpages/source/VK_NV_low_latency2.html)
+for both Windows and Linux. This optional native Vulkan path would need
+device support for timeline semaphores and present IDs in
+[device selection](../../../src/runtime/vulkan/device.c). Keep existing
+pacing when unavailable. Enable low latency on supported swapchains in
+[the presenter](../../../src/runtime/vulkan/present.c), rebuild its state
+after resize and drain pending waits before destruction. Use increasing
+present IDs and match driver markers to real submissions and presents.
+Explicit submission attribution requires extension revision 3 or later.
+
+The [driver sleep](https://docs.vulkan.org/refpages/latest/refpages/source/vkLatencySleepNV.html)
+belongs before sampling input, once between presents. It signals a
+timeline semaphore asynchronously. The current input engine runs
+independently of extra draws. A driver wait in each controller poll or
+a second limiter inside queue present would miss that contract. Choose
+one pacing owner per swapchain and preserve simulation and input
+deadlines, including frames without a fresh poll. Check CPU headroom,
+GPU saturation, pause, Replay, resize and fallback on both platforms.
+No Reflex mode is enabled. The measured AMD device lacks this extension.
+
 ## Steam Deck Snow Jam
 
 On a Steam Deck OLED running v0.3.5 in Gaming Mode, the owner rode Snow Jam

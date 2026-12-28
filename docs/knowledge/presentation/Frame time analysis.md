@@ -55,6 +55,30 @@ and CPU sampling add overhead. Main/independent source reviews, nine isolated
 parser/plot boundary cases, production-title compilation and the real capture
 below passed. Exact GPU-command-to-content-frame identity remains open.
 
+## Matching input to presentation
+
+At 90 Hz, [human input](../../../src/game/replay/player_causal_input.c)
+records the actual decoded row and cutoff in `NATIVE_STEP_INPUT`.
+`NATIVE_POSE_DRAW` records the pose pair and the newer pose's weight
+after the final view. The analyzer exports both markers separately and
+writes `input-poses.csv` for the first observed contribution of each
+fresh step. It matches physics owner, epoch, step and human roster index,
+then renderer and cycle. It requires a completed publication with one
+accepted Vulkan present inside its interval. Held inputs, backlog
+delivery, weights rounded to zero, camera cuts and ambiguous matches
+do not qualify. Use uninterrupted traces and check coverage against
+`step-input.csv` before comparing runs.
+
+`cutoff_ms`, `read_ms`, `draw_ms` and `present_ms` all start at the
+end of controller capture. Subtract adjacent values for stage costs.
+Weight describes pose interpolation. A packet can leave the visible
+rider unchanged. This trace does not measure first changed pixels.
+
+`NATIVE_MODE4_CONTACT` records the local player's nearest contact,
+validation result and rail actor flag. Match `mode4-contact.csv` to
+the input step by owner, epoch and step to distinguish a rejected
+contact from an unavailable pose.
+
 ## Windows audio and display traces
 
 The same time-series switch enables these observations during a normal title run.

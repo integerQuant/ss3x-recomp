@@ -1165,6 +1165,12 @@ int ssx3_player_presentation_draw_view(struct ssx3_player_presentation *frame,st
   }else if(wall&&ssx3_frame_profile_enabled())ssx3_frame_profile_log("NATIVE_%s_SHADOWS row=%llu serial=%llu riders=%u reused=%u\n",
     wall==3?"INTRO":"COUNTDOWN",(unsigned long long)frame->input_row,(unsigned long long)g->scene_frame.update_serial,riders,reused);
   if(frame->interval){release_view_targets(frame);goto done;}
+  if(ssx3_frame_profile_enabled()&&frame->current.rate==90&&!m->domain_timing.playback)
+   ssx3_frame_profile_log("NATIVE_POSE_DRAW monotonic_ns=%llu renderer=%llu cycle=%u owner=%llu epoch=%llu step=%llu next_step=%llu latest=%llu alpha_ppm=%u source=%u\n",
+    (unsigned long long)ssx3_frame_profile_clock(CLOCK_MONOTONIC),(unsigned long long)(uintptr_t)r,frame->cycle,
+    (unsigned long long)frame->current.owner,(unsigned long long)frame->current.epoch,
+    (unsigned long long)frame->previous.step,(unsigned long long)frame->current.step,(unsigned long long)frame->latest.step,
+    (unsigned)(frame->grid_alpha*1000000.0f),frame->source);
   struct ssx3_player_effect_history *last=g->schedule.effects;
   last->owner=frame->current.owner;last->epoch=frame->current.epoch;
   last->numerator=frame->numerator;last->denominator=frame->denominator;last->slot=frame->time.slot;last->sample_ns=frame->sample_ns;

@@ -5,6 +5,7 @@ import struct
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from frame_timeseries import input_pose_intervals
 from frame_timeseries import GRAPHICS_COUNTERS, IMAGE_COUNTERS, analyze, attach_course, course_markers, gpu_intervals, graphics_intervals, image_intervals, image_operations, intervals, read_mangohud, read_native
 
 
@@ -13,6 +14,37 @@ def bits(value):
 
 
 class FrameTimeseriesTests(unittest.TestCase):
+    def test_first_contributing_pose(self):
+        row = dict(owner=2, epoch=3, step=8, row=5, index=0, held=0, backlog=0,
+                   begin_ns=10, end_ns=20, cutoff_ns=30, monotonic_ns=40)
+        pose = dict(renderer=4, cycle=9, owner=2, epoch=3, step=7, next_step=8,
+                    latest=9, alpha_ppm=250000, monotonic_ns=50)
+        frame = dict(renderer=4, cycle=9, publication=3, accepted_frame=True, start_ns=60, monotonic_ns=90)
+        present = dict(accepted_frame=True, start_ns=70, monotonic_ns=80, submission=23)
+
+        def match(inputs=(row,), poses=(pose,), frames=(frame,), api=(present,), cuts=()):
+            return input_pose_intervals({'NATIVE_STEP_INPUT': inputs, 'NATIVE_POSE_DRAW': poses,
+                                         'NATIVE_CAMERA_CLEAR': cuts}, frames, api)
+
+        hit, = match()
+        self.assertEqual((hit['row'], hit['weight_ppm'], hit['submission']), (5, 250000, 23))
+        self.assertEqual((hit['cutoff_ms'], hit['read_ms'], hit['draw_ms'], hit['present_ms']),
+                         (0.00001, 0.00002, 0.00003, 0.00006))
+        for change in (dict(held=1), dict(backlog=1), dict(epoch=4), dict(owner=1), dict(cutoff_ns=10)):
+            self.assertFalse(match(inputs=[dict(row, **change)]))
+        self.assertFalse(match(poses=[pose, pose]))
+        self.assertFalse(match(api=[present, present]))
+        self.assertFalse(match(api=[dict(present, accepted_frame=False)]))
+        self.assertFalse(match(frames=[dict(frame, accepted_frame=False)]))
+        self.assertFalse(match(cuts=[dict(monotonic_ns=45)]))
+        self.assertFalse(match(poses=[dict(pose, alpha_ppm=0)]))
+        later = dict(pose, cycle=10, step=8, next_step=9, monotonic_ns=100)
+        frames = [frame, dict(frame, cycle=10, start_ns=110, monotonic_ns=140)]
+        api = [present, dict(present, start_ns=120, monotonic_ns=130)]
+        self.assertEqual(match(poses=[pose, later], frames=frames, api=api), [hit])
+        second, = match(poses=[dict(pose, alpha_ppm=0), later], frames=frames, api=api)
+        self.assertEqual((second['weight_ppm'], second['present_ns']), (750000, 130))
+
     def test_source_ack_identity_failure_and_generation(self):
         def row(time, publication, owner=1, result=1, valid=3):
             return {'renderer': 2, 'core': 3, 'owner': owner, 'publication': publication,
