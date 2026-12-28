@@ -645,9 +645,10 @@ VkResult ssx3_vk_wait_fence(struct ssx3_vk_context *c,VkFence fence,uint64_t tim
  if(!stream&&fence==c->fence&&c->draw_fd>=0&&c->capture_fd>=0){
   struct pollfd events[2]={{c->draw_fd,POLLIN,0},{c->capture_fd,POLLIN,0}};
   for(;;){
-   uint64_t budget=remaining<5000000?remaining:5000000;
+   uint64_t budget=remaining<1000000?remaining:1000000;
    struct timespec interval={0,(long)budget};
    int n=ppoll(events,2,&interval,NULL);
+   if(!n&&remaining>budget)serviced+=c->service_pending(c->wait_context)!=0;
    if(n>0&&(events[1].revents&POLLIN)){
     eventfd_t count;
     if(eventfd_read(c->capture_fd,&count)==0){
@@ -665,7 +666,7 @@ VkResult ssx3_vk_wait_fence(struct ssx3_vk_context *c,VkFence fence,uint64_t tim
  }
 #endif
  for(;;){
-  uint64_t span=waits<16?slice:2000000;
+  uint64_t span=waits<16?slice:1000000;
   if(span>remaining)span=remaining;
   result=vkWaitForFences(c->device,1,&fence,VK_TRUE,span);
   if(result!=VK_TIMEOUT||span==remaining)break;

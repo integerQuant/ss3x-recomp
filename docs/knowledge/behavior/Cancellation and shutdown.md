@@ -2,6 +2,22 @@
 
 [Known behavior](../Known%20behavior.md)
 
+## Gameplay window close
+
+Closing Snow Jam at 120 FPS while the game checked whether a draw
+could start produced an exit error of 125. The game loop recognized
+the request, but module retirement recorded an additional frame failure.
+The [gameplay module](../../../src/game/gameplay/session/production_game_module.c)
+now identifies a close during update or draw admission after checking for
+worker, callback and module errors. [Title retirement](../../../src/game/services/startup/title_entry.c)
+accepts a duplicate cancellation only with a matching frame result and
+the retained loop close request or a confirmed graphics close. Independent
+operation and cleanup errors still propagate. The next ride at 144 FPS
+exited successfully during presentation. A repeat at the exact earlier
+boundary remains unverified.
+
+## Operation retirement
+
 Interrupted native operations now retain their real children until retirement
 completes. Earlier operation failures and new cleanup failures travel separately;
 a completed stop can report an error while still allowing allocation destruction.

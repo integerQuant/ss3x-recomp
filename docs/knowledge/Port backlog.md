@@ -48,7 +48,7 @@ receipt filenames and machine paths in ignored local context.
 - [x] PF1j — Preserve the local camera across [opponent recovery](behavior/Course%20entry%20and%20rider%20timing.md#opponent-recovery) when the active and embedded targets agree. Keep intentional cuts and Replay discontinuities intact.
 - [ ] PF1r — Check camera continuity during Metro City racing and uncapped play. Snow Jam covered opponent board detachment. Trace any remaining regular scene fallback using [frame diagnostics](presentation/Frame%20time%20analysis.md#frame-time-series-capture).
 - [x] PF1s — Match [input rows to presented poses](presentation/Frame%20pacing.md#input-to-rider-pose) across separate 120 and 144 FPS runs at 90 Hz physics.
-- [ ] PF1t — Prototype [NVIDIA low latency](presentation/Frame%20pacing.md#nvidia-reflex-feasibility) with one pacing owner. Verify compatible GPUs and fallback on both platforms.
+- [ ] PF1v — Check [gamepad sampling](presentation/Frame%20pacing.md#gamepad-sampling) with physical wired and wireless pads on Linux, Windows and SteamOS. Measure polling gaps during GPU stalls and power impact.
 - [ ] PF1u — Reduce input delay and camera waits at 144 FPS. Compare phase across repeated starts, account for extra draws and retain completed pose pairs, input cutoff and Replay timing.
 - [ ] PF1k — Audit lifetime of descriptors, uniform and geometry ranges for large secondary command buffers. Keep the early scene split out after the [GPU memory fault](presentation/Frame%20pacing.md#snow-jam-opening-sequence).
 - [x] PF1l — Trace [gate lighting](presentation/Frame%20pacing.md#snow-jam-gate-lighting-and-scenery-clipping) and verify scenery clipping against passing samples.

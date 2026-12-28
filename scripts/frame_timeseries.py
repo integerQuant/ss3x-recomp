@@ -13,7 +13,7 @@ DIAGNOSTICS = {
     'NATIVE_WASAPI': 'wasapi', 'NATIVE_VIDEO_APPLY': 'display-changes',
     'NATIVE_VIDEO_CHOICE': 'render-choices', 'NATIVE_FRAME_PACING': 'frame-pacing',
     'NATIVE_STEP_INPUT': 'step-input', 'NATIVE_POSE_DRAW': 'pose-draw',
-    'NATIVE_MODE4_CONTACT': 'mode4-contact',
+    'NATIVE_MODE4_CONTACT': 'mode4-contact', 'NATIVE_PAD_RATE': 'pad-rate',
 }
 
 KINDS = {
@@ -184,16 +184,22 @@ def input_pose_intervals(data, source, presented):
                 continue
             for index in range(2):
                 row = steps.pop((pose.get('owner'), pose.get('epoch'), step, index), None)
-                if not row or not row.get('row') or row.get('held') != 0 or row.get('backlog') != 0:
+                if not row or not row.get('row') or row.get('backlog') != 0:
                     continue
                 captured, cutoff, read = row.get('end_ns', 0), row.get('cutoff_ns', 0), row['monotonic_ns']
                 if not 0 < row.get('begin_ns', 0) <= captured <= cutoff <= read <= pose['monotonic_ns']:
+                    continue
+                if row.get('poll_ns'):
+                    captured = row['poll_ns']
+                    if not row.get('polls') or not 0 < captured <= cutoff:
+                        continue
+                elif row.get('held') != 0:
                     continue
                 if bisect.bisect_right(cuts, captured) != bisect.bisect_right(cuts, end):
                     continue
                 output.append(dict(row, cycle=frame['cycle'], publication=frame['publication'],
                                    submission=present.get('submission'), source=pose.get('source'),
-                                   weight_ppm=weight, present_ns=end, draw_ns=pose['monotonic_ns'],
+                                   weight_ppm=weight, sample_ns=captured, present_ns=end, draw_ns=pose['monotonic_ns'],
                                    cutoff_ms=(cutoff - captured) / 1e6, read_ms=(read - captured) / 1e6,
                                    draw_ms=(pose['monotonic_ns'] - captured) / 1e6,
                                    present_ms=(end - captured) / 1e6))
@@ -482,7 +488,7 @@ def analyze(native, out, mango_path=None, player=0, bin_width=5, plots=True, beg
         write_csv(out / (name + '.csv'), rows)
     details = {}
     details['input-poses'] = [row for row in inputs if in_window(row)
-                              and (begin is None or row['end_ns'] / 1e9 >= begin)
+                              and (begin is None or row['sample_ns'] / 1e9 >= begin)
                               and (end is None or row['present_ns'] / 1e9 <= end)]
     write_csv(out / 'input-poses.csv', details['input-poses'])
     for kind, name in DIAGNOSTICS.items():

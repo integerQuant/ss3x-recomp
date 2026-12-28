@@ -2,9 +2,69 @@
 
 [Graphics presentation](Graphics%20presentation.md)
 
+## Gamepad sampling
+
+The [SDL session](../../../src/game/input/main_input_session.c)
+targets a one millisecond interval for connected gamepads while the game
+has focus. The main thread services reports between frames, during
+software pacing and while servicing GPU waits. It skips elapsed deadlines
+instead of polling repeatedly to catch up. Ordinary input updates still
+poll the device, manage connections and apply rumble. The OS, controller
+and connection determine when new hardware data arrives. Repeated reads
+can return the same device state.
+
+Each pad has a [128-report history](../../../src/game/input/input_sample.c).
+The 90 Hz physics path takes the newest report through the simulation
+deadline. A button pressed and released between adjacent deadlines
+remains visible for one step. Multiple taps on one button within the
+same step can only produce one press. Sticks and analog triggers use the
+latest reading. Original calibration, binding and packet encoding still
+apply. A new device token or loss of focus clears the history.
+
+The game continues to publish 60 input rows per second. These rows
+retain quick taps for menus and the 60 Hz simulation. They still govern
+repeat timing, game updates and camera publication. At 90 Hz the
+[human input path](../../../src/game/replay/player_causal_input.c)
+commits the last button states with the physics step. Suspension rebases
+the sampling window. Playback, deferred controls and scripted inputs keep
+their existing sources.
+
+### Snow Jam measurements
+
+On Linux at 1280 × 800 with AA off, 90 Hz physics and a virtual SDL
+pad in headless Gamescope, ticks 301–2800 produced the following results.
+Each column covers one run. Row and poll age use the same steps and the
+same deadlines. The 60 Hz row timestamp lets us compare the two sources
+without assuming the clocks lined up across separate runs.
+
+| Measure | 120 FPS | 144 FPS |
+| --- | ---: | ---: |
+| Software polls per second, including regular reads | 1,060 | 1,060 |
+| Physics steps with a fresh report | 3,749 / 3,749 | 3,750 / 3,750 |
+| Steps that reused a logical row | 1,249 | 1,250 |
+| Row age at cutoff, mean | 8.78 ms | 6.72 ms |
+| Report age at cutoff, mean | 0.46 ms | 0.47 ms |
+| Report age at cutoff, p95 | 0.96 ms | 0.95 ms |
+| Poll to physics read, mean | 1.93 ms | 2.40 ms |
+| Poll to first accepted Vulkan present using the pose, mean | 19.02 ms | 16.64 ms |
+| Poll to that present, p95 | 22.18 ms | 19.70 ms |
+| Frame intervals over 10 ms | 0 | 273 |
+
+Every report met its cutoff. After each measurement window the virtual
+pad sent six alternating 4 ms bumper taps. All twelve appeared on the
+next physics step exactly once. Native checks covered history wrap,
+analog state, press, hold, release and device change. The delivery,
+queue, timeline, decoded pose, physics pose and analyzer checks passed.
+
+The timing excludes physical device latency, waiting for the next
+poll and display scanout. The 144 FPS run had more long intervals than
+the earlier run below. Each followed a camera deferral. The longest
+was 13.58 ms. Measuring the effect of clock alignment on those waits
+still needs repeated starts. The 120 FPS run peaked at 9.18 ms.
+
 ## Input to rider pose
 
-Snow Jam on Linux at 1280 × 800, AA off and 90 Hz physics used a
+Before high-rate sampling, Snow Jam on Linux at 1280 × 800, AA off and 90 Hz physics used a
 virtual controller in headless Gamescope. Each cap ran once with its
 matching refresh setting. The [input trace](Frame%20time%20analysis.md#matching-input-to-presentation)
 matched all 2,500 new rows read during ticks 301–2800 in each run.
@@ -45,29 +105,6 @@ Keep actual input cutoffs and Replay ordering. Check whether a more
 recent view can be composed from completed state without advancing the
 camera controller twice. Compare frame spacing and input p95 together.
 A shorter fixed delay alone would run out of history.
-
-### NVIDIA Reflex feasibility
-
-[NVIDIA](https://developer.nvidia.com/vulkan-driver) lists
-[VK_NV_low_latency2](https://docs.vulkan.org/refpages/latest/refpages/source/VK_NV_low_latency2.html)
-for both Windows and Linux. This optional native Vulkan path would need
-device support for timeline semaphores and present IDs in
-[device selection](../../../src/runtime/vulkan/device.c). Keep existing
-pacing when unavailable. Enable low latency on supported swapchains in
-[the presenter](../../../src/runtime/vulkan/present.c), rebuild its state
-after resize and drain pending waits before destruction. Use increasing
-present IDs and match driver markers to real submissions and presents.
-Explicit submission attribution requires extension revision 3 or later.
-
-The [driver sleep](https://docs.vulkan.org/refpages/latest/refpages/source/vkLatencySleepNV.html)
-belongs before sampling input, once between presents. It signals a
-timeline semaphore asynchronously. The current input engine runs
-independently of extra draws. A driver wait in each controller poll or
-a second limiter inside queue present would miss that contract. Choose
-one pacing owner per swapchain and preserve simulation and input
-deadlines, including frames without a fresh poll. Check CPU headroom,
-GPU saturation, pause, Replay, resize and fallback on both platforms.
-No Reflex mode is enabled. The measured AMD device lacks this extension.
 
 ## Steam Deck Snow Jam
 

@@ -34,6 +34,8 @@ struct causal_binding {
  struct ssx3_course_input_controller *literal;
  struct ssx3_native_game_controls controls;
  uint64_t revision;
+ struct ssx3_native_pad_cursor cursor;
+ struct ssx3_native_pad_window pad;
 };
 struct causal_route {
  uint64_t generation;
@@ -41,6 +43,7 @@ struct causal_route {
  const struct ssx3_native_action_map *actions;
  unsigned port,group;
  struct ssx3_native_input_backlog pending;
+ struct ssx3_native_pad_cursor cursor;
 };
 struct ssx3_player_causal_inputs {
  struct causal_route routes[6];
@@ -173,6 +176,11 @@ int ssx3_player_causal_inputs_prepare(struct ssx3_player_manager *m,struct ssx3_
    struct ssx3_player_human *human=NULL;e=ssx3_player_causal_human(m->frame.roster[i],&human);if(e)goto failed;
    if(!human){e=ESTALE;goto failed;}
    if(human->input_delivery.backlog.first){e=ssx3_native_input_backlog_view(&human->input_delivery.backlog,&view);if(e)goto failed;}
+   else if(m->domain_timing.clock.active&&!m->domain_timing.playback){
+    b->controls=*view.controls;
+    if(ssx3_native_process_input_pad(b->source,b->port,cutoff,&o->routes[i].cursor,&b->cursor,&b->controls,&b->pad))
+     view.controls=&b->controls;
+   }
   }
   struct ssx3_replay_input_record packet;e=ssx3_player_input_encode(&view,m->frame.roster[i]->physics.submode,&packet);if(e)goto failed;
  }
@@ -193,6 +201,7 @@ int ssx3_player_causal_inputs_baseline(struct ssx3_player_manager *m,struct ssx3
   if(e){if(e!=EAGAIN&&e!=EBUSY&&!o->operation_error)o->operation_error=e;
    int released=ssx3_player_causal_inputs_release(o);return released?released:e;}
  }
+ for(unsigned i=0;i<o->count;i++)o->routes[i].cursor.cutoff_ns=o->cutoff;
  return ssx3_player_causal_inputs_release(o);
 }
 int ssx3_player_causal_inputs_sync(struct ssx3_player_manager *m,struct ssx3_player_causal_inputs *o,uint64_t cutoff)
@@ -212,6 +221,7 @@ int ssx3_player_causal_inputs_sync(struct ssx3_player_manager *m,struct ssx3_pla
   if(retained&&!o->operation_error)o->operation_error=retained;
   if(e){if(e!=EAGAIN&&e!=EBUSY&&!o->operation_error)o->operation_error=e;return o->operation_error?o->operation_error:e;}
  }
+ for(unsigned i=0;i<6;i++)o->routes[i].cursor=(struct ssx3_native_pad_cursor){.cutoff_ns=cutoff};
  return 0;
 }
 int ssx3_player_causal_inputs_commit(struct ssx3_player_manager *m,struct ssx3_player_causal_inputs *o)
@@ -224,6 +234,10 @@ int ssx3_player_causal_inputs_commit(struct ssx3_player_manager *m,struct ssx3_p
  for(unsigned i=0;i<6;i++)if(o->groups[i].loan.token){struct causal_group *g=&o->groups[i];
   int e=g->loan.kind==1?ssx3_native_decoded_input_commit(g->reader,&g->loan):ssx3_native_decoded_input_release(g->reader,&g->loan);
   if(e){o->operation_error=e;return e;}}
+ for(unsigned i=0;i<o->count;i++){
+  o->routes[i].cursor=o->bindings[i].cursor;
+  o->routes[i].cursor.cutoff_ns=o->cutoff;
+ }
  return ssx3_player_causal_inputs_release(o);
 }
 int ssx3_player_causal_inputs_handoff(struct ssx3_player_causal_inputs *o,uint64_t cutoff)
@@ -327,7 +341,8 @@ int ssx3_player_causal_input_view(struct ssx3_player_manager *m,struct ssx3_play
  }
  int e=binding_check(b->input);if(e)return e;struct causal_group *g=&o->groups[b->group];
  const struct ssx3_native_decoded_snapshot *snapshot=NULL;e=ssx3_native_process_input_decoded_view(b->source,g->reader,&g->loan,&snapshot);if(e)return e;
- if(snapshot->end_ns>cutoff)return EBUSY;*out=*b->input;out->controls=&snapshot->channels[b->port];return 0;
+ if(snapshot->end_ns>cutoff)return EBUSY;
+ *out=*b->input;out->controls=b->cursor.token?&b->controls:&snapshot->channels[b->port];return 0;
 }
 int ssx3_player_causal_input_read(struct ssx3_player_manager *m,struct ssx3_player *p)
 {
@@ -343,11 +358,12 @@ int ssx3_player_causal_input_read(struct ssx3_player_manager *m,struct ssx3_play
    const struct ssx3_native_decoded_loan *loan=&o->groups[b->group].loan;
    const struct ssx3_native_decoded_snapshot *row=loan->snapshot;
    const struct ssx3_native_physics_stamp *stamp=&m->state3_pose_frame.stamp;
-   if(row)ssx3_frame_profile_log("NATIVE_STEP_INPUT monotonic_ns=%llu owner=%llu epoch=%llu step=%llu tick=%u index=%u mode=%d row=%llu begin_ns=%llu end_ns=%llu cutoff_ns=%llu held=%u backlog=%u\n",
+   if(row)ssx3_frame_profile_log("NATIVE_STEP_INPUT monotonic_ns=%llu owner=%llu epoch=%llu step=%llu tick=%u index=%u mode=%d row=%llu begin_ns=%llu end_ns=%llu cutoff_ns=%llu held=%u backlog=%u poll_ns=%llu polls=%u taps=%u\n",
     (unsigned long long)ssx3_frame_profile_clock(CLOCK_MONOTONIC),(unsigned long long)stamp->owner,
     (unsigned long long)stamp->epoch,(unsigned long long)stamp->step,stamp->legacy_tick,i,p->physics.mode,
     (unsigned long long)row->sequence,(unsigned long long)row->begin_ns,(unsigned long long)row->end_ns,
-    (unsigned long long)o->cutoff,(unsigned)(loan->kind==2),(unsigned)(h->input_delivery.backlog.first!=NULL));
+    (unsigned long long)o->cutoff,(unsigned)(loan->kind==2),(unsigned)(h->input_delivery.backlog.first!=NULL),
+    (unsigned long long)b->pad.last.end_ns,b->pad.polls,b->pad.taps);
   }
   if(h->input_delivery.backlog.first){
    struct causal_group *g=&o->groups[b->group];const struct ssx3_native_decoded_snapshot *snapshot=NULL;

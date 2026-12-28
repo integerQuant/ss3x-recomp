@@ -108,7 +108,7 @@ static void load(struct ssx3_native_execution_task *task)
 }
 /* A real activation wait services the same Source callbacks and timer actor
  * used by native file waits. It never manufactures an input tick or completion. */
-static int activation_status(struct production_module *m)
+static int activation_status(struct production_module *m,int frame)
 {
  struct ssx3_native_game_process_context *p=m->gameplay.process;
  if(!p||!p->engine||!p->callbacks)return EINVAL;
@@ -118,6 +118,7 @@ static int activation_status(struct production_module *m)
  if(e)return e;
  if(m->cancel_requested)return ECANCELED;
  if(loop->host_close&&atomic_load_explicit(loop->host_close,memory_order_acquire)){
+  if(frame&&!m->frame_error)m->frame_host_cancelled=1;
   loop->host_cancelled=1;return ECANCELED;
  }
  return 0;
@@ -456,7 +457,7 @@ static struct ssx3_native_game_state_result update(struct ssx3_native_game_state
  int e=ssx3_native_actor_operation_begin(s->source_actor,&operation,NULL);if(e){r.native_error=e;report_frame_failure(m,"update","operation_admission",e);return r;}
  if(m->gameplay.replay_update_operation){r.native_error=EBUSY;goto release;}
  m->gameplay.replay_update_operation=&operation;
- for(;;){int done=0;boundary="activation_status";e=activation_status(m);if(e)break;
+ for(;;){int done=0;boundary="activation_status";e=activation_status(m,1);if(e)break;
   boundary="Replay_frame_admission";
   if(m->gameplay.replay_restore_active&&!ssx3_replay_restore_scope_current(&m->gameplay))e=EBUSY;
   else {e=ssx3_replay_restore_admit_frame(&m->gameplay);if(!e){e=update_frame(m,&done);boundary=update_frame_owner(m->gameplay.update_frame.stage);}}
@@ -467,6 +468,7 @@ static struct ssx3_native_game_state_result update(struct ssx3_native_game_state
  if(!m->frame_error)m->frame_error=e?e:EIO;r.native_error=m->frame_error;
 release:if(m->gameplay.replay_update_operation==&operation)m->gameplay.replay_update_operation=NULL;
  e=ssx3_native_actor_operation_end(&operation);if(e&&!r.native_error){r.native_error=e;if(!m->frame_error)m->frame_error=e;boundary="operation_release";}
+ else if(e&&m->frame_host_cancelled&&!m->independent_operation_error)m->independent_operation_error=e;
  if(!r.native_error&&(m->physics_request==90||m->gameplay.schedule.frame_limit>60)){
   const struct ssx3_player_manager *players=m->gameplay.players;
   int complete=!m->gameplay.update_frame.stage&&!m->gameplay.simulation_frame.stage&&players&&players->physics_steps&&
@@ -481,7 +483,9 @@ release:if(m->gameplay.replay_update_operation==&operation)m->gameplay.replay_up
   boundary="Replay_rejoin";r.native_error=join_replay(&m->gameplay);
   if(r.native_error&&!m->frame_error)m->frame_error=r.native_error;
  }
- report_frame_failure(m,"update",boundary,r.native_error);return r;
+ if(r.native_error==ECANCELED&&m->frame_host_cancelled)ssx3_diagnostic("window closed during update");
+ else report_frame_failure(m,"update",boundary,r.native_error);
+ return r;
 }
 static struct ssx3_native_game_state_result start(struct ssx3_native_game_state *s)
 {
@@ -493,10 +497,10 @@ static struct ssx3_native_game_state_result start(struct ssx3_native_game_state 
  if(e){m->start_error=e;r.native_error=e;return r;}
  m->worker_joined=1;
  for(;;){
-  e=activation_status(m);if(e)break;
+  e=activation_status(m,0);if(e)break;
   int completed=0;e=ssx3_native_gameplay_activate(&m->gameplay,&completed);
   if(completed){
-   m->activated=1;if(!e)e=activation_status(m);if(e)break;
+   m->activated=1;if(!e)e=activation_status(m,0);if(e)break;
    m->physics_request=m->gameplay.schedule.physics_hz=m->gameplay.schedule.frame_limit=60;
    if(m->process->frontend->video_settings){
     struct ssx3_host_video_snapshot video;
@@ -784,7 +788,7 @@ static struct ssx3_native_game_state_result draw(struct ssx3_native_game_state *
  int e=ssx3_native_actor_operation_begin(s->source_actor,&operation,NULL);if(e){r.native_error=e;report_frame_failure(m,"draw","operation_admission",e);return r;}
  if(m->gameplay.replay_draw_operation){r.native_error=EBUSY;goto release;}
  m->gameplay.replay_draw_operation=&operation;
- for(;;){int value=0;boundary="activation_status";e=activation_status(m);if(e){if(!m->frame_error)m->frame_error=e;r.native_error=e;break;}
+ for(;;){int value=0;boundary="activation_status";e=activation_status(m,1);if(e){if(!m->frame_error)m->frame_error=e;r.native_error=e;break;}
   boundary="Replay_frame_admission";
   if(!m->gameplay.replay_restore_active){if(m->gameplay.replay_restore_damaged){r.native_error=ENOTRECOVERABLE;if(!m->frame_error)m->frame_error=r.native_error;break;}boundary="scene_admission_and_draw";e=ssx3_gameplay_draw_frame(&m->gameplay,&m->fade,&value);r.value=value;
    if(m->gameplay.scene_frame.stage==1)boundary="Sound_frame";else if(m->gameplay.scene_frame.stage==2)boundary="world_audio_frame";
@@ -795,8 +799,8 @@ static struct ssx3_native_game_state_result draw(struct ssx3_native_game_state *
  }
 release:if(m->gameplay.replay_draw_operation==&operation)m->gameplay.replay_draw_operation=NULL;
  e=ssx3_native_actor_operation_end(&operation);if(e&&!r.native_error){r.native_error=e;if(!m->frame_error)m->frame_error=e;boundary="operation_release";}
- if(r.native_error==ECANCELED&&m->frame_host_cancelled&&
-    ssx3_renderer_frame_window_closed(m->process->frontend->renderer))
+ else if(e&&m->frame_host_cancelled&&!m->independent_operation_error)m->independent_operation_error=e;
+ if(r.native_error==ECANCELED&&m->frame_host_cancelled)
   ssx3_diagnostic("window closed during draw");
  else report_frame_failure(m,"draw",boundary,r.native_error);
  return r;
@@ -831,7 +835,7 @@ static struct ssx3_native_game_state_timing_result physics(struct ssx3_native_ga
 {
  struct ssx3_native_game_state_timing_result result={0};
  struct ssx3_native_game_state_result r=admit(s);if(r.native_error){result.native_error=r.native_error;return result;}
- struct production_module *m=module(s);int done=0,e=activation_status(m);
+ struct production_module *m=module(s);int done=0,e=activation_status(m,0);
  struct ssx3_frame_profile_stamp begin=ssx3_frame_profile_now();
  if(!e)e=ssx3_gameplay_schedule_step(&m->gameplay,&done);
  if(ssx3_frame_profile_enabled()){
@@ -857,7 +861,7 @@ static int present(struct ssx3_native_game_state *s,uint64_t *wake,int *submitte
  int interval=g->scene_frame.interval_overlay!=NULL,paused=interval&&!g->scene_frame.event_state;
  if(!m->activated||m->stop_stage||g->schedule.frame_limit<=60||g->replay_draw_operation||g->replay_restore_active)return 0;
  if(!interval&&((!g->schedule.active&&!g->schedule.presentation_active)||g->schedule.suspended||!g->schedule.effects))return 0;
- int e=activation_status(m);if(e)return e;
+ int e=activation_status(m,0);if(e)return e;
  struct ssx3_native_actor_operation operation={0};
  e=ssx3_native_actor_operation_begin(s->source_actor,&operation,NULL);if(e)return e;
  g->replay_draw_operation=&operation;

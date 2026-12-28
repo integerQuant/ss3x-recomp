@@ -1,4 +1,5 @@
 #include "input/input_consumer.h"
+#include "input/poll.h"
 #include "services/numeric/renderer_numeric.h"
 #include <string.h>
 #include <errno.h>
@@ -52,3 +53,21 @@ int ssx3_native_input_consume_checked(struct ssx3_native_input_consumer *consume
 }
 int ssx3_native_input_consume(struct ssx3_native_input_consumer *consumer)
 {int consumed=0;return !ssx3_native_input_consume_checked(consumer,&consumed)&&consumed;}
+
+void ssx3_native_pad_controls(const struct ssx3_native_pad_window *window,const struct ssx3_native_input_calibration *calibration,
+ const struct ssx3_native_pad_cursor *previous,struct ssx3_native_game_controls *controls,struct ssx3_native_pad_cursor *next)
+{
+ struct ssx3_native_input_controls values;
+ for(unsigned i=0;i<24;i++)atomic_init(&values.bits[i],0);
+ ssx3_native_input_convert(&window->last.state,calibration,&values);
+ next->active=0;next->token=window->token;
+ for(unsigned i=0;i<24;i++){
+  struct ssx3_native_game_control *c=&controls->controls[i];
+  unsigned was=previous->token==window->token?(previous->active>>i)&1u:(c->released||(c->active&&!c->pressed));
+  c->value=ssx3_native_input_control_get(&values,i);
+  unsigned active=ssx3_native_original_compare_f32(c->value,0.0f)==SSX3_NUM_GREATER;
+  c->repeat=active&&(!was||(c->repeat&&!c->pressed));
+  c->pressed=active&&!was;c->released=!active&&was;c->active=active;
+  next->active|=active<<i;
+ }
+}

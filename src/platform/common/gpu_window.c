@@ -85,6 +85,8 @@ static int sync_input_window(ssx3_host_native_gpu_window *p){
   ssx3_native_main_input_set_geometry(p->input,state.frame.source_width,state.frame.source_height,
    state.frame.resize_pending||state.frame.paused||state.frame.closing||state.events.close_requested);
 }
+uint64_t ssx3_host_native_gpu_window_input_deadline(const ssx3_host_native_gpu_window *p)
+{return p?ssx3_native_main_input_poll_deadline(p->input):0;}
 int ssx3_host_native_gpu_window_input_attached(const ssx3_host_native_gpu_window *p){return p&&p->input!=NULL;}
 struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_cooperative_close(ssx3_host_native_gpu_window *p){
  enum ssx3_native_gpu_window_code c=enter(p);if(c)return result(c);

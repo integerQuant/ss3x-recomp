@@ -114,6 +114,7 @@ struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_cooperative_cl
  * The process must stop and join input actors before close or window destroy. */
 struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_input_open(
  ssx3_host_native_gpu_window *,ssx3_host_input *,ssx3_host_input_sdl *,struct ssx3_host_menu_input *,struct ssx3_native_input_signal,uint32_t,uint32_t);
+uint64_t ssx3_host_native_gpu_window_input_deadline(const ssx3_host_native_gpu_window *);
 int ssx3_host_native_gpu_window_input_attached(const ssx3_host_native_gpu_window *);
 struct ssx3_native_gpu_window_outcome ssx3_host_native_gpu_window_input_close(ssx3_host_native_gpu_window *);
 /* Also admitted during terminal graphics cleanup so MAIN can complete real

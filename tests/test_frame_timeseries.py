@@ -32,6 +32,11 @@ class FrameTimeseriesTests(unittest.TestCase):
                          (0.00001, 0.00002, 0.00003, 0.00006))
         for change in (dict(held=1), dict(backlog=1), dict(epoch=4), dict(owner=1), dict(cutoff_ns=10)):
             self.assertFalse(match(inputs=[dict(row, **change)]))
+        fresh = dict(row, held=1, poll_ns=29, polls=9)
+        polled, = match(inputs=[fresh])
+        self.assertEqual((polled['sample_ns'], polled['present_ms']), (29, 0.000051))
+        self.assertFalse(match(inputs=[dict(fresh, polls=0)]))
+        self.assertFalse(match(inputs=[dict(fresh, poll_ns=31)]))
         self.assertFalse(match(poses=[pose, pose]))
         self.assertFalse(match(api=[present, present]))
         self.assertFalse(match(api=[dict(present, accepted_frame=False)]))

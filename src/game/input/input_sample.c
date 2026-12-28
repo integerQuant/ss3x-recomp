@@ -1,4 +1,5 @@
 #include "input/input_sample.h"
+#include "input/poll.h"
 #include "services/numeric/renderer_numeric.h"
 #include <string.h>
 _Static_assert(sizeof(_Atomic(uint32_t))==sizeof(uint32_t),"lock-free control representation");
@@ -29,4 +30,34 @@ void ssx3_native_input_convert(const struct ssx3_native_controller_state *state,
    put(out,i,ssx3_native_original_compare_f32(ratio,calibration[i].minimum)==SSX3_NUM_GREATER?ratio:calibration[i].minimum);
   }
  }
+}
+void ssx3_native_pad_publish(struct ssx3_native_pad_history *h,const struct ssx3_native_controller_state *state,uint64_t at)
+{
+ h->samples[h->next]=(struct ssx3_native_pad_report){*state,at};
+ h->next=(h->next+1)%SSX3_INPUT_POLL_CAPACITY;
+ if(h->count<SSX3_INPUT_POLL_CAPACITY)++h->count;
+}
+int ssx3_native_pad_read(const struct ssx3_native_pad_history *h,uint64_t after,uint64_t cutoff,
+ struct ssx3_native_pad_window *out)
+{
+ *out=(struct ssx3_native_pad_window){0};
+ if(!cutoff||cutoff<after)return 0;
+ const struct ssx3_native_pad_report *newer=NULL;
+ for(unsigned n=0;n<h->count;n++){
+  unsigned index=(h->next+SSX3_INPUT_POLL_CAPACITY-1-n)%SSX3_INPUT_POLL_CAPACITY;
+  const struct ssx3_native_pad_report *s=&h->samples[index];
+  if(s->end_ns>cutoff)continue;
+  if(!newer)out->last=*s;
+  else if(after){
+   for(unsigned i=0;i<8;i++)if(!out->last.state.digital[i]&&newer->state.digital[i]&&!s->state.digital[i]){
+    out->last.state.digital[i]=1;out->taps|=1u<<i;
+   }
+   for(unsigned i=0;i<6;i++)if(!out->last.state.pressure[i]&&newer->state.pressure[i]&&!s->state.pressure[i]){
+    out->last.state.pressure[i]=newer->state.pressure[i];out->taps|=1u<<(i+8);
+   }
+  }
+  if(!after||s->end_ns<=after)break;
+  ++out->polls;newer=s;
+ }
+ return out->last.end_ns!=0;
 }

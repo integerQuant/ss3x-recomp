@@ -1020,6 +1020,9 @@ ssx3_native_graphics_outcome ssx3_startup_native_graphics_idle_wait(
  int clock_error=ssx3_host_monotonic(&deadline);if(clock_error)return posix_error(clock_error);
  deadline.tv_nsec+=1000000L;
  if(deadline.tv_nsec>=1000000000L){deadline.tv_nsec-=1000000000L;++deadline.tv_sec;}
+ uint64_t poll=ssx3_host_native_gpu_window_input_deadline(c->window);
+ if(poll&&poll<(uint64_t)deadline.tv_sec*1000000000u+deadline.tv_nsec)
+  deadline=(struct timespec){(time_t)(poll/1000000000u),(long)(poll%1000000000u)};
  int old=0,e=pthread_setcancelstate(PTHREAD_CANCEL_DISABLE,&old);
  if(e)return posix_error(e);
  e=pthread_mutex_lock(&c->mutex);
