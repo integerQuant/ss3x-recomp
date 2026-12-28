@@ -1,5 +1,27 @@
 # Patch notes
 
+## v0.3.8
+
+### Conquer the Mountain
+
+- Fixed the crash when accepting a green challenge after a course intro. At 90 Hz physics, Replay recording now restarts cleanly when you retry a challenge or return to free ride.
+- With autosave enabled, winning a free ride challenge or collecting a pickup now saves your progress without waiting for a results screen.
+- Fixed rapidly flickering wind and mist on Peak 2 after the opening movie.
+
+### Riding and controls
+
+- Smoothed rider and chase camera movement at 90 Hz physics, especially in midair and when landing a spin. An opponent recovering from a crash no longer resets your chase camera.
+- Improved frame pacing at high and uncapped frame rates. The game uses more recent rider poses when drawing between physics updates.
+- While the game has focus, it checks connected gamepads about once per millisecond and keeps short taps between updates. The actual report rate depends on your controller and connection.
+
+### Updating
+
+Close the game and back up `userdata`. In Setup v0.3.5 or later, choose **Check for updates** and **Update Setup**, or download the new installer directly. Choose **Update existing game** and select the folder containing `portable.txt`. Updating does not require an ISO.
+
+### Testing and known limitations
+
+On Linux at 90 Hz physics, winning **Shoot the Hoops** on Ruthless unlocked **Seek and Slide** after a restart and autosave reload. All 88 challenges passed profile save and restore checks. Full playthroughs of every challenge, native Windows gameplay and Steam Deck Gaming Mode remain unverified for this release.
+
 ## v0.3.7
 
 ### Conquer the Mountain

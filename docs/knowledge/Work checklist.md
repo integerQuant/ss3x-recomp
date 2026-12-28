@@ -118,6 +118,7 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] N5i — Prepare the [v0.3.5 release notes](../release-notes.md#v035), installer version and Classic download links for both platforms.
 - [x] N5j — Prepare the [v0.3.6 release notes](../release-notes.md#v036), installer version and Classic download links for both platforms.
 - [x] N5k — Prepare [v0.3.7](../release-notes.md#v037) Classic installer versions, patch notes and update links for Linux and Windows.
+- [x] N5l — Prepare [v0.3.8](../release-notes.md#v038) Classic installer versions, patch notes and update links for Linux and Windows.
 - [ ] N5a — **Open.** Qualify desktop dialogs, cancellation, Play and offline relocation on Windows and SteamOS. Check updates and repair separately under [L2](Port%20backlog.md#release-preparation).
 
 See [native installation](host/Native%20installation.md) for usage and evidence limits.
