@@ -587,9 +587,8 @@ longest gap in each Snow Jam race. In the uncapped run, rider 4 moved
 331 units across that break while the local rider and camera moved about
 52 each. On Metro City a deliberate path reset cleared the controller
 and moved the camera 816 units. A later player reset coincided with rider 3
-moving 876 units and the camera moving 32. Check the selected target and
-the separate chase camera before narrowing the reset. Keep intentional
-cuts and Replay changes intact.
+moving 876 units and the camera moving 32. See [opponent recovery](../behavior/Course%20entry%20and%20rider%20timing.md#opponent-recovery)
+for how the renderer handles single-view chase targets and intentional cuts.
 
 ## Snow Jam opening sequence
 

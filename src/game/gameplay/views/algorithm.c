@@ -1370,15 +1370,25 @@ int ssx3_game_view_algorithm_create_authored(struct ssx3_player *player,struct s
  *out=&o->base;return 0;
 }
 
-int ssx3_game_view_algorithm_retarget(struct ssx3_game_view_algorithm *o,struct ssx3_player *previous,struct ssx3_player *player)
+static struct ssx3_game_view_target *algorithm_target(struct ssx3_game_view_algorithm *o)
 {
- if(!o||!previous||!player)return EINVAL;
  struct ssx3_game_view_target *target=NULL;
  if(o->methods==&chase_methods)target=&((struct chase_algorithm *)o)->chase.calculation.target;
  else if(o->methods==&mode42_methods)target=&((struct mode42_algorithm *)o)->mode.base.calculation.target;
  else if(o->methods==&mode44_methods)target=&((struct mode44_algorithm *)o)->chase.calculation.target;
  else if(o->methods==&replay_camera_methods)target=&((struct replay_camera_algorithm *)o)->chase.calculation.target;
  else if(o->methods==&authored_camera_methods)target=&((struct authored_camera_algorithm *)o)->chase.calculation.target;
+ return target;
+}
+const struct ssx3_player *ssx3_game_view_algorithm_player(struct ssx3_game_view_algorithm *o)
+{
+ struct ssx3_game_view_target *target=o?algorithm_target(o):NULL;
+ return target?target->player:NULL;
+}
+int ssx3_game_view_algorithm_retarget(struct ssx3_game_view_algorithm *o,struct ssx3_player *previous,struct ssx3_player *player)
+{
+ if(!o||!previous||!player)return EINVAL;
+ struct ssx3_game_view_target *target=algorithm_target(o);
  if(!target||target->player!=previous)return 0;
  return ssx3_game_view_target_replace(target,player);
 }

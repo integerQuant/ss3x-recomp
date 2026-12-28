@@ -21,6 +21,14 @@ speech durations cover the synchronous requests, excluding later mixing.
 Check successive `NATIVE_RIDER_SAMPLE` steps and fractions within one
 epoch to distinguish uneven movement from a late present.
 
+`NATIVE_CAMERA_RECOVERY` identifies the recovering rider and the active
+and embedded chase targets. `keep=1` means their view history survives.
+Match `NATIVE_BOARD_CHANGE` to `NATIVE_RIDER_RECOVERY` by physics step.
+The latter records use of the first pose after a cut and replacement of
+stale effect samples. `NATIVE_SCENE_UNAVAILABLE` reports the stage and
+rider when a regular draw cannot use the sampled scene. An earlier
+rider marker in that draw shows attempted work only.
+
 [Source present markers](../../../src/game/rendering/startup/graphics_owner.c) copy
 only actual completed publication/ACK receipts. [Vulkan API markers](../../../src/runtime/vulkan/present.c)
 surround actual queue-present attempts, retaining success/suboptimal acceptance

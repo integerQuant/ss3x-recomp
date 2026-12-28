@@ -286,21 +286,60 @@ timing remain unchanged.
 
 On Linux at 1280 × 800 without AA, the three baseline Snow Jam rides
 had 119, 223 and 154 intervals outside 0.5–1 physics steps for the
-local rider. The revised ride had 17. Each measurement covers about
+local rider. The timing fix alone left 17. Each measurement covers about
 13,400 intervals over race ticks 302–7000 at the same 120 FPS cap.
 The lines and opponent recoveries varied. The repeat trick pickup
-advanced 0.75 steps per draw. The repeat ride missed the speed award.
-No longer freeze was established at either award.
+advanced 0.75 steps per draw. A later ride also collected the speed
+boost. The traces showed no extended pause at either award.
 
 Four [player resets](../../../src/game/gameplay/views/view.c) accounted
 for 16 of the 17 remaining outliers during camera history recovery.
 The only present gap above 12 ms was 16.38 ms during the fourth reset,
 about a second before reaching the speed marker. Rider 3 moved 246
-units across that break and the camera moved 77. The
-[chase camera](../../../src/game/gameplay/views/chase.c) checks target
-identity, but the view clears history before that check and separately
-resets its own chase target. Confirm [which targets are active](../presentation/Frame%20pacing.md#what-the-limiter-cost)
-before changing recovery or intentional cuts.
+units across that break and the camera moved 77.
+
+### Opponent recovery
+
+The Xbox recovery handler sends the rider identity to each active camera
+algorithm, then resets the embedded chase camera and splash effects.
+The [native view](../../../src/game/gameplay/views/view.c) keeps that order.
+The port also discarded the local camera samples whenever any rider
+respawned. A single live chase view now retains its history when its
+embedded camera and every algorithm in the blend follow the same local
+rider and a different, nonlocal rider recovers. Target changes, local
+resets, split views, scripts and Replay playback still use camera cuts.
+
+Placement also clears the recovering rider's pose history. Waiting for a
+new pair of poses delayed the entire roster. The
+[renderer](../../../src/game/player/manager/draw.c) can now use the
+[first complete pose after placement](../../../src/game/player/presentation/menu_physics_pose.c)
+for that opponent until the sampled time reaches the respawn. If the
+effect sample predates placement, the renderer captures that rider's
+current effects. This prevents trails and board effects from the old
+location being attached to the new pose. The next cut clears the marker.
+
+When a [wipeout](../../../src/game/physics/air/bailout_frame.c) separates
+the board from the rider, physics drops the pair that spans the change.
+This can also interrupt the whole scene. The same rule applies when a
+board separates or rejoins on consecutive steps for an untracked rider.
+The renderer checks ownership, pose origin, scale, camera targets and
+effect timestamps. It never blends across the board change.
+
+At 90 Hz physics and 120 FPS on Linux, four Snow Jam opponent resets
+kept both active and embedded cameras on the human rider. The sampled
+motion advanced 0.75 steps per draw around each reset. The speed pickup
+also advanced evenly, with at most 8.34 ms between Vulkan presents. An
+earlier draw fell back to the live scene after sampling two riders.
+That trace lacked the reason for the third rider's missing sample.
+
+After the board change, three further opponent resets kept the local
+camera history. A subsequent human respawn cleared it as expected.
+The rider reached the finish. Across 24,351 Vulkan present intervals
+during riding the average was 120 FPS and the longest gap was 11.45 ms.
+No regular draw fell back to the live scene. Fourteen motion intervals
+away from resets were slightly short at 0.482–0.498 physics steps.
+The integrated pose tests covered both changes of board state and
+camera retargeting. No board detached during this ride.
 
 ## Green Station and the yellow question mark
 

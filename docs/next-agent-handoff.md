@@ -34,13 +34,14 @@ downloaded files against v0.3.4. Use a release tag when packaging.
 
 ## Rendering performance
 
-[Snow Jam boost timing](knowledge/behavior/Course%20entry%20and%20rider%20timing.md#boost-pickups)
-showed uneven motion before a speed award at 90 Hz. A longer freeze remains
-unconfirmed. For T7f5h establish the course, pickup type and frame cap
-before another run. Use the [pickup markers](knowledge/presentation/Frame%20time%20analysis.md#frame-time-series-capture)
-to compare first and repeat contacts. For PF1j, check the selected
-algorithm and separate chase targets during opponent recovery. Four
-player resets coincided with the largest remaining motion errors.
+[Opponent recovery](knowledge/behavior/Course%20entry%20and%20rider%20timing.md#opponent-recovery)
+keeps the single-player chase view moving on Snow Jam at 90 Hz.
+Next check Metro City, opponent board detachment in live play and
+uncapped timing under PF1r. Preserve intentional
+camera cuts and Replay timing. Check any remaining fallback with the
+[frame diagnostics](knowledge/presentation/Frame%20time%20analysis.md#frame-time-series-capture).
+Both boost types advanced evenly at 120 FPS. For T7f5h establish the
+affected course, pickup type and frame cap before another boost run.
 
 The [lighting modernization](knowledge/presentation/Lighting%20modernization.md)
 Stages 1–3 (SD49–SD51) are implemented and measured on Linux Snow Jam.
@@ -57,9 +58,7 @@ checkpoints: matched visual review of `beam_depth` and Stage 4 conservative
 projection scissor bounds for racing (`terrain_projected` is `0.453 ms` / 35.1%
 of racing GPU). Preserve the reference path and current batch boundary. A
 separate earlier submission caused a GPU memory fault and was withdrawn. For [uncapped gameplay](knowledge/presentation/Frame%20pacing.md#uncapped-gameplay)
-check the local and chase view targets during opponent recovery before
-changing camera history. Preserve cuts and Replay timing.
-Check whether input service changes with the timing of fence waits. Check BC filtering
+check whether input service changes with the timing of fence waits. Check BC filtering
 and fallback on more drivers. Windows needs native checks of [backup staging
 and allocation units](knowledge/behavior/Save%20and%20playback%20fixes.md#save-space-and-free-more-blocks).
 For SD28 repeat Snow Jam in Deck Gaming Mode at matched settings. Compare

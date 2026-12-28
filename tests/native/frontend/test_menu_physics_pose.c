@@ -95,9 +95,21 @@ int ssx3_test_player_pose_rejoin(void)
     scene->pose_snapshot->current[0][12]!=100.0f||!player.motion.rider->configured||player.motion.rider->root.center[0]!=100.0f||
     scene->physics_history.current.pose||scene->physics_history.previous.pose||memcmp(node,&saved,sizeof saved))goto done;
  held=ssx3_menu_scene_pose_borrow(scene);if(!held)goto done;
- struct ssx3_native_physics_stamp time={1,1,1,90,0};if(!physics_pose_commit(scene,&time))goto done;
+ struct ssx3_native_physics_stamp time={1,1,8,90,0};
+ struct ssx3_menu_physics_history *history=&scene->physics_history;
+ history->recovery_step=time.step;
+ for(unsigned i=0;i<2;i++,time.step++){
+  struct ssx3_menu_physics_pose record={0};
+  if(ssx3_menu_scene_physics_prepare(scene,&time,&record))goto done;
+  record.rider.valid=1;record.rider.position[0]=100.0f+i;
+  ssx3_menu_scene_physics_commit(scene,&record);
+  if(record.pose){ssx3_menu_physics_pose_release(&record);goto done;}
+  const struct ssx3_menu_physics_pose *sample=ssx3_menu_physics_recovery_pose(history,7);
+  if(!sample||sample->rider.position[0]!=100.0f||sample->time.step!=8||
+     ssx3_menu_physics_recovery_pose(history,8)||ssx3_menu_physics_recovery_pose(history,5))goto done;
+ }
  player.motion.position[0]=200.0f;
- if(ssx3_player_rejoin_pose(&player,scene,&world)||scene->bone_transforms[0][0]!=200.0f||held->current[0][12]!=100.0f||
+ if(ssx3_player_rejoin_pose(&player,scene,&world)||history->recovery_step||scene->bone_transforms[0][0]!=200.0f||held->current[0][12]!=100.0f||
     scene->physics_history.current.pose||scene->physics_history.previous.pose||player.velocity[0]!=12.0f||
     player.reset.value_36c!=0.75f||player.orientation[3]!=1.0f||memcmp(node,&saved,sizeof saved))goto done;
  float roots[2][8];memcpy(roots[0],identity,sizeof identity);memcpy(roots[1],identity,sizeof identity);
@@ -779,15 +791,15 @@ static int replay_trigger_views(struct ssx3_render_world *w,struct ssx3_game_vie
  static const int32_t selections[][2]={{32,32},{4,7},{13,13},{18,18}};
  struct ssx3_native_gameplay_state *game=calloc(1,sizeof *game);
  struct ssx3_player_manager *players=calloc(1,sizeof *players);
- struct ssx3_game_view_chase chase={0};struct ssx3_game_view_chase_controller controller={0};
+ struct ssx3_game_view_chase_controller controller={0};
  struct ssx3_native_game_view_layout views={.controllers={&controller},.camera_count=1};
  struct ssx3_game_view view={.game=game};struct ssx3_game_splash_views splash={0};
  struct ssx3_game_view_replay_operation op={0};
  int ok=0,finished=0;
  if(!game||!players)goto done;
- game->views=&views;game->players=players;
- if(ssx3_game_view_chase_construct(&chase,rider,p,w,w->normalization_refinement,w->normalization_half)||
-    ssx3_game_view_controller_construct(&controller,&chase,&view,&splash,0))goto done;
+ game->views=&views;game->players=players;views.owned_views[0]=&view;
+ if(ssx3_game_view_chase_construct(&view.chase,rider,p,w,w->normalization_refinement,w->normalization_half)||
+    ssx3_game_view_controller_construct(&controller,&view.chase,&view,&splash,0))goto done;
  for(size_t i=0;i<sizeof selections/sizeof selections[0];i++){
   struct ssx3_course_trigger_event event={.selection=selections[i][0]};
   players->tick+=4;
@@ -805,16 +817,26 @@ static int replay_trigger_views(struct ssx3_render_world *w,struct ssx3_game_vie
  game->schedule.cameras.count=2;
  controller.algorithms->retiring=&retiring;
  int refused=ssx3_game_view_reset_active(&view,1,&stage)==EBUSY&&!stage&&
-  ssx3_game_view_reset_player(&view,0,1)==EBUSY&&
+  ssx3_game_view_reset_player(&view,rider,1)==EBUSY&&
   ssx3_game_view_retarget(&view,rider,1,&stage)==EBUSY&&!stage&&
   ssx3_game_view_controller_reset(&controller,1)==EBUSY;
  controller.algorithms->retiring=NULL;
  if(!refused||game->schedule.cameras.count!=2)goto done;
+ struct ssx3_player other={.selection_index=1,.local_human_index=-1};
+ if(ssx3_game_view_reset_player(&view,&other,players->tick)||game->schedule.cameras.count!=2)goto done;
+ struct ssx3_game_view_algorithm *active=controller.algorithms->first->algorithm;
+ if(ssx3_game_view_algorithm_retarget(active,rider,&other)||ssx3_game_view_follows_other_rider(&view,&other)||
+    ssx3_game_view_algorithm_retarget(active,&other,rider)||!ssx3_game_view_follows_other_rider(&view,&other))goto done;
+ game->replay_restore_active=1;
+ if(ssx3_game_view_reset_player(&view,&other,players->tick)||game->schedule.cameras.count)goto done;
+ game->replay_restore_active=0;game->schedule.cameras.count=2;
+ if(ssx3_game_view_reset_player(&view,rider,players->tick)||game->schedule.cameras.count)goto done;
+ game->schedule.cameras.count=2;
  if(ssx3_game_view_select_controller(&view,3)||game->schedule.cameras.count)goto done;
  ok=1;
 done:
  if(op.stage)ssx3_game_view_controller_replay_abort(&op,&finished);
- if(ssx3_game_view_controller_close(&controller)||ssx3_game_view_chase_close(&chase)||rider->camera_borrowers)ok=0;
+ if(ssx3_game_view_controller_close(&controller)||ssx3_game_view_chase_close(&view.chase)||rider->camera_borrowers)ok=0;
  free(players);free(game);return ok;
 }
 static int replay_camera_motion(struct ssx3_render_world *w,struct ssx3_game_view_process *process)
@@ -850,6 +872,7 @@ static int replay_camera_motion(struct ssx3_render_world *w,struct ssx3_game_vie
   if(id==7&&(memcmp(a.position,b.position,sizeof a.position)||b.target[1]!=head[0][1]))goto done;
   if(id==13&&(b.position[1]==a.position[1]||b.position[1]-a.position[1]>=65))goto done;
   if(ssx3_game_view_algorithm_retarget(list.first->algorithm,&rider,&second)||rider.camera_borrowers||second.camera_borrowers!=1||
+     ssx3_game_view_algorithm_player(list.first->algorithm)!=&second||
      ssx3_game_view_algorithm_reset_player(list.first->algorithm,1,4)||
      ssx3_game_view_algorithm_retarget(list.first->algorithm,&second,&rider)||second.camera_borrowers)goto done;
  }
@@ -1227,6 +1250,10 @@ int ssx3_test_menu_physics_pose(void)
   if(!ssx3_menu_scene_update_pose_matrices(scene)||ssx3_menu_scene_physics_prepare(scene,&time,&stale))goto done;
   stale.rider.valid=1;stale.rider.override=i>=2&&i<5;
   ssx3_menu_scene_physics_commit(scene,&stale);if(stale.pose)goto done;
+  const struct ssx3_menu_physics_pose *held=ssx3_menu_physics_recovery_pose(h,time.step-2);
+  if(i==2||i==3||i==5||i==6){
+   if(!held||held->time.step!=(i<5?6u:9u)||held->rider.override!=(i<5))goto done;
+  }else if(held)goto done;
   if(i==0||i==2||i==5){
    if(h->older.pose||h->previous.pose||ssx3_menu_scene_physics_pair(scene,&stale,&next)!=EAGAIN)goto done;
   }else{
