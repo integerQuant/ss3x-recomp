@@ -1,3 +1,4 @@
+#include "services/process/draw_budget.h"
 #include "platform/common/condition.h"
 #include "services/process/fixed_clock.h"
 #include "services/process/game_scheduler.h"
@@ -94,8 +95,35 @@ static void fc_input_deadlines(void)
   FC_CHECK(ssx3_native_fixed_clock_present_step(&c,0,deadline,183,60,&restarted)==EINVAL&&!memcmp(&held,&c,sizeof c));
  }
 }
+static void fc_draw_budget(void)
+{
+ struct ssx3_native_draw_budget budget={0};
+ ssx3_frame_clock_frame f={.owner_generation=3,.epoch=1,.receipt_id=1,.schedule_index=144,
+  .wait_started_ns=1001200000,.deadline_ns=1004000000,.wake_ns=1004100000,.deadline_valid=1};
+ ssx3_native_draw_budget_update(&budget,&f,1000200000,4000000,144);
+ FC_CHECK(budget.deadline_ns==1010944444&&budget.work_ns==1000000&&budget.start_ns==1008944444);
+ f.deadline_ns=budget.deadline_ns;f.wake_ns=f.deadline_ns;f.wait_started_ns=1009200000;
+ ++f.receipt_id;++f.schedule_index;
+ ssx3_native_draw_budget_update(&budget,&f,1009000000,4000000,144);
+ FC_CHECK(budget.work_ns==968750&&budget.start_ns==budget.deadline_ns-1953125);
+ ++f.epoch;
+ ssx3_native_draw_budget_update(&budget,&f,1009000000,4000000,144);
+ FC_CHECK(budget.work_ns==200000);
+ ssx3_native_draw_budget_update(&budget,&f,1001000000,4000000,144);
+ FC_CHECK(!budget.start_ns&&budget.work_ns==6944445);
+ f.missed_deadlines=1;
+ ssx3_native_draw_budget_update(&budget,&f,1009000000,4000000,144);
+ FC_CHECK(!budget.deadline_ns&&!budget.start_ns);
+ f.missed_deadlines=0;
+ ssx3_native_draw_budget_update(&budget,&f,1009200001,4000000,144);
+ FC_CHECK(!budget.deadline_ns);
+ f.deadline_valid=0;
+ ssx3_native_draw_budget_update(&budget,&f,1009000000,4000000,144);
+ FC_CHECK(!budget.deadline_ns);
+}
 static void fc_presentation(void)
 {
+ fc_draw_budget();
  const uint32_t rates[]={30,60,90,120,144,165,180,240,300,400};
  const uint64_t origin=123456789,second=1000000000;
  {

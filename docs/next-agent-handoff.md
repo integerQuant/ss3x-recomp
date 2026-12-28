@@ -38,11 +38,13 @@ downloaded files against v0.3.4. Use a release tag when packaging.
 keeps the single-player chase view moving on Snow Jam at 90 Hz.
 [Chase camera pacing](knowledge/presentation/Frame%20pacing.md#chase-camera-between-updates)
 now uses completed rider motion across short gaps in the camera history.
+Check the [uncapped camera correction](knowledge/presentation/Frame%20pacing.md#snow-jam-latency-comparison)
+against the original view when a new camera update arrives.
 The [draw admission close](knowledge/behavior/Cancellation%20and%20shutdown.md#gameplay-window-close)
 passed at the original failure boundary. Next check [physical gamepads](knowledge/presentation/Frame%20pacing.md#gamepad-sampling)
 under PF1v, steep turns and timing across starts under PF1w. Preserve the
 declined contact at segment 57.
-Metro City and uncapped timing
+Capped and uncapped Metro City timing
 remain open under PF1r. Preserve intentional camera cuts and Replay timing. Check any remaining fallback with the
 [frame diagnostics](knowledge/presentation/Frame%20time%20analysis.md#frame-time-series-capture).
 Both boost types advanced evenly at 120 FPS. For T7f5h establish the

@@ -2,6 +2,72 @@
 
 [Graphics presentation](Graphics%20presentation.md)
 
+## Scheduling draws before presentation
+
+The limiter already waited only until the absolute frame deadline. It did
+so after choosing the pose. Controller reports could arrive during that
+wait, but the rider on that frame could no longer respond to them.
+
+For live 90 Hz rides capped above 90 FPS, the [game loop](../../../src/game/services/process/game_loop.c)
+can now spend that spare time before drawing. The last acknowledged
+presentation supplies the deadline and frame index. The [clock](../../../src/game/services/process/fixed_clock.c)
+advances the same fractional schedule as the limiter. It reserves 1.5 times
+the recent peak draw cost plus 0.5 ms. Cost runs from draw entry to the
+start of the final wait. The peak decays by 1/32 per frame. A full budget
+or missed deadline removes the extra wait. A change of owner, epoch, rate
+or clock origin discards the old cost history. Input and physics can wake
+the loop earlier. The limiter still checks the remaining time after drawing.
+An overrun can still miss the target.
+
+For a [normal chase view](#chase-camera-between-updates), a valid upcoming
+deadline within one render interval anchors the pose. Uncapped draws use
+the current time. The sampler reduces the old two-step delay by half a
+physics step, targeting 16.67 ms of history at 90 Hz. It stops at the
+latest completed step. If the camera is two steps old the rider can cross
+into the second retained pair. Camera translation still starts at the
+pose belonging to the camera. Both movements require a consistent cut
+and board state. Physics, input cutoffs and Replay records stay unchanged.
+
+### Snow Jam latency comparison
+
+Optimized Linux build, headless Gamescope, 1280 × 800, AA off,
+90 Hz physics and a virtual controller. Each column covers one ride
+at ticks 301–2800. The baseline is the last column of the
+[previous comparison](#presentation-timing). Start phase and lines
+through the course varied. Times are means in milliseconds unless marked.
+
+| Measurement | Earlier 144 FPS | Revised 144 FPS | Revised uncapped |
+| --- | ---: | ---: | ---: |
+| Presented frames | 6,000 | 6,000 | 22,867 |
+| FPS | 144.0 | 144.0 | 548.8 |
+| Longest frame interval | 7.30 | 7.86 | 6.20 |
+| Final limiter wait across all frames | 4.54 | 0.93 | <0.01 |
+| Matched physics steps | 3,750 | 3,751 | 3,750 |
+| Poll to physics cutoff | 0.40 | 0.47 | 0.47 |
+| Cutoff to input read | 3.13 | 0.63 | 0.96 |
+| Input read to first contributing pose draw | 6.98 | 6.72 | 5.76 |
+| Pose draw to accepted Vulkan present | 5.12 | 1.59 | 0.47 |
+| **Poll to present** | **15.63** | **9.41** | **7.65** |
+| Poll to present p95 | 18.60 | 12.44 | 8.71 |
+
+Both capped runs had zero missed deadlines. The revised draw reserve
+averaged 1.88 ms for 0.90 ms of preparation. A first attempt averaged
+9.69 ms but produced three uneven pose advances. Using the actual draw
+time to validate the target and allowing the second completed pair
+restored 0.625 physics steps per frame across all 5,999 capped intervals.
+
+Every measured step had a fresh poll and a [matched present](Frame%20time%20analysis.md#matching-input-to-presentation).
+A new pose starts contributing after roughly half a physics step plus
+frame alignment. The measurement excludes device transport, time before
+the chosen poll, display queues and scanout. It cannot establish a
+button-to-pixel time or a guaranteed gain across starts.
+
+No measured frame deferred for camera history. In the uncapped trace the
+camera offset from the rider changed by 77.59 world units in one frame at
+tick 1636 when the next camera update arrived. The rider moved 8.8 units.
+Check the original camera response and clearance around these transitions
+before changing the correction. The traces alone cannot establish clipping.
+
 ## Gamepad sampling
 
 The [SDL session](../../../src/game/input/main_input_session.c)
@@ -110,8 +176,8 @@ waited for the next camera update. Even with three valid snapshots,
 that wait could span a render slot.
 
 The [view sampler](../../../src/game/gameplay/views/frame.c) now checks
-whether the newest camera belongs to the first pose in the requested
-pair. On an eligible draw, [rider presentation](../../../src/game/player/manager/draw.c)
+whether the newest camera matches a retained rider pose at or before
+the requested pair. On an eligible draw, [rider presentation](../../../src/game/player/manager/draw.c)
 moves a private copy of that camera by the rider's displacement from
 that pose to the interpolated position. The copy keeps its orientation
 and projection. The original camera and its collision checks still
@@ -126,7 +192,8 @@ cut and missing or stale history keep their existing timing.
 
 ### Presentation timing
 
-For capped rendering above 90 FPS, the renderer samples a slightly
+Before [deadline scheduling](#scheduling-draws-before-presentation),
+capped rendering above 90 FPS sampled a slightly
 newer pose within that history. The clock already smooths render jitter
 by up to half a render interval. The additional time is half the
 difference between a physics step and a render interval, limited to
@@ -134,7 +201,9 @@ half a render interval. At 144 FPS this allows 2.08 ms. The newest
 completed pose and the end of the camera's pose pair further bound
 the sample. The next deadline uses the original unshifted time.
 This keeps input cutoffs, simulation, Replay and render pacing
-independent of the pose adjustment. Uncapped rendering omits it.
+independent of the pose adjustment. This remains the fallback when
+no valid deadline is available for a capped draw. The earlier uncapped
+path omitted the adjustment.
 
 Snow Jam on Linux used 1280 × 800, AA off, 90 Hz physics and 144 FPS
 in headless Gamescope. Each ride used a virtual controller. The

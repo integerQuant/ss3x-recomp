@@ -852,7 +852,12 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
  int chase=0;
  if(!regular&&!domain->playback&&s->physics_hz==90&&!s->live_step&&numerator>90&&denominator==1&&
     ssx3_game_view_chases_rider(g->views->owned_views[0],roster[0])){
-  if(!s->uncapped)view_ns=ssx3_game_view_chase_time(&s->cameras,sample_ns,time.step,numerator);
+  const struct ssx3_native_draw_budget *budget=&s->draw_budget;
+  uint64_t planned=0;
+  if(s->uncapped)planned=time.elapsed_ns;
+  else if(budget->rate==numerator&&budget->origin_ns==clock->origin_ns&&budget->deadline_ns>=now)
+   planned=budget->deadline_ns-clock->origin_ns;
+  view_ns=ssx3_game_view_chase_time(&s->cameras,planned?time.elapsed_ns:sample_ns,time.step,numerator,planned);
   e=ssx3_game_view_history_chase(&s->cameras,view_ns,time.step,&sample);
   if(e&&e!=EAGAIN)return e;
   chase=!e;
@@ -902,11 +907,16 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
    if(e==EAGAIN)e=defer_sample(g,source,deadline,wake,"rider",i);
    if(e)goto fail;
    if(!i&&chase){
-    if(fx->player!=(uintptr_t)p||fx->scene!=(uintptr_t)entry->owner||fx->cut!=entry->cut||
+    uint64_t base_step=(uint64_t)((__uint128_t)sample.source_ns*s->physics_hz/1000000000u);
+    const struct ssx3_menu_physics_pose *base=base_step==sample.step?a:&history->older;
+    if(!base->pose||!base->rider.valid||base->time.step!=base_step||base->time.owner!=generation||
+       base->time.epoch!=epoch||base->time.rate!=s->physics_hz||base->cut!=entry->cut||
+       base->rider.override!=entry->rider.override||
+       fx->player!=(uintptr_t)p||fx->scene!=(uintptr_t)entry->owner||fx->cut!=entry->cut||
        a->cut!=entry->cut||b->cut!=entry->cut||fx->board_override!=entry->rider.override){
      e=defer_sample(g,source,deadline,wake,"chase_cut",i);goto fail;
     }
-    e=ssx3_game_view_chase_move(&frame->cameras.camera[0],s->cameras.basis,a->rider.position,entry->rider.position);
+    e=ssx3_game_view_chase_move(&frame->cameras.camera[0],s->cameras.basis,base->rider.position,entry->rider.position);
     if(e)goto fail;
     frame->chase_move=1;
    }

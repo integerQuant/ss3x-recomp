@@ -1,4 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
+#include "services/process/draw_budget.h"
 #include "platform/common/time.h"
 #include "services/process/fixed_clock.h"
 #include <errno.h>
@@ -178,6 +179,31 @@ int ssx3_native_fixed_clock_frame(const struct ssx3_native_fixed_clock *physics,
  *out=(struct ssx3_native_present_time){.slot=slot,.next_ns=next,.step=physics->completed,.elapsed_ns=sample-physics->origin_ns,
   .alpha=(float)((double)phase/(double)period)};
  return 0;
+}
+void ssx3_native_draw_budget_update(struct ssx3_native_draw_budget *budget,const ssx3_frame_clock_frame *frame,
+ uint64_t start,uint64_t origin,uint32_t rate)
+{
+ struct ssx3_native_draw_budget prior=*budget;
+ *budget=(struct ssx3_native_draw_budget){0};
+ if(!frame||rate<=90||rate>SECOND||!start||start<origin||!frame->deadline_valid||!frame->owner_generation||
+    !frame->receipt_id||frame->wait_started_ns<start||frame->wake_ns<frame->wait_started_ns||
+    frame->wake_ns<frame->deadline_ns||frame->missed_deadlines||frame->schedule_index==UINT64_MAX)return;
+ uint64_t period=(SECOND+rate-1)/rate;
+ uint64_t delta=(uint64_t)(((__uint128_t)(frame->schedule_index+1)*SECOND)/rate-
+                           ((__uint128_t)frame->schedule_index*SECOND)/rate);
+ if(frame->deadline_ns>UINT64_MAX-delta||frame->wake_ns-frame->deadline_ns>=delta)return;
+ uint64_t deadline=frame->deadline_ns+delta;
+ uint64_t work=frame->wait_started_ns-start;
+ if(prior.owner==frame->owner_generation&&prior.epoch==frame->epoch&&prior.rate==rate&&
+    prior.origin_ns==origin&&prior.receipt+1==frame->receipt_id&&prior.deadline_ns==frame->deadline_ns){
+  uint64_t peak=prior.work_ns-prior.work_ns/32;
+  if(work<peak)work=peak;
+ }
+ if(work>period)work=period;
+ uint64_t reserve=work+work/2+500000;
+ uint64_t after=reserve<period&&deadline>reserve?deadline-reserve:0;
+ *budget=(struct ssx3_native_draw_budget){.owner=frame->owner_generation,.epoch=frame->epoch,
+  .receipt=frame->receipt_id,.origin_ns=origin,.rate=rate,.deadline_ns=deadline,.start_ns=after,.work_ns=work};
 }
 static uint64_t render_period_ns(uint32_t rate)
 {return (SECOND+rate/2u)/rate;}

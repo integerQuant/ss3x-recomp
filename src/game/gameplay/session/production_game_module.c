@@ -9,6 +9,7 @@
 #include "platform/common/video_settings.h"
 #include "services/process/game_loop.h"
 #include "services/process/fixed_clock.h"
+#include "startup/presentation_timing.h"
 #include "gameplay/session/loader.h"
 #include "gameplay/session/owner.h"
 #include "rendering/frames/gameplay_actor_registry.h"
@@ -782,6 +783,37 @@ static void draw_failure(struct production_module *m,int e)
      if(e==ECANCELED&&m->gameplay.production_draw_error==ECANCELED&&renderer&&renderer->native_error==ECANCELED&&renderer->graphics&&renderer->graphics->failed&&
         renderer->graphics->first_failure.code==SSX3_NATIVE_GRAPHICS_HOST_CLOSED)m->frame_host_cancelled=1;}
 }
+static int paced_ride(const struct ssx3_native_gameplay_state *g)
+{
+ const struct ssx3_gameplay_schedule *s=&g->schedule;
+ return s->active&&s->physics_hz==90&&s->frame_limit>90&&!s->uncapped&&!s->suspended&&
+  !s->presentation_active&&!s->presentation_error&&!s->live_step&&g->players&&g->players->state==5&&
+  !g->players->domain_timing.playback&&!g->replay_restore_active&&!g->replay_restore_damaged&&
+  !g->state_service.pending&&!g->scene_frame.interval_overlay&&!g->scene_frame.event_state&&!g->pause_frame.stack_owned;
+}
+static uint64_t draw_begin(struct ssx3_native_gameplay_state *g)
+{
+ uint64_t start=0;
+ if(!paced_ride(g)||ssx3_native_fixed_clock_now(&start)){
+  g->schedule.draw_budget=(struct ssx3_native_draw_budget){0};return 0;
+ }
+ return start;
+}
+static void draw_complete(struct ssx3_native_gameplay_state *g,uint64_t start)
+{
+ if(!start)return;
+ struct ssx3_gameplay_schedule *s=&g->schedule;
+ struct ssx3_renderer *r=g->process->frontend->renderer;
+ ssx3_frame_clock_frame f;
+ if(!paced_ride(g)||!r||!r->graphics||!ssx3_startup_native_graphics_pacing(r->graphics->producer,&f)){
+  s->draw_budget=(struct ssx3_native_draw_budget){0};return;
+ }
+ ssx3_native_draw_budget_update(&s->draw_budget,&f,start,g->players->domain_timing.clock.origin_ns,s->frame_limit);
+ if(ssx3_frame_profile_enabled())ssx3_frame_profile_log("NATIVE_DRAW_BUDGET start_ns=%llu wait_start_ns=%llu deadline_ns=%llu next_ns=%llu draw_after_ns=%llu peak_ns=%llu\n",
+  (unsigned long long)start,(unsigned long long)f.wait_started_ns,(unsigned long long)f.deadline_ns,
+  (unsigned long long)s->draw_budget.deadline_ns,(unsigned long long)s->draw_budget.start_ns,
+  (unsigned long long)s->draw_budget.work_ns);
+}
 static struct ssx3_native_game_state_result draw(struct ssx3_native_game_state *s)
 {
  struct ssx3_native_game_state_result r=admit(s);if(r.native_error){fprintf(stderr,"native gameplay frame refused: method=draw owner=Source_actor error=%d\n",r.native_error);return r;}
@@ -792,6 +824,7 @@ static struct ssx3_native_game_state_result draw(struct ssx3_native_game_state *
  int e=ssx3_native_actor_operation_begin(s->source_actor,&operation,NULL);if(e){r.native_error=e;report_frame_failure(m,"draw","operation_admission",e);return r;}
  if(m->gameplay.replay_draw_operation){r.native_error=EBUSY;goto release;}
  m->gameplay.replay_draw_operation=&operation;
+ uint64_t start=draw_begin(&m->gameplay);
  for(;;){int value=0;boundary="activation_status";e=activation_status(m,1);if(e){if(!m->frame_error)m->frame_error=e;r.native_error=e;break;}
   boundary="Replay_frame_admission";
   if(!m->gameplay.replay_restore_active){if(m->gameplay.replay_restore_damaged){r.native_error=ENOTRECOVERABLE;if(!m->frame_error)m->frame_error=r.native_error;break;}boundary="scene_admission_and_draw";e=ssx3_gameplay_draw_frame(&m->gameplay,&m->fade,&value);r.value=value;
@@ -801,6 +834,7 @@ static struct ssx3_native_game_state_result draw(struct ssx3_native_game_state *
     r.native_error=e;break;}}
   boundary="file_callback_pump";int native=0;if(!ssx3_native_file_pump_actor(m->gameplay.process->frontend->files,&native)){r.native_error=native?native:EIO;if(!m->frame_error)m->frame_error=r.native_error;break;}
  }
+ if(!r.native_error&&r.value)draw_complete(&m->gameplay,start);
 release:if(m->gameplay.replay_draw_operation==&operation)m->gameplay.replay_draw_operation=NULL;
  e=ssx3_native_actor_operation_end(&operation);if(e&&!r.native_error){r.native_error=e;if(!m->frame_error)m->frame_error=e;boundary="operation_release";}
  else if(e&&m->frame_host_cancelled&&!m->independent_operation_error)m->independent_operation_error=e;
@@ -827,6 +861,9 @@ static int deadline(struct ssx3_native_game_state *s,uint64_t *value,int *armed,
      domain->clock.completed==schedule->committed&&g->players->physics_steps==schedule->committed){
    *present_after=ssx3_native_present_after(&schedule->present_window,&domain->clock,domain->generation,
     domain->epoch,schedule->input_row,schedule->frame_limit);
+   const struct ssx3_native_draw_budget *budget=&schedule->draw_budget;
+   if(paced_ride(g)&&budget->origin_ns==domain->clock.origin_ns&&budget->rate==schedule->frame_limit&&
+      budget->start_ns>*present_after)*present_after=budget->start_ns;
    if(*armed==SSX3_DEADLINE_REPLAY_STEP&&!domain->playback&&schedule->frame_limit==schedule->physics_hz&&
       schedule->presented_step&&schedule->presented_step==schedule->committed&&!g->state_service.pending)
     *present_after=*value;
@@ -869,7 +906,9 @@ static int present(struct ssx3_native_game_state *s,uint64_t *wake,int *submitte
  struct ssx3_native_actor_operation operation={0};
  e=ssx3_native_actor_operation_begin(s->source_actor,&operation,NULL);if(e)return e;
  g->replay_draw_operation=&operation;
+ uint64_t start=draw_begin(g);
  e=ssx3_native_gameplay_scene_sample(g,g->schedule.frame_limit,1,wake);
+ if(!e)draw_complete(g,start);
  if(ssx3_frame_profile_enabled())ssx3_frame_profile_log("NATIVE_EXTRA_FRAME monotonic_ns=%llu physics=%u limit=%u step=%llu row=%llu submitted=%d result=%d history_error=%d paused=%d event=%u wake_ns=%llu\n",
   (unsigned long long)ssx3_frame_profile_clock(CLOCK_MONOTONIC),g->schedule.physics_hz,g->schedule.frame_limit,
   (unsigned long long)g->schedule.committed,(unsigned long long)g->schedule.input_row,!e,e,g->schedule.presentation_error,paused,g->scene_frame.event_state,(unsigned long long)*wake);

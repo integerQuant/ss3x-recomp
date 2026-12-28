@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include "gameplay/views/snapshot.h"
 #include "services/process/fixed_clock.h"
+#include "services/process/draw_budget.h"
 struct ssx3_native_gameplay_state;
 enum ssx3_gameplay_finish {SSX3_FINISH_NONE,SSX3_FINISH_ROW,SSX3_FINISH_EMPTY};
 struct ssx3_gameplay_schedule {
@@ -13,6 +14,7 @@ struct ssx3_gameplay_schedule {
  unsigned presentation_active;
  struct ssx3_native_fixed_clock presentation_clock;
  struct ssx3_native_present_window present_window;
+ struct ssx3_native_draw_budget draw_budget;
  uint64_t presentation_generation,presentation_epoch;
  uint32_t boundary_tick;uint64_t boundary_input_end,boundary_input_row,boundary_generation,boundary_epoch;
  uint64_t cutoff_ns,sequence,world_before,committed;

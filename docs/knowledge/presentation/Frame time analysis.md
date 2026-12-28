@@ -25,6 +25,15 @@ position is the view passed to rendering. On the matching
 [completed rider pose](Frame%20pacing.md#chase-camera-between-updates).
 A missing field in older logs means the feature was unavailable.
 
+For [capped live draws](Frame%20pacing.md#scheduling-draws-before-presentation),
+`NATIVE_DRAW_BUDGET` reports the current frame's `start_ns`,
+`wait_start_ns` and `deadline_ns`. Subtract start from wait start to measure
+work before pacing. Compare that with `peak_ns`, the decaying high value
+used for scheduling. `next_ns` gives the next presentation deadline.
+`draw_after_ns` is the earliest draw time requested by this estimate.
+Zero disables the extra wait. Use `NATIVE_FRAME_PACING.wait_ns` for
+time left in the final wait. Measure input age from the matched poses below.
+
 `NATIVE_CAMERA_RECOVERY` identifies the recovering rider and the active
 and embedded chase targets. `keep=1` means their view history survives.
 Match `NATIVE_BOARD_CHANGE` to `NATIVE_RIDER_RECOVERY` by physics step.
