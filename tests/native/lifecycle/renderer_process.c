@@ -43,6 +43,8 @@
 #include "services/game/game_score_defaults.h"
 #include "services/game/game_configuration.h"
 #include "services/saves/game_save_encode.h"
+#include "services/saves/game_save_restore.h"
+#include "services/modes/mode_rank_award.h"
 #include "services/io/file_channel.h"
 #include "services/io/async_file_load.h"
 #include "services/process/game_scheduler.h"
@@ -1669,6 +1671,67 @@ static void check_player_step_cancellation(void)
  assert(ssx3_native_gameplay_owner_close(&game)==0);
  fprintf(stderr,"NATIVE_PLAYER_STEP_PASS no_step_cancel_repeat_retirement\n");
 }
+static int challenge_round_trip(struct ssx3_character_process *characters,struct ssx3_game_services_data *data,
+ const struct ssx3_frontend_map_catalog *catalog)
+{
+ int32_t earned[3]={0};unsigned total=0,chains=0;
+ for(int i=0;i<88;i++){
+  struct ssx3_character_settings *rider=&characters->profiles[0][4];
+  if(!(rider->descriptors[i]&0x10u)||(rider->descriptors[i]&8u))continue;
+  int current=i;
+  for(unsigned n=0;n<3;n++){
+   int32_t peak=catalog->descriptor_groups[current],amount,next;
+   if(peak<0||peak>=3||!(rider->descriptors[current]&0x10u)||(rider->descriptors[current]&1u))return EINVAL;
+   if(ssx3_frontend_map_challenge_credit(catalog,rider,current,&amount)||amount!=2000*catalog->descriptor_kind[current]||
+      ssx3_frontend_map_challenge_retire(catalog,rider,current,&next))return EIO;
+   int successor=-1;
+   if(next!=-1){
+    if(!n)chains++;
+    if(n==2||ssx3_frontend_map_challenge_unlock(catalog,rider,next,&successor)||
+       catalog->descriptor_courses[current]!=catalog->descriptor_courses[successor]||
+       !(rider->descriptors[successor]&0x10u)||(rider->descriptors[current]&0x10u))return EIO;
+   }else if((n&&n!=2)||!(rider->descriptors[current]&0x10u))return EIO;
+   const void *wire=NULL;size_t bytes=0;int error=0,accepted=0;
+   if(!ssx3_game_save_encode_profile(characters,data,0,&wire,&bytes,&error)||
+      !ssx3_game_save_restore_profile(characters,data,1,wire,bytes,&accepted,&error)||!accepted)return error?error:EIO;
+   struct ssx3_character_settings *copy=&characters->profiles[1][4];
+   ssx3_mode_restore_career(catalog,copy);
+   if(memcmp(copy->descriptors,rider->descriptors,sizeof rider->descriptors)||
+      ssx3_frontend_map_challenge_credit(catalog,copy,current,&amount)||amount)return EIO;
+   int32_t items,available,marked,all;
+   if(ssx3_frontend_map_career_group(catalog,copy,copy,peak,&items,&available,&marked,&all)||
+      marked!=++earned[peak]||marked>all)return EIO;
+   if(!ssx3_game_save_encode_profile(characters,data,1,&wire,&bytes,&error)||
+      !ssx3_game_save_restore_profile(characters,data,0,wire,bytes,&accepted,&error)||!accepted)return error?error:EIO;
+   total++;
+   if(next==-1)break;
+   current=successor;
+  }
+ }
+ if(total!=88||chains!=20)return EINVAL;
+ fprintf(stderr,"NATIVE_CHALLENGE_SAVE_PASS total=%u chains=%u marked=%d,%d,%d\n",total,chains,earned[0],earned[1],earned[2]);
+ return 0;
+}
+static int challenge_profiles(struct ssx3_native_file_channel *files,const struct ssx3_installation *media)
+{
+ struct ssx3_character_process *characters=calloc(1,sizeof *characters);
+ struct ssx3_game_services_data *data=calloc(1,sizeof *data);
+ struct ssx3_game_mode_process *mode=calloc(1,sizeof *mode);
+ struct ssx3_bolt_catalog equipment={0};
+ int priority=1,error=ENOMEM;
+ if(!characters||!data||!mode)goto done;
+ ssx3_character_process_construct(characters);
+ error=ssx3_game_mode_prepare(mode,media->tables,media->bytes);if(error)goto done;
+ data->mode_selection=&mode->selection;
+ if(ssx3_bolt_catalog_load(&equipment,files,&priority)!=SSX3_BOLT_OK||
+    ssx3_character_process_open(characters,&equipment,files,priority)!=SSX3_BOLT_OK){error=EIO;goto done;}
+ for(unsigned i=0;i<14;i++)if(!ssx3_game_services_data_initialize(data,characters,i)){error=EINVAL;goto done;}
+ error=challenge_round_trip(characters,data,&mode->map_catalog);
+done:
+ ssx3_game_services_data_snapshot_close(data);
+ if(!ssx3_character_process_close(characters)||ssx3_bolt_catalog_close(&equipment,files)!=SSX3_BOLT_OK)return EBUSY;
+ free(characters);free(data);free(mode);return error;
+}
 static int storage_device(const char *path)
 {
  struct ssx3_installation media={0};
@@ -1683,6 +1746,7 @@ static int storage_device(const char *path)
  if(!error&&!ssx3_native_process_services_files_open(process,media.fs,&result))
   error=result.native_error?result.native_error:EIO;
  if(!error)error=ssx3_test_save_device(ssx3_native_process_services_files(process));
+ if(!error)error=challenge_profiles(ssx3_native_process_services_files(process),&media);
  if(process){
   if(ssx3_native_process_services_files(process)&&!ssx3_native_process_services_files_close(process,&result)){
    if(!error)error=result.native_error?result.native_error:EIO;

@@ -9,10 +9,10 @@ saves, installed title, recovery archives and unrelated sky notes. Local commits
 
 ## Career race
 
-[Ruthless rewards](knowledge/behavior/Career%20race%20transitions.md#green-challenge-markers)
-survived reload and a repeat win at 90 Hz on Linux. The first marker has no
-successor. Next check the middle marker's three challenges and reload
-between unlocks, then check the lower marker at 90 Hz under T7f5f.
+The [middle marker on Ruthless](knowledge/behavior/Career%20race%20transitions.md#chained-challenges-on-ruthless)
+offered Seek and Slide after restarting and loading the earned autosave at
+90 Hz on Linux. Take the upper route to this marker. Next finish the 14 logs,
+reload for stage three and check a Ridge Runner win under T7f5u.
 
 On Linux, [post-Metro-City travel, Happiness and timed Peak 1 Race](knowledge/behavior/Career%20race%20transitions.md)
 passed with earned medals. Next check a live course crossing with an
@@ -43,9 +43,9 @@ now uses the latest completed pose pair and combines eligible late draws.
 Read the corrected latency tables. Older reports matched the previous bank.
 Under PF1k and PF1z check storage ownership before preparing the main
 scene while earlier GPU work runs. The [landing correction](knowledge/presentation/Frame%20pacing.md#camera-kick-at-landing)
-passed on Snow Jam. Next isolate the midair jump on segment 35 under PF1w.
-Compare the camera before and after collision and shake with the published
-view before changing clearance.
+and [return to a published view](knowledge/presentation/Frame%20pacing.md#returning-to-a-published-camera)
+passed on Snow Jam. Check close scenery on the low line through segment 35
+under PF1w. Keep the original camera collision and shake response.
 The [draw admission close](knowledge/behavior/Cancellation%20and%20shutdown.md#gameplay-window-close)
 passed at the original failure boundary. Next check [physical gamepads](knowledge/presentation/Frame%20pacing.md#gamepad-sampling)
 under PF1v, steep turns and timing across starts under PF1w. Preserve the

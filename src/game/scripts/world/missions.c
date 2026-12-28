@@ -129,6 +129,11 @@ int ssx3_wscript_mission_dispatch_event(struct ssx3_wscript_process *p,struct ss
  if(!child)e=ssx3_wscript_execute_mission_program(p,node,&node->definition.handlers[3+type]);
  else if(node->current_child>=0&&(size_t)node->current_child<node->definition.child_count){
   struct ssx3_wscript_mission_child *c=&node->definition.children[node->current_child];
+  if(c->state==2&&type==3&&node->is_challenge&&p->actor_services&&p->actor_services->process){
+   struct ssx3_native_gameplay_state *g=p->actor_services->process->gameplay;
+   if(g&&g->players&&g->players->trace_race)fprintf(stderr,"RACE_CHALLENGE_TRICK tick=%u id=%d child=%d first=%08x second=%08x\n",
+    g->players->tick,node->definition.source_kind,node->current_child,event->value.trick.first,event->value.trick.second);
+  }
   if(c->state==2)e=ssx3_wscript_execute_child_program(p,c,&c->handlers[3+type]);
  }
  p->current_trick=saved;return e;
@@ -348,11 +353,9 @@ static int challenge_complete(struct ssx3_wscript_process *p,struct ssx3_wscript
  if(node->completion_stage==1){
   e=challenge_raw(p,&characters,&raw,&services);if(e)goto fail;
   int index=challenge_find(&process->game_mode.map_catalog,node->definition.source_kind);if(index<0){e=ERANGE;goto fail;}
-  node->completion_amount=0;
-  if(!(raw->descriptors[index]&8u)){
-   raw->descriptors[index]|=8u;
+  e=ssx3_frontend_map_challenge_credit(&process->game_mode.map_catalog,raw,index,&node->completion_amount);if(e)goto fail;
+  if(node->completion_amount){
    int present=0;e=ssx3_game_services_kind_access(services,11,&present);if(e||!present){if(!e)e=ENODATA;goto fail;}
-   int kind=process->game_mode.map_catalog.descriptor_kind[index];node->completion_amount=kind==2?4000:kind==3?6000:2000;
   }
   node->completion_stage=2;
  }
@@ -374,8 +377,7 @@ static int challenge_complete(struct ssx3_wscript_process *p,struct ssx3_wscript
   int character=characters->selections[active].character;if(character<0||character>=10){e=ERANGE;goto fail;}
   raw=&characters->profiles[0][character];
   int index=challenge_find(&process->game_mode.map_catalog,node->definition.source_kind);if(index<0){e=ERANGE;goto fail;}
-  node->completion_next=process->game_mode.map_catalog.descriptor_next[index];
-  if(node->completion_next!=-1)raw->descriptors[index]&=~UINT32_C(0x10);
+  e=ssx3_frontend_map_challenge_retire(&process->game_mode.map_catalog,raw,index,&node->completion_next);if(e)goto fail;
   node->completion_stage=4;
  }
  if(node->completion_stage==4){e=ssx3_wscript_execute_mission_program(p,node,&node->definition.challenge_handlers[1]);if(e)goto fail;node->completion_stage=5;}
@@ -386,8 +388,11 @@ static int challenge_complete(struct ssx3_wscript_process *p,struct ssx3_wscript
    unsigned active=characters->active_selections[0];if(active>=6){e=ERANGE;goto fail;}
    int character=characters->selections[active].character;if(character<0||character>=10){e=ERANGE;goto fail;}
    raw=&characters->profiles[0][character];
-   int index=challenge_find(&process->game_mode.map_catalog,node->completion_next);if(index<0){e=ERANGE;goto fail;}
-   if(raw->descriptors[index]&1u){raw->descriptors[index]&=~UINT32_C(1);raw->descriptors[index]|=UINT32_C(2)|UINT32_C(0x10);}}
+   int index;
+   e=ssx3_frontend_map_challenge_unlock(&process->game_mode.map_catalog,raw,node->completion_next,&index);if(e)goto fail;
+   if(g->players->trace_race)fprintf(stderr,"RACE_CHALLENGE_NEXT tick=%u id=%d next=%d flags=%u\n",
+    g->players->tick,node->definition.source_kind,node->completion_next,raw->descriptors[index]);
+  }
   node->completion_stage=6;
  }
  if(node->completion_stage==6){e=challenge_exit_programs(p,node);if(e)goto fail;node->completion_stage=7;}

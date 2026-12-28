@@ -420,6 +420,21 @@ static int sampled_views(void)
      ssx3_game_view_history_chase(&chase,1033333334,93,&sample)!=EAGAIN||
      ssx3_game_view_history_chase(&chase,at,92,&sample)||sample.step!=90||
      sample.source_ns!=1000000000||fabsf(sample.alpha-0.5f)>1e-6f)return 0;
+  struct ssx3_game_view_chase_draw carried={.camera=single.camera[0],.step=90,.publication=100,.cut=1,
+   .player=1,.scene=2,.alpha=0.75f,.position={10,20,30,1},.selection=61,.carried=1};
+  struct ssx3_game_view_chase_draw published=carried;
+  published.step=91;published.alpha=0;published.publication=101;published.carried=0;
+  published.camera.position[0]+=44;published.position[0]+=4;
+  struct ssx3_game_view_chase_draw joined=published;
+  if(ssx3_game_view_chase_join(&carried,&joined,basis,published.position)||joined.remaining!=0.75f||
+     joined.camera.position[0]!=carried.camera.position[0]+14)return 0;
+  struct ssx3_game_view_chase_draw settled=published;
+  settled.alpha=0.75f;
+  if(ssx3_game_view_chase_join(&joined,&settled,basis,settled.position)||settled.remaining||
+     memcmp(&published.camera,&settled.camera,sizeof settled.camera))return 0;
+  published.cut++;
+  if(ssx3_game_view_chase_join(&carried,&published,basis,published.position)||published.remaining||
+     memcmp(&published.camera,&settled.camera,sizeof settled.camera))return 0;
   const float origin[4]={80,10,-6,1},shown[4]={84,8,-5,1};
   struct ssx3_menu_physics_pose air={.rider.position={80,10,-6,1}},
    contact={.rider.position={128,-14,52,1},.anchor={.position={88,6,-4,1},.valid=1,.submode=5,.rotation_exit=1}},

@@ -53,7 +53,7 @@ struct ssx3_game_view {
  struct ssx3_world_placement_hint placement_hint;
  float vector_450[4],vector_470[4];
  uint8_t flag_b4,flag_448,flag_449,flag_480,flag_481;
- unsigned constructed,frame_ready;
+ unsigned constructed,frame_ready,avoidance_changed;
 };
 struct ssx3_native_gameplay_state;
 /* Complete constructor/reset/destructor ownership, bounded to the default

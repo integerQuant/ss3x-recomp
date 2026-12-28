@@ -182,5 +182,33 @@ The Xbox catalog has 28 standalone challenges and 20 chains of three.
 The initial marker flags match the chain heads and every successor
 stays on the same course. The 22 collectible lists contain 425 unique
 pickups across the three peaks. The totals match the highest award
-requirements. These checks cover the data. The first Ruthless challenge
-has no successor, so it cannot verify a chained unlock.
+requirements.
+
+### Chained challenges on Ruthless
+
+A chain has a separate completion bit and marker flag for each stage.
+The [mission controller](../../../src/game/scripts/world/missions.c) credits
+the win, hides a completed marker with a successor, runs its script and
+then enables the successor if it was locked. The final stage stays visible.
+The [profile check](../../../tests/native/lifecycle/renderer_process.c)
+loads the title catalog and equipment, applies the same [marker changes](../../../src/game/frontend/mountain/map.c)
+and transfers each result through the profile encoder and loader. All
+88 stages retained their flags and paid zero on repeat credit. The map
+counted 40, 27 and 21 wins across the three peaks. This covers saved
+progress separately from riding the objectives and receiving peak awards.
+
+At 90 Hz on Linux the middle marker was on a higher route above the
+main descent. **Shoot the hoops** checked a gate contact followed by a
+backflip four times. A later backflip could satisfy a pending gate.
+Retry reset the sequence. All eight objectives advanced in order on
+the winning attempt. Zoe received 4,000, recording restarted one tick
+later and the autosave marked the first stage complete, the second
+available and the third locked. After restarting the game and loading
+that autosave, the same marker offered **Seek and Slide**. Accepting it
+started the 14-log challenge and resumed recording. After time expired,
+B returned to free ride. Recording resumed the next tick. The autosave
+retained the same challenge flags and balance.
+
+At the lower marker, **Ridge Runner** started the grind challenge.
+Retry restarted recording. After a failed attempt, cancelling returned
+to free ride. A successful grind remains unverified.

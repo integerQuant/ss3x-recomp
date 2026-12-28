@@ -406,6 +406,7 @@ struct ssx3_player_presentation_entry {
  uint64_t cut;
 };
 struct ssx3_player_presentation {
+ struct ssx3_game_view_chase_draw chase;
  struct ssx3_game_view_snapshot cameras,source_cameras;
  struct ssx3_native_physics_stamp latest;
  float grid_alpha;
@@ -477,6 +478,7 @@ struct effect_row {
  int32_t count;
 };
 struct ssx3_player_effect_history {
+ struct ssx3_game_view_chase_draw chase;
  struct effect_row rows[3];
  struct ssx3_gameplay_overlay *overlay;
  uint64_t owner,epoch,slot,anchor_row,sample_ns;
@@ -849,9 +851,10 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
  int rejoining=s->physics_hz==90&&numerator>90&&s->live_step&&time.step>s->live_step&&time.step-s->live_step<=2;
  uint64_t sample_ns=s->uncapped||rejoining?time.elapsed_ns:rider_sample_time(last,&time,generation,epoch,s->physics_hz,numerator,denominator);
  uint64_t view_ns=sample_ns;
- int chase=0;
+ int chase=0,follow=0;
  if(!regular&&!domain->playback&&s->physics_hz==90&&!s->live_step&&numerator>90&&denominator==1&&
     ssx3_game_view_chases_rider(g->views->owned_views[0],roster[0])){
+  follow=1;
   const struct ssx3_native_draw_budget *budget=&s->draw_budget;
   uint64_t planned=0;
   if(!s->uncapped&&budget->rate==numerator&&budget->origin_ns==clock->origin_ns&&budget->deadline_ns>=now)
@@ -924,6 +927,31 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
       entry->rider.position[0]-target[0],entry->rider.position[1]-target[1],entry->rider.position[2]-target[2]);
     if(e)goto fail;
     frame->chase_move=1;
+   }
+   if(!i&&follow&&last&&s->cameras.count>=2&&frame->cameras.count==1&&!entry->rider.override&&
+      a->cut==entry->cut&&b->cut==entry->cut){
+    const struct ssx3_game_view *view=g->views->owned_views[0];
+    if(!view->flag_480&&!view->flag_449&&!view->avoidance_changed){
+     struct ssx3_game_view_chase_draw *next=&frame->chase;
+     const struct ssx3_game_view_chase_draw *prior=&last->chase;
+     next->step=sample.step;next->alpha=sample.alpha;next->cut=entry->cut;
+     next->publication=s->cameras.elapsed[s->cameras.count-1];next->carried=chase;
+     next->player=(uintptr_t)p;next->scene=(uintptr_t)entry->owner;
+     next->selection=view->controller->active_selection;next->camera=frame->cameras.camera[0];
+     ssx3_menu_physics_chase_position(a,a,b,sample.alpha,entry->rider.position,next->position);
+     if(last->owner==generation&&last->epoch==epoch&&last->numerator==numerator&&last->denominator==denominator&&
+        prior->publication>=s->cameras.elapsed[s->cameras.count-2]){
+      float target[4];
+      ssx3_menu_physics_chase_position(prior->step==sample.step?a:&history->older,a,b,sample.alpha,entry->rider.position,target);
+      e=ssx3_game_view_chase_join(prior,next,s->cameras.basis,target);if(e)goto fail;
+      if(next->remaining>0&&ssx3_frame_profile_enabled()){
+       const float *raw=frame->cameras.camera[0].position;
+       ssx3_frame_profile_log("NATIVE_CHASE_JOIN slot=%llu step=%llu remaining=%.4f raw=%.3f,%.3f,%.3f\n",
+        (unsigned long long)time.slot,(unsigned long long)sample.step,next->remaining,raw[0],raw[1],raw[2]);
+      }
+      frame->cameras.camera[0]=next->camera;
+     }
+    }
    }
    e=ssx3_menu_scene_physics_sample_acquire(scene,&frame->previous,&frame->current,entry->cut,sample.alpha,&entry->pose);
    if(e==EAGAIN)e=defer_sample(g,source,0,wake,"pose_sample",i);
@@ -1205,6 +1233,7 @@ int ssx3_player_presentation_draw_view(struct ssx3_player_presentation *frame,st
     (unsigned long long)frame->previous.step,(unsigned long long)frame->current.step,(unsigned long long)frame->latest.step,
     (unsigned)(frame->grid_alpha*1000000.0f),frame->source,frame->chase_move);
   struct ssx3_player_effect_history *last=g->schedule.effects;
+  last->chase=frame->chase;
   last->owner=frame->current.owner;last->epoch=frame->current.epoch;
   last->numerator=frame->numerator;last->denominator=frame->denominator;last->slot=frame->time.slot;last->sample_ns=frame->sample_ns;
   if(frame->numerator==g->schedule.frame_limit&&frame->denominator==1){

@@ -293,14 +293,38 @@ the requested pair. On an eligible draw, [rider presentation](../../../src/game/
 moves a private copy of that camera by the rider's displacement from
 that pose to the interpolated position. The copy keeps its orientation
 and projection. The original camera and its collision checks still
-update once per input row. The next published view resumes normal
-interpolation. No extra simulation or controller update runs.
+update once per input row. No extra simulation or controller update runs.
 
 This applies only to a single local chase target at 90 Hz physics
 with one of the three normal chase selections. The draw must have a
 valid pose pair within the same cut, matching effects and at least two
 camera snapshots. Scripted views, blends, Replay, rejoining after a
 cut and missing or stale history keep their existing timing.
+
+### Returning to a published camera
+
+The next camera can arrive after part of its interpolation interval has
+already passed. Switching immediately put most of the accumulated turn
+or change of distance into a single draw. On Snow Jam two such jumps
+occurred before collision avoidance or shake changed the camera position.
+
+[Chase presentation](../../../src/game/gameplay/views/frame.c) now moves
+the previous draw with the rider and blends the remaining difference
+in position, rotation and projection over one physics step at most.
+The rider still uses the same sample. Only a successful draw can seed
+the next blend. New clearance adjustments, occlusion, shake requests,
+board detachment, cuts and changes of target or camera selection
+bypass the blend.
+
+An uncapped Linux run on Snow Jam at 90 Hz physics, 1080p and 2× SSAA
+compared each draw with the camera before the blend. Across 16,615
+consecutive pairs less than one physics step apart, the largest camera
+movement fell from 46.23 to 15.54 world units. At the 2,500 transitions
+from a carried camera to a new publication, the 99th percentile change
+in camera offset from the rider fell from 10.78 to 4.16 units. Near segment
+35, the peak movement over 65 draws fell from 14.74 to 6.78 units. All
+nine camera updates there had the same position before and after avoidance
+and shake. The exact line of the earlier 55.42-unit jump remains unverified.
 
 ### Presentation timing
 
