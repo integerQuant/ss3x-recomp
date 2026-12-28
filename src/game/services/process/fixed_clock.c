@@ -179,12 +179,21 @@ int ssx3_native_fixed_clock_frame(const struct ssx3_native_fixed_clock *physics,
   .alpha=(float)((double)phase/(double)period)};
  return 0;
 }
+static uint64_t render_period_ns(uint32_t rate)
+{return (SECOND+rate/2u)/rate;}
+uint64_t ssx3_native_present_next_extra(uint64_t origin,uint64_t next,uint64_t sample,uint32_t rate)
+{
+ if(!next||!sample||rate<=90)return next;
+ uint64_t period=render_period_ns(rate);
+ __uint128_t earliest=(__uint128_t)origin+sample+period-period/2;
+ return earliest>next&&earliest<=UINT64_MAX?(uint64_t)earliest:next;
+}
 uint64_t ssx3_native_present_sample_ns(const struct ssx3_native_present_time *time,uint64_t last_slot,
  uint64_t last_ns,uint32_t physics,uint32_t rate)
 {
  uint64_t actual=time->elapsed_ns;
  if(!physics||rate<physics||!last_ns||actual<=last_ns||time->slot<last_slot)return actual;
- uint64_t period=(SECOND+rate/2u)/rate;
+ uint64_t period=render_period_ns(rate);
  if(!period||last_ns>UINT64_MAX-period)return actual;
  uint64_t target=last_ns+period;
  uint64_t distance=target>actual?target-actual:actual-target;

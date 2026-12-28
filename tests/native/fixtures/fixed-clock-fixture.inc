@@ -111,6 +111,32 @@ static void fc_presentation(void)
   FC_CHECK(ssx3_native_present_sample_ns(&frame,119,999000000,90,120)==frame.elapsed_ns);
   FC_CHECK(ssx3_native_present_sample_ns(&frame,122,0,90,120)==frame.elapsed_ns);
  }
+ {
+  struct ssx3_native_fixed_clock clock={0};
+  struct ssx3_native_present_time source,extra;
+  FC_CHECK(!ssx3_native_fixed_clock_from_step(&clock,origin+1011111112,91,90));
+  FC_CHECK(!ssx3_native_fixed_clock_frame(&clock,origin+1016300000,120,1,1,0,&source));
+  uint64_t sample=ssx3_native_present_sample_ns(&source,121,1008333334,90,120);
+  FC_CHECK(source.slot==121&&source.next_ns==origin+1016666667&&sample==1016666667);
+  uint64_t next=ssx3_native_present_next_extra(origin,source.next_ns,sample,120),physics;
+  FC_CHECK(next==origin+1020833334);
+  FC_CHECK(!ssx3_native_fixed_clock_deadline(&clock,&physics));
+  FC_CHECK(ssx3_native_present_wait(origin+1018000000,next,physics)==next);
+  FC_CHECK(!ssx3_native_fixed_clock_presentation(&clock,next,120,1,&extra));
+  FC_CHECK(extra.slot==122&&ssx3_native_present_sample_ns(&extra,source.slot,sample,90,120)==sample+8333333);
+  FC_CHECK(ssx3_native_present_next_extra(origin,source.next_ns,sample,90)==source.next_ns);
+  FC_CHECK(!ssx3_native_present_next_extra(origin,0,sample,120));
+  FC_CHECK(ssx3_native_present_next_extra(UINT64_MAX-sample,UINT64_MAX-1,sample,120)==UINT64_MAX-1);
+  for(unsigned i=0;i<sizeof rates/sizeof *rates;i++){
+   uint32_t rate=rates[i];if(rate<=90)continue;
+   uint64_t period=(second+rate/2)/rate;
+   uint64_t boundary=origin+second;
+   FC_CHECK(ssx3_native_present_next_extra(origin,boundary,second-period,rate)==boundary);
+   uint64_t wake=ssx3_native_present_next_extra(origin,boundary,second,rate);
+   FC_CHECK(wake==boundary+period-period/2);
+   FC_CHECK(ssx3_native_present_wait(boundary,wake,boundary+1)==boundary+1);
+  }
+ }
  struct ssx3_native_fixed_clock anchored={0};
  FC_CHECK(!ssx3_native_fixed_clock_from_step(&anchored,origin+16666667,1,60));
  FC_CHECK(anchored.origin_ns==origin&&anchored.completed==1&&anchored.numerator==60);

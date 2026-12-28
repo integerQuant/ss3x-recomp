@@ -930,6 +930,10 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
  }
  struct ssx3_game_view_snapshot checked;
  e=ssx3_player_presentation_cameras(frame,g,&checked);if(e)goto fail;
+ if(!regular&&!rejoining&&!domain->playback&&s->physics_hz==90&&numerator==s->frame_limit&&denominator==1){
+  frame->time.next_ns=ssx3_native_present_next_extra(clock->origin_ns,time.next_ns,sample_ns,numerator);
+  *wake=frame->time.next_ns&&frame->time.next_ns<deadline?frame->time.next_ns:deadline;
+ }
  *out=frame;return 0;
 fail:
  ssx3_player_presentation_release(&frame);return e;

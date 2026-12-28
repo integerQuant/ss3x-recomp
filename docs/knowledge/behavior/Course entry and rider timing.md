@@ -341,6 +341,55 @@ away from resets were slightly short at 0.482–0.498 physics steps.
 The integrated pose tests covered both changes of board state and
 camera retargeting. No board detached during this ride.
 
+The next Snow Jam ride included a board detachment at step 7220.
+The local scene kept advancing by 0.75 steps while rider 1 switched
+poses. Five opponent recoveries also kept the local view intact.
+
+### Extra draws at capped frame rates
+
+On Snow Jam an input update sometimes reached the renderer just before
+a frame boundary. The [sampler](../../../src/game/services/process/fixed_clock.c)
+already showed the rider and camera at that boundary. The next idle draw
+could begin less than a millisecond after the last present. Its half-frame
+correction budget was too small to reach the next point in the motion.
+
+At 90 Hz physics and a higher frame cap, the
+[renderer](../../../src/game/player/manager/draw.c) now schedules the next
+idle draw for the later of the next clock boundary and the earliest time
+that can reach a full step in presentation. For a rounded frame period
+of 8,333,333 ns the latter is 4,166,667 ns after the sampled time.
+The schedule publishes the deadline after the last view. Physics can
+wake earlier and a new input row replaces that deadline. Uncapped draws,
+Replay playback and the transition from a live camera keep their own timing.
+
+In two Linux Snow Jam rides at 1280 × 800, AA off, 90 Hz physics and
+120 FPS, race ticks 302–7000 covered 13,399 present intervals each.
+The earlier trace had 12 local rider increments below 0.5 physics steps.
+The new trace stayed within 0.000016 of the expected 0.75. The longest
+present gap fell from 11.45 to 8.43 ms. Both averaged 120 FPS. Opponents,
+lines and the phase between the input and display clocks vary by run.
+
+Input requests averaged 16.67 ms apart in both rides. The time from the
+latest input request to a regular present averaged 4.79 and 11.46 ms
+respectively. This comparison does not identify which input row the
+displayed pose used or when it reached the screen. Check the phase
+dependence before drawing conclusions about control latency.
+
+Across the full retest all six riders agreed on time and camera in
+23,865 sampled frames after tick 300. The 200 updates that shared a
+clock slot with the preceding draw were followed by increments of
+0.749999–0.75 steps. Only the local respawn at tick 7078 produced
+increments outside 0.5–1 steps. No regular draw fell back to the live
+scene and no frame deadline was missed.
+
+Both rides repeated one local rider position near a possible rail exit
+on segment 57. The simulation advanced about two steps of distance in
+three steps across that transition. Xbox routine 0x46E10 can update
+velocity without advancing position on declined contact and can skip
+both on a miss. The [native implementation](../../../src/game/physics/control/mode4_frame.c)
+retains those branches. The trace does not identify the contact branch
+so the observation remains open.
+
 ## Green Station and the yellow question mark
 
 Riding into Green Station from above takes a different path from transport.

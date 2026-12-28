@@ -36,9 +36,11 @@ downloaded files against v0.3.4. Use a release tag when packaging.
 
 [Opponent recovery](knowledge/behavior/Course%20entry%20and%20rider%20timing.md#opponent-recovery)
 keeps the single-player chase view moving on Snow Jam at 90 Hz.
-Next check Metro City, opponent board detachment in live play and
-uncapped timing under PF1r. Preserve intentional
-camera cuts and Replay timing. Check any remaining fallback with the
+The [extra draw fix](knowledge/behavior/Course%20entry%20and%20rider%20timing.md#extra-draws-at-capped-frame-rates)
+covered the remaining short steps at 120 FPS and a live opponent board
+detachment. Next match input rows to displayed poses under PF1s and
+check the rail transition under T7f5k. Metro City and uncapped timing
+remain open under PF1r. Preserve intentional camera cuts and Replay timing. Check any remaining fallback with the
 [frame diagnostics](knowledge/presentation/Frame%20time%20analysis.md#frame-time-series-capture).
 Both boost types advanced evenly at 120 FPS. For T7f5h establish the
 affected course, pickup type and frame cap before another boost run.
