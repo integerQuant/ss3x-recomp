@@ -118,7 +118,11 @@ static int activation_status(struct production_module *m,int frame)
  if(e)return e;
  if(m->cancel_requested)return ECANCELED;
  if(loop->host_close&&atomic_load_explicit(loop->host_close,memory_order_acquire)){
-  if(frame&&!m->frame_error)m->frame_host_cancelled=1;
+  if(frame&&!m->frame_error){
+   m->frame_host_cancelled=1;
+   if(ssx3_frame_profile_enabled())ssx3_frame_profile_log("NATIVE_FRAME_CLOSE method=%s step=%llu\n",
+    m->gameplay.replay_draw_operation?"draw":"update",(unsigned long long)m->gameplay.schedule.committed);
+  }
   loop->host_cancelled=1;return ECANCELED;
  }
  return 0;

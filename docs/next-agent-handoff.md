@@ -36,16 +36,12 @@ downloaded files against v0.3.4. Use a release tag when packaging.
 
 [Opponent recovery](knowledge/behavior/Course%20entry%20and%20rider%20timing.md#opponent-recovery)
 keeps the single-player chase view moving on Snow Jam at 90 Hz.
-[Input timing](knowledge/presentation/Frame%20pacing.md#input-to-rider-pose)
-showed camera waits before every gap over 10 ms at 144 FPS on Snow Jam.
-Prioritize PF1u and preserve the declined contact at segment 57.
-[Gamepad sampling](knowledge/presentation/Frame%20pacing.md#gamepad-sampling)
-now targets 1 ms. In the latest 90 Hz Snow Jam rides the virtual pad
-supplied a fresh report for every measured step. At 144 FPS 273 frame
-gaps exceeded 10 ms after camera waits. Check clock alignment under PF1u
-and physical controllers under PF1v. The 120 FPS run exposed a
-[close during draw admission](knowledge/behavior/Cancellation%20and%20shutdown.md#gameplay-window-close).
-The next run exited cleanly through a different close path.
+[Chase camera pacing](knowledge/presentation/Frame%20pacing.md#chase-camera-between-updates)
+now uses completed rider motion across short gaps in the camera history.
+The [draw admission close](knowledge/behavior/Cancellation%20and%20shutdown.md#gameplay-window-close)
+passed at the original failure boundary. Next check [physical gamepads](knowledge/presentation/Frame%20pacing.md#gamepad-sampling)
+under PF1v, steep turns and timing across starts under PF1w. Preserve the
+declined contact at segment 57.
 Metro City and uncapped timing
 remain open under PF1r. Preserve intentional camera cuts and Replay timing. Check any remaining fallback with the
 [frame diagnostics](knowledge/presentation/Frame%20time%20analysis.md#frame-time-series-capture).

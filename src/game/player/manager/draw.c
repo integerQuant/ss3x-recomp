@@ -410,7 +410,7 @@ struct ssx3_player_presentation {
  struct ssx3_native_physics_stamp latest;
  float grid_alpha;
  uint64_t input_row,sample_ns;
- unsigned submitted,source,interval,event_state;
+ unsigned submitted,source,interval,event_state,chase_move;
  struct ssx3_game_texture *targets[6],*effects[3];
  struct ssx3_renderer *renderer;
  struct ssx3_player_shadow captures[6];
@@ -848,7 +848,16 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
  struct ssx3_game_view_presentation_time sample;
  int rejoining=s->physics_hz==90&&numerator>90&&s->live_step&&time.step>s->live_step&&time.step-s->live_step<=2;
  uint64_t sample_ns=s->uncapped||rejoining?time.elapsed_ns:rider_sample_time(last,&time,generation,epoch,s->physics_hz,numerator,denominator);
- e=ssx3_game_view_history_frame_rate(&s->cameras,sample_ns,source,s->physics_hz,time.step,
+ uint64_t view_ns=sample_ns;
+ int chase=0;
+ if(!regular&&!domain->playback&&s->physics_hz==90&&!s->live_step&&numerator>90&&denominator==1&&
+    ssx3_game_view_chases_rider(g->views->owned_views[0],roster[0])){
+  if(!s->uncapped)view_ns=ssx3_game_view_chase_time(&s->cameras,sample_ns,time.step,numerator);
+  e=ssx3_game_view_history_chase(&s->cameras,view_ns,time.step,&sample);
+  if(e&&e!=EAGAIN)return e;
+  chase=!e;
+ }
+ if(!chase)e=ssx3_game_view_history_frame_rate(&s->cameras,view_ns,source,s->physics_hz,time.step,
   s->live_step,s->live_camera_ns,&sample);
  if(e==EAGAIN)return defer_sample(g,source,s->cameras.count<2?deadline:0,wake,"camera",-1);
  if(e)return e;
@@ -892,6 +901,15 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
    e=ssx3_rider_pose_sample(&a->rider,&b->rider,sample.alpha,&entry->rider);
    if(e==EAGAIN)e=defer_sample(g,source,deadline,wake,"rider",i);
    if(e)goto fail;
+   if(!i&&chase){
+    if(fx->player!=(uintptr_t)p||fx->scene!=(uintptr_t)entry->owner||fx->cut!=entry->cut||
+       a->cut!=entry->cut||b->cut!=entry->cut||fx->board_override!=entry->rider.override){
+     e=defer_sample(g,source,deadline,wake,"chase_cut",i);goto fail;
+    }
+    e=ssx3_game_view_chase_move(&frame->cameras.camera[0],s->cameras.basis,a->rider.position,entry->rider.position);
+    if(e)goto fail;
+    frame->chase_move=1;
+   }
    e=ssx3_menu_scene_physics_sample_acquire(scene,&frame->previous,&frame->current,entry->cut,sample.alpha,&entry->pose);
    if(e==EAGAIN)e=defer_sample(g,source,0,wake,"pose_sample",i);
    if(e)goto fail;
@@ -907,7 +925,7 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
   if(e==EAGAIN)e=defer_sample(g,source,0,wake,"board",i);
   if(e)goto fail;
   if(ssx3_frame_profile_enabled()&&m->state==5){
-   const float *camera=sample.views.camera[0].position,*rider=entry->rider.position;
+   const float *camera=frame->cameras.camera[0].position,*rider=entry->rider.position;
    ssx3_frame_profile_log("NATIVE_RIDER_SAMPLE epoch=%llu physics=%u source=%u slot=%llu step=%llu alpha_ppm=%u index=%d rider=%.3f,%.3f,%.3f camera=%.3f,%.3f,%.3f\n",
     (unsigned long long)epoch,s->physics_hz,(unsigned)source,(unsigned long long)time.slot,(unsigned long long)sample.step,
     (unsigned)(sample.alpha*1000000.0f),i,rider[0],rider[1],rider[2],camera[0],camera[1],camera[2]);
@@ -1166,11 +1184,11 @@ int ssx3_player_presentation_draw_view(struct ssx3_player_presentation *frame,st
     wall==3?"INTRO":"COUNTDOWN",(unsigned long long)frame->input_row,(unsigned long long)g->scene_frame.update_serial,riders,reused);
   if(frame->interval){release_view_targets(frame);goto done;}
   if(ssx3_frame_profile_enabled()&&frame->current.rate==90&&!m->domain_timing.playback)
-   ssx3_frame_profile_log("NATIVE_POSE_DRAW monotonic_ns=%llu renderer=%llu cycle=%u owner=%llu epoch=%llu step=%llu next_step=%llu latest=%llu alpha_ppm=%u source=%u\n",
+   ssx3_frame_profile_log("NATIVE_POSE_DRAW monotonic_ns=%llu renderer=%llu cycle=%u owner=%llu epoch=%llu step=%llu next_step=%llu latest=%llu alpha_ppm=%u source=%u chase_move=%u\n",
     (unsigned long long)ssx3_frame_profile_clock(CLOCK_MONOTONIC),(unsigned long long)(uintptr_t)r,frame->cycle,
     (unsigned long long)frame->current.owner,(unsigned long long)frame->current.epoch,
     (unsigned long long)frame->previous.step,(unsigned long long)frame->current.step,(unsigned long long)frame->latest.step,
-    (unsigned)(frame->grid_alpha*1000000.0f),frame->source);
+    (unsigned)(frame->grid_alpha*1000000.0f),frame->source,frame->chase_move);
   struct ssx3_player_effect_history *last=g->schedule.effects;
   last->owner=frame->current.owner;last->epoch=frame->current.epoch;
   last->numerator=frame->numerator;last->denominator=frame->denominator;last->slot=frame->time.slot;last->sample_ns=frame->sample_ns;

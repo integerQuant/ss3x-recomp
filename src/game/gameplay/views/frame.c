@@ -234,6 +234,51 @@ int ssx3_game_view_history_sample(const struct ssx3_game_view_history *history,u
 {
  return history_sample(history,elapsed,0,90,out);
 }
+uint64_t ssx3_game_view_chase_time(const struct ssx3_game_view_history *history,uint64_t elapsed,
+ uint64_t completed,uint32_t rate)
+{
+ if(!history||history->count<2||history->count>3||rate<=90||completed<3)return elapsed;
+ const uint64_t second=1000000000;
+ uint64_t camera=history->elapsed[history->count-1];
+ uint64_t step=(uint64_t)((__uint128_t)camera*90/second);
+ if(step>completed||completed-step>2||((__uint128_t)step*second+89)/90!=camera)return elapsed;
+ uint64_t lead=second*(rate-90)/(180ULL*rate);
+ if(lead>second/2/rate)lead=second/2/rate;
+ __uint128_t limit=((__uint128_t)(step+3)*second-1)/90;
+ if(step==completed)limit=((__uint128_t)(completed+2)*second-1)/90;
+ if(limit<=elapsed||elapsed>UINT64_MAX-lead)return elapsed;
+ return elapsed+lead>limit?(uint64_t)limit:elapsed+lead;
+}
+int ssx3_game_view_history_chase(const struct ssx3_game_view_history *history,uint64_t elapsed,
+ uint64_t completed,struct ssx3_game_view_presentation_time *out)
+{
+ if(!history||!out||history->count>3)return EINVAL;
+ if(history->count<2)return EAGAIN;
+ unsigned last=history->count-1;
+ const struct ssx3_game_view_snapshot *views=&history->frames[last];
+ uint64_t camera=history->elapsed[last];
+ const uint64_t second=1000000000;
+ __uint128_t now=(__uint128_t)elapsed*90;
+ if(views->count!=1||views->controller[0]!=2||now<=2*second+(__uint128_t)camera*90+90)return EAGAIN;
+ __uint128_t time=now-2*second;
+ uint64_t step=(uint64_t)(time/second);
+ if(!step||step>=completed||completed-step>2||((__uint128_t)step*second+89)/90!=camera)return EAGAIN;
+ *out=(struct ssx3_game_view_presentation_time){.views=*views,.step=step,.source_ns=camera,
+  .alpha=(float)((double)(time%second)/(double)second)};
+ return 0;
+}
+int ssx3_game_view_chase_move(struct ssx3_native_game_camera *camera,const float basis[16],
+ const float origin[4],const float shown[4])
+{
+ if(!camera||!basis||!origin||!shown)return EINVAL;
+ struct ssx3_native_game_camera next=*camera;
+ for(unsigned i=0;i<3;i++){
+  next.position[i]=(float)(camera->position[i]+((double)shown[i]-origin[i]));
+  if(!isfinite(next.position[i]))return EDOM;
+ }
+ ssx3_native_game_camera_update_view(&next,basis);
+ *camera=next;return 0;
+}
 static int rejoin_frame(const struct ssx3_game_view_history *history,uint64_t elapsed,int source,
  uint64_t completed,uint64_t live,uint64_t camera_ns,struct ssx3_game_view_presentation_time *out)
 {

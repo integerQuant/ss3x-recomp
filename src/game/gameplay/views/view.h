@@ -69,6 +69,7 @@ int ssx3_game_view_reset_active(struct ssx3_game_view *,uint32_t,unsigned *);
 /*5E8F0 on the actual selected controller: preserve its algorithm nodes,
  * invoke each Player reset, then the outer embedded camera and Splash. */
 int ssx3_game_view_retarget(struct ssx3_game_view *,struct ssx3_player *,int reset,unsigned *);
+int ssx3_game_view_chases_rider(const struct ssx3_game_view *,const struct ssx3_player *);
 int ssx3_game_view_follows_other_rider(const struct ssx3_game_view *,const struct ssx3_player *);
 int ssx3_game_view_reset_player(struct ssx3_game_view *,const struct ssx3_player *,uint32_t tick);
 /*5B080's controller selection is distinct from Manual's algorithm selection. */

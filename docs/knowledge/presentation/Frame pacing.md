@@ -100,11 +100,64 @@ camera and effect snapshots on input updates. At 144 FPS all 133 gaps
 over 10 ms between queue presents followed an extra draw deferred for
 camera history. No gap exceeded 10 ms at 120 FPS.
 
-First investigate the phase of capture, physics and camera publication.
-Keep actual input cutoffs and Replay ordering. Check whether a more
-recent view can be composed from completed state without advancing the
-camera controller twice. Compare frame spacing and input p95 together.
-A shorter fixed delay alone would run out of history.
+## Chase camera between updates
+
+The game updates the chase camera on a 60 Hz input row. Each camera
+snapshot belongs to the last physics step completed at publication.
+A draw at 144 FPS sometimes needed a fraction of a step beyond
+the latest snapshot. The rider already had both poses, yet the draw
+waited for the next camera update. Even with three valid snapshots,
+that wait could span a render slot.
+
+The [view sampler](../../../src/game/gameplay/views/frame.c) now checks
+whether the newest camera belongs to the first pose in the requested
+pair. On an eligible draw, [rider presentation](../../../src/game/player/manager/draw.c)
+moves a private copy of that camera by the rider's displacement from
+that pose to the interpolated position. The copy keeps its orientation
+and projection. The original camera and its collision checks still
+update once per input row. The next published view resumes normal
+interpolation. No extra simulation or controller update runs.
+
+This applies only to a single local chase target at 90 Hz physics
+with one of the three normal chase selections. The draw must have a
+valid pose pair within the same cut, matching effects and at least two
+camera snapshots. Scripted views, blends, Replay, rejoining after a
+cut and missing or stale history keep their existing timing.
+
+### Presentation timing
+
+For capped rendering above 90 FPS, the renderer samples a slightly
+newer pose within that history. The clock already smooths render jitter
+by up to half a render interval. The additional time is half the
+difference between a physics step and a render interval, limited to
+half a render interval. At 144 FPS this allows 2.08 ms. The newest
+completed pose and the end of the camera's pose pair further bound
+the sample. The next deadline uses the original unshifted time.
+This keeps input cutoffs, simulation, Replay and render pacing
+independent of the pose adjustment. Uncapped rendering omits it.
+
+Snow Jam on Linux used 1280 × 800, AA off, 90 Hz physics and 144 FPS
+in headless Gamescope. Each ride used a virtual controller. The
+measurements cover ticks 301–2800. Clock alignment and the route
+varied across starts. The debugger held the second ride at draw entry
+only after the measurement window to check [window close](../behavior/Cancellation%20and%20shutdown.md#gameplay-window-close).
+
+| Measure | Before | Camera run 1 | Camera run 2 | Camera and timing |
+| --- | ---: | ---: | ---: | ---: |
+| Frames following a camera wait | 1,253 | 0 | 0 | 0 |
+| Intervals over 10 ms | 273 | 0 | 0 | 0 |
+| Frame interval p95, ms | 9.80 | 6.97 | 6.98 | 6.99 |
+| Longest interval, ms | 13.58 | 7.03 | 7.82 | 7.30 |
+| Input age at physics cutoff, mean ms | 0.47 | 0.46 | 0.44 | 0.40 |
+| Poll to first contributing present, mean ms | 16.64 | 17.06 | 20.05 | 15.63 |
+| Poll to first contributing present, p95 ms | 19.70 | 20.08 | 23.47 | 18.60 |
+
+The [input trace](Frame%20time%20analysis.md#matching-input-to-presentation)
+matched every measured step to a fresh virtual gamepad poll and an
+accepted Vulkan present. These times exclude physical device latency and
+scanout. Starts differed even with the same camera code, so one ride
+cannot establish a fixed latency improvement. The pose and fixed clock
+checks passed. Test camera clearance in tight terrain separately.
 
 ## Steam Deck Snow Jam
 

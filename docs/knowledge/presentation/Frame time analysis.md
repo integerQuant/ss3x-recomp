@@ -19,7 +19,11 @@ records. Check the rider index before attributing an award to the human.
 `remaining_bits` holds the updated duration as raw float bits. Cue and
 speech durations cover the synchronous requests, excluding later mixing.
 Check successive `NATIVE_RIDER_SAMPLE` steps and fractions within one
-epoch to distinguish uneven movement from a late present.
+epoch to distinguish uneven movement from a late present. The camera
+position is the view passed to rendering. On the matching
+`NATIVE_POSE_DRAW` marker, `chase_move=1` means the view moved with the
+[completed rider pose](Frame%20pacing.md#chase-camera-between-updates).
+A missing field in older logs means the feature was unavailable.
 
 `NATIVE_CAMERA_RECOVERY` identifies the recovering rider and the active
 and embedded chase targets. `keep=1` means their view history survives.
