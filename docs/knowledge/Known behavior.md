@@ -9,7 +9,7 @@ still requires investigation before removing its guard.
 
 - [Command bank timing and uncapped rider motion](presentation/Frame%20pacing.md#uncapped-gpu-gaps-and-input-timing)
 - [Draw scheduling and input latency](presentation/Frame%20pacing.md#scheduling-draws-before-presentation)
-- [Chase camera between updates](presentation/Frame%20pacing.md#chase-camera-between-updates)
+- [Chase camera between updates](presentation/Frame%20pacing.md#chase-camera-between-updates) and [the kick at landing](presentation/Frame%20pacing.md#camera-kick-at-landing)
 - [Gamepad sampling and short taps](presentation/Frame%20pacing.md#gamepad-sampling)
 - [Input timing and camera history](presentation/Frame%20pacing.md#input-to-rider-pose) and [Snow Jam contact](behavior/Course%20entry%20and%20rider%20timing.md#segment-57-contact)
 - [Opponent recovery and board detachment](behavior/Course%20entry%20and%20rider%20timing.md#opponent-recovery)

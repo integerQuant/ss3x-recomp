@@ -421,6 +421,21 @@ static int sampled_views(void)
      ssx3_game_view_history_chase(&chase,at,92,&sample)||sample.step!=90||
      sample.source_ns!=1000000000||fabsf(sample.alpha-0.5f)>1e-6f)return 0;
   const float origin[4]={80,10,-6,1},shown[4]={84,8,-5,1};
+  struct ssx3_menu_physics_pose air={.rider.position={80,10,-6,1}},
+   contact={.rider.position={128,-14,52,1},.anchor={.position={88,6,-4,1},.valid=1,.submode=5,.rotation_exit=1}},
+   ground={.rider.position={136,-16,48,1}};
+  float target[4];
+  ssx3_menu_physics_chase_position(&air,&air,&contact,0,origin,target);
+  if(memcmp(target,origin,sizeof target))return 0;
+  ssx3_menu_physics_chase_position(&air,&air,&contact,0.5f,(float[4]){104,-2,23,1},target);
+  if(memcmp(target,shown,sizeof target))return 0;
+  ssx3_menu_physics_chase_position(&air,&air,&contact,1,contact.rider.position,target);
+  if(memcmp(target,contact.anchor.position,sizeof target))return 0;
+  const float landed[4]={132,-15,50,1};
+  ssx3_menu_physics_chase_position(&air,&contact,&ground,0.5f,landed,target);
+  if(memcmp(target,(float[4]){92,5,-6,1},sizeof target))return 0;
+  ssx3_menu_physics_chase_position(&contact,&contact,&ground,0.5f,landed,target);
+  if(memcmp(target,landed,sizeof target))return 0;
   struct ssx3_native_game_camera moved=single.camera[0];
   moved.position[0]=16;moved.position[1]=-2;moved.position[2]=1;
   ssx3_native_game_camera_update_view(&moved,basis);

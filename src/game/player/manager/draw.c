@@ -915,7 +915,13 @@ int ssx3_player_presentation_acquire(struct ssx3_native_gameplay_state *g,uint32
        a->cut!=entry->cut||b->cut!=entry->cut||fx->board_override!=entry->rider.override){
      e=defer_sample(g,source,deadline,wake,"chase_cut",i);goto fail;
     }
-    e=ssx3_game_view_chase_move(&frame->cameras.camera[0],s->cameras.basis,base->rider.position,entry->rider.position);
+    float target[4];
+    ssx3_menu_physics_chase_position(base,a,b,sample.alpha,entry->rider.position,target);
+    e=ssx3_game_view_chase_move(&frame->cameras.camera[0],s->cameras.basis,base->rider.position,target);
+    if(!e&&ssx3_frame_profile_enabled()&&(b->anchor.rotation_exit||(base!=a&&a->anchor.rotation_exit)))
+     ssx3_frame_profile_log("NATIVE_CHASE_LANDING slot=%llu step=%llu base=%llu alpha_ppm=%u pivot=%.3f,%.3f,%.3f\n",
+      (unsigned long long)time.slot,(unsigned long long)sample.step,(unsigned long long)base_step,(unsigned)(sample.alpha*1000000.0f),
+      entry->rider.position[0]-target[0],entry->rider.position[1]-target[1],entry->rider.position[2]-target[2]);
     if(e)goto fail;
     frame->chase_move=1;
    }

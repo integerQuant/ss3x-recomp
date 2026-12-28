@@ -140,9 +140,9 @@ button-to-pixel time or a guaranteed gain across starts.
 
 No measured frame deferred for camera history. In the uncapped trace the
 camera offset from the rider changed by 77.59 world units in one frame at
-tick 1636 when the next camera update arrived. The rider moved 8.8 units.
-Check the original camera response and clearance around these transitions
-before changing the correction. The traces alone cannot establish clipping.
+tick 1636 when the next camera update arrived. The physics root moved
+8.8 units. The [landing trace](#camera-kick-at-landing) shows why that
+root alone was a poor reference for the visible rider.
 
 ## Gamepad sampling
 
@@ -241,6 +241,42 @@ draws at 120 FPS and 919 of 5,999 at 144 FPS. The
 camera and effect snapshots on input updates. At 144 FPS all 133 gaps
 over 10 ms between queue presents followed an extra draw deferred for
 camera history. No gap exceeded 10 ms at 120 FPS.
+
+## Camera kick at landing
+
+On Snow Jam at tick 1636 the camera moved 69.4 world units in a frame
+while the board moved 3.8. When a spin ends, the original
+[rotation code](../../../src/game/player/animation/pose.c) changes the
+rider's root position to account for the pivot around the hips. The
+bones already include that rotation. Between camera updates the port
+followed the root shift as if the rider had travelled that distance,
+then jumped back to the next published view.
+
+[Pose history](../../../src/game/player/physics/physics_history.c) marks
+a rotation exit after the bones were composed. The [chase target](../../../src/game/player/presentation/menu_physics_pose.c)
+uses the composed position, including contact translation, up to that
+exit. Further travel starts at the new root. If the camera predates both
+poses, the sampler also accounts for the completed interval. A camera
+published after contact already uses the new origin. The original physics,
+[landing blend](../behavior/Racing%20and%20Replay%20fixes.md#sideways-slide-at-touchdown)
+and camera collision response are unchanged.
+
+One uncapped Linux ride at 1080p with 2× SSAA and 90 Hz physics covered
+three landings. For each landing the table shows the frame with the largest
+change in camera offset from the board under the old calculation. Adding
+the recorded pivot displacement back to the sampled camera reconstructs
+the old position on the same draw. Distances are in world units per frame.
+
+| Landing | Old camera travel | New camera travel | Board travel | Old offset change | New offset change |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First | 60.53 | 8.88 | 8.01 | 53.07 | 15.55 |
+| Second | 63.63 | 9.87 | 7.20 | 63.66 | 4.08 |
+| Third | 28.81 | 16.23 | 9.34 | 20.14 | 6.99 |
+
+A separate midair update on segment 35 moved the camera 55.42 units
+while the board moved 5.87. The rider stayed in rotation throughout
+the update. The trace cannot establish whether the camera needed to
+clear scenery.
 
 ## Chase camera between updates
 

@@ -21,6 +21,17 @@ static int adjacent(const struct ssx3_menu_physics_pose *a,const struct ssx3_men
 {
  return consecutive(a,b)&&(!a->rider.valid||a->rider.override==b->rider.override);
 }
+void ssx3_menu_physics_chase_position(const struct ssx3_menu_physics_pose *base,const struct ssx3_menu_physics_pose *a,
+ const struct ssx3_menu_physics_pose *b,float alpha,const float shown[4],float out[4])
+{
+ for(unsigned i=0;i<3;i++){
+  double position=shown[i];
+  if(base!=a&&a->anchor.rotation_exit)position+=(double)a->anchor.position[i]-a->rider.position[i];
+  if(b->anchor.rotation_exit)position+=alpha*((double)b->anchor.position[i]-b->rider.position[i]);
+  out[i]=(float)position;
+ }
+ out[3]=shown[3];
+}
 static float hip_turn(const struct ssx3_menu_pose_snapshot *a,const struct ssx3_menu_pose_snapshot *b,unsigned index)
 {
  if(!index||index>a->count||index>b->count||!a->bones||!b->bones)return 0;

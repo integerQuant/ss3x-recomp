@@ -42,8 +42,10 @@ now uses completed rider motion across short gaps in the camera history.
 now uses the latest completed pose pair and combines eligible late draws.
 Read the corrected latency tables. Older reports matched the previous bank.
 Under PF1k and PF1z check storage ownership before preparing the main
-scene while earlier GPU work runs. Check the [uncapped camera correction](knowledge/presentation/Frame%20pacing.md#snow-jam-latency-comparison)
-against the original view when a new camera update arrives.
+scene while earlier GPU work runs. The [landing correction](knowledge/presentation/Frame%20pacing.md#camera-kick-at-landing)
+passed on Snow Jam. Next isolate the midair jump on segment 35 under PF1w.
+Compare the camera before and after collision and shake with the published
+view before changing clearance.
 The [draw admission close](knowledge/behavior/Cancellation%20and%20shutdown.md#gameplay-window-close)
 passed at the original failure boundary. Next check [physical gamepads](knowledge/presentation/Frame%20pacing.md#gamepad-sampling)
 under PF1v, steep turns and timing across starts under PF1w. Preserve the
