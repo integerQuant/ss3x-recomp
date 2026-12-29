@@ -35,6 +35,11 @@ done
 if [[ ${GITHUB_REF_TYPE:-} == tag ]]; then
   package+=(--release-tag "$GITHUB_REF_NAME")
 fi
+if [[ $platform == windows ]]; then
+  flock "$SSX3_NATIVE_VALIDATION_LOCK" python3 -B scripts/windows_msi.py \
+    --build "$SSX3_NATIVE_BUILD_DIR" --ffmpeg-archive "$archive" --output "$root/msi" "${package[@]}"
+  exit 0
+fi
 flock "$SSX3_NATIVE_VALIDATION_LOCK" python3 -B scripts/portable_setup.py \
   --platform "$platform" --build "$SSX3_NATIVE_BUILD_DIR" --output-dir "$root/out" \
   --ffmpeg-archive "$archive" "${package[@]}"

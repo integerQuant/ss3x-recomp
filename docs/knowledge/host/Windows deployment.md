@@ -2,8 +2,9 @@
 
 The target is a native x64 Windows desktop build with the same private USA
 media, save formats and Vulkan renderer as [Linux](Native%20installation.md).
-The full Windows title cross-links. The [private ZIP](#distribution) has passed
-offline checks under Wine. Native hardware qualification is open. The
+The full Windows title cross-links. The [private ZIP](#distribution) and
+[per-user MSI](Native%20installation.md#windows-installer) passed offline
+checks under Wine. Native hardware qualification is open. The
 [checklist](../Work%20checklist.md#windows-deployment) tracks delivery.
 
 ## Build and dependencies

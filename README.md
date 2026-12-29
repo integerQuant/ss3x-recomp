@@ -5,17 +5,30 @@ The port is incomplete. A full game session remains unverified.
 
 ## Play the Classic preview
 
-**Already installed?** Close the game, back up `userdata`, open the [v0.3.8 installer](https://github.com/integerQuant/ss3x-recomp/releases/tag/v0.3.8)
+### Windows x64
+
+Download the [v0.3.9 Windows MSI](https://github.com/integerQuant/ss3x-recomp/releases/download/v0.3.9/ss3x-recomp-Setup-Windows-x64.msi).
+Use your own USA retail Xbox ISO at Finish or on first launch. Allow about
+2.2 GiB free. For an existing portable game, skip import and choose
+**Update portable copy** from Start. See [Windows setup](docs/knowledge/host/Native%20installation.md#windows-installer)
+for the full steps.
+
+Microsoft Defender flagged the v0.3.8 Windows setup EXE during download.
+Leave that EXE blocked. The cause remains unresolved.
+
+### Arch Linux and SteamOS x64
+
+**Already installed?** Close the game, back up `userdata`, open the [v0.3.9 Linux installer](https://github.com/integerQuant/ss3x-recomp/releases/tag/v0.3.9)
 and choose **Update existing game**. Pick the folder containing `portable.txt`
 and confirm **Update**. Your game data, saves, settings, artwork and shortcuts
-stay in place. No ISO is needed for [updates](docs/release-notes.md#v038).
+stay in place. No ISO is needed for [updates](docs/release-notes.md#v039).
 
 Setup v0.3.5 and later can get new releases through **Check for updates**
-and **Update Setup**. If you have v0.3.4 or earlier, download v0.3.8 manually
+and **Update Setup**. If you have v0.3.4 or earlier, download v0.3.9 manually
 to get [installer updates](docs/knowledge/host/Native%20installation.md#update-setup).
 
-Download the [ss3x-recomp installer](https://github.com/integerQuant/ss3x-recomp/releases/latest)
-for Windows x64 or Arch Linux and SteamOS x64. For a new installation, supply your own USA retail
+Download the [ss3x-recomp Linux installer](https://github.com/integerQuant/ss3x-recomp/releases/latest).
+For a new installation, supply your own USA retail
 Xbox disc image (`.iso` or `.xiso`) and choose a writable location with
 about 2.2 GiB free. The unsigned installers include no game data or Remix art.
 
@@ -29,7 +42,7 @@ chmod +x ss3x-recomp-Setup-Linux-x64.run
 ./ss3x-recomp-Setup-Linux-x64.run
 ```
 
-After setup, run `ss3x-recomp.exe` on Windows or `ss3x-recomp` on Linux.
+After setup, run `ss3x-recomp`.
 Keep the folder together and back up `userdata` before moving it.
 See [portable setup](docs/knowledge/host/Native%20installation.md#portable-setup)
 for runtime requirements and offline installation.
