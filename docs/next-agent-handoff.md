@@ -25,12 +25,15 @@ covered both disciplines and a ten-rider profile round trip. Black Station
 had only FAQ folders. Check duplicate personal messages and later invitations
 with earned progress.
 
-## Portable setup
+## Windows Installer
 
-Check [Setup updates](knowledge/host/Native%20installation.md#update-setup)
-on native Windows and SteamOS. Linux wizard and Wine command-line checks
-used test installers stamped with an older version and compared the
-downloaded files against v0.3.4. Use a release tag when packaging.
+Qualify the [per-user MSI](knowledge/host/Native%20installation.md#windows-installer)
+on native Windows. Check the [Defender job](build.md#windows-msi), Finish
+and first-launch ISO selection, cancellation, repair, upgrade and removal
+under [WL2a](knowledge/Port%20backlog.md#windows-release). Keep the v0.3.8
+EXE detection open. No game launch or publication is authorized by this note.
+Linux [Setup updates](knowledge/host/Native%20installation.md#update-setup)
+still need a SteamOS check.
 
 ## Rendering performance
 
@@ -152,9 +155,9 @@ Public builds use Classic only. Keep Remix and its setup font private.
 Linux setup can request a non-Steam shortcut after successful installation.
 Check the actual SteamOS library entry and Gaming Mode launch under
 [L5](knowledge/Port%20backlog.md#release-preparation).
-The ISO-only wizard reached Play on Arch and under Wine. Next, check
+The portable wizard reached Play on Arch and under Wine. Next, check
 file selection, keyboard navigation and cancellation as a standard user
-on SteamOS Desktop Mode and native Windows. Verify
+on SteamOS Desktop Mode. Verify
 offline relocation, Play, settings and saves only with owner-authorized
 gameplay and disposable data. [In-place updates](knowledge/host/Native%20installation.md#update-an-existing-game)
 passed command-line checks on Linux and under Wine. Check folder selection

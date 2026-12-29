@@ -127,6 +127,7 @@ and [acceptance order](host/Windows%20deployment.md#acceptance-order).
 - [ ] WL1 — **Partial.** The [pinned cross build](../../dependencies.lock.json) links the full title with WASAPI and shared FFmpeg. Reproduce on native Windows, check worker stacks and scheduling, and qualify [lifecycle and monitoring](host/Windows%20deployment.md#resource-monitoring) on hardware under L1.
 - [ ] WL1a — **Deferred by owner.** Revisit the separate legacy multi-file startup after standard disc and package deployment. Preserve authentication, optional keys and signed directory ownership.
 - [ ] WL2 — **Partial.** The [preview and diagnostics ZIPs](host/Windows%20deployment.md#distribution) passed extracted checks under Wine. Review dependencies and source obligations. Check standard-user installation, upgrade, rollback and removal with disposable data under L2 and L3.
+- [ ] WL2a — Qualify WiX install, repair, MSI major upgrade, import cancellation, portable updates and uninstall on Windows. Check Defender on the packaged file and the unpacked runtime. Resolve the v0.3.8 detection separately before distribution.
 - [ ] WL3 — Establish the supported Windows, GPU driver, display, audio and controller combinations on real hardware. Record unresolved shared game failures separately under Q1–Q8.
 
 ## Whole-port qualification

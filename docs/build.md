@@ -46,8 +46,11 @@ pushes to `main`, version tags and manual runs. Each Ubuntu runner checks the
 Go wizard, verifies the downloaded dependencies against the lock file and
 builds the EA MAD decoder. Both builds use the same pinned
 Khronos headers. Linux uses its own loader and a build-only Vulkan declaration.
-Windows uses Clang and the UCRT64 cross toolchain. Both jobs check the
-embedded archive. Linux also runs setup with `--verify`. Download the
+Linux checks the embedded archive and runs setup with `--verify`.
+Windows uses Clang and the UCRT64 cross toolchain. The workflow transfers
+the Windows build inputs to a `windows-2025` runner for the
+[MSI build and Defender checks](#windows-msi). The intermediate artifact
+`windows-msi-inputs` expires after one day. Download the
 Classic installer and its `SHA256SUMS` from the workflow artifacts within
 seven days. The jobs need no media or artwork and never publish a release.
 Hardware qualification and title launches remain separate.
@@ -245,6 +248,46 @@ with the same DLLs and a private disc or package argument. It opens portable
 data, observes actual submissions and playback, closes and repeats. It does
 not start gameplay. Linux uses the same target with the patched Pulse backend.
 
+## Windows MSI
+
+Follow the [Windows build](#windows-title-and-private-zip) through the checker
+target. Set `WINDOWS_BUILD` to that build directory, `FFMPEG_ARCHIVE` to the
+pinned source archive and `SETUP_OUT` to an existing external directory.
+Install LLVM windres and prepare the Go module cache. On Linux, run
+
+```sh
+(cd packaging/setup && go mod download && go mod verify)
+flock "$SSX3_NATIVE_VALIDATION_LOCK" python3 -B scripts/windows_msi.py \
+  --build "$WINDOWS_BUILD" --ffmpeg-archive "$FFMPEG_ARCHIVE" --output "$SETUP_OUT/msi"
+```
+
+The [staging script](../scripts/windows_msi.py) verifies the Windows runtime
+dependencies, builds the setup manager, draws Classic artwork and generates
+the file inventory and WiX components. Pass `--release-tag vX.Y.Z` to stamp
+a release. Untagged builds use the current setup version.
+
+Copy the entire `msi` folder to the project working directory on a disposable
+Windows x64 runner with .NET 8 and PowerShell 7. Use fresh tool and output
+directories and an account with no previous installation or shortcuts.
+
+```powershell
+./packaging/windows/msi/Build.ps1 -Stage .\msi -Output .\out -Tools .\wix-tools
+./packaging/windows/msi/Verify.ps1 -Stage .\msi -Output .\out
+```
+
+[Build](../packaging/windows/msi/Build.ps1) verifies the pinned WiX 6.0.2
+and UI extension downloads, then writes the unsigned MSI and `SHA256SUMS`.
+[Verification](../packaging/windows/msi/Verify.ps1) requires a running
+Microsoft Defender service, a successful signature update and definitions
+no older than 48 hours. It performs [custom scans](https://learn.microsoft.com/en-us/defender-endpoint/command-line-arguments-microsoft-defender-antivirus)
+of the expanded runtime and the MSI. These scans include archives, ignore
+file exclusions and report detections without modifying the scanned files.
+Missing protection, a detection, a scan error or a file mismatch blocks
+the final Windows artifact. The job also checks silent installation,
+shortcuts, repair of a missing file and removal with a retained user file.
+It never launches the game. See [Windows Installer](knowledge/host/Native%20installation.md#windows-installer)
+for the separate media and upgrade checks.
+
 ## Portable setup previews
 
 Build on Arch x64 with Python 3.11+, Go 1.23+, GNU binutils, CMake and the
@@ -299,7 +342,9 @@ flock "$SSX3_NATIVE_VALIDATION_LOCK" python3 -B scripts/portable_setup.py \
 
 For release builds, pass `--release-tag vX.Y.Z` to stamp the installer
 and game receipt. Tag builds in CI pass the Git tag automatically.
-Keep the two platform filenames unchanged for [Setup updates](knowledge/host/Native%20installation.md#update-setup).
+Preserve the portable filenames for [Setup updates](knowledge/host/Native%20installation.md#update-setup).
+The Windows EXE in these preview instructions is for private builds only.
+Public Windows CI builds the [MSI](#windows-msi).
 
 From [packaging/setup](../packaging/setup/main.go), run `go test ./...`,
 `go vet ./...` and `GOOS=windows GOARCH=amd64 go vet ./...`. Check installer

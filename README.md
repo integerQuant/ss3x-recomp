@@ -5,7 +5,14 @@ The port is incomplete. A full game session remains unverified.
 
 ## Play the Classic preview
 
-**Already installed?** Close the game, back up `userdata`, open the [v0.3.8 installer](https://github.com/integerQuant/ss3x-recomp/releases/tag/v0.3.8)
+**Windows x64** — Microsoft Defender reported a severe Trojan detection while
+downloading the v0.3.8 Windows setup EXE. Leave it blocked. The cause is
+unresolved. The [Windows MSI](docs/knowledge/host/Native%20installation.md#windows-installer)
+is under development and has not been released.
+
+### Arch Linux and SteamOS x64
+
+**Already installed?** Close the game, back up `userdata`, open the [v0.3.8 Linux installer](https://github.com/integerQuant/ss3x-recomp/releases/tag/v0.3.8)
 and choose **Update existing game**. Pick the folder containing `portable.txt`
 and confirm **Update**. Your game data, saves, settings, artwork and shortcuts
 stay in place. No ISO is needed for [updates](docs/release-notes.md#v038).
@@ -14,8 +21,8 @@ Setup v0.3.5 and later can get new releases through **Check for updates**
 and **Update Setup**. If you have v0.3.4 or earlier, download v0.3.8 manually
 to get [installer updates](docs/knowledge/host/Native%20installation.md#update-setup).
 
-Download the [ss3x-recomp installer](https://github.com/integerQuant/ss3x-recomp/releases/latest)
-for Windows x64 or Arch Linux and SteamOS x64. For a new installation, supply your own USA retail
+Download the [ss3x-recomp Linux installer](https://github.com/integerQuant/ss3x-recomp/releases/latest).
+For a new installation, supply your own USA retail
 Xbox disc image (`.iso` or `.xiso`) and choose a writable location with
 about 2.2 GiB free. The unsigned installers include no game data or Remix art.
 
@@ -29,7 +36,7 @@ chmod +x ss3x-recomp-Setup-Linux-x64.run
 ./ss3x-recomp-Setup-Linux-x64.run
 ```
 
-After setup, run `ss3x-recomp.exe` on Windows or `ss3x-recomp` on Linux.
+After setup, run `ss3x-recomp`.
 Keep the folder together and back up `userdata` before moving it.
 See [portable setup](docs/knowledge/host/Native%20installation.md#portable-setup)
 for runtime requirements and offline installation.

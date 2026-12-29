@@ -2,6 +2,14 @@
 
 [Known behavior](../Known%20behavior.md)
 
+## Windows setup downloads
+
+The previous public Windows setup bundled a ZIP in a standalone EXE.
+The [Windows Installer](../host/Native%20installation.md#windows-installer)
+now owns the runtime and shortcuts. The [CI checks](../../build.md#windows-msi)
+cover the expanded files and the finished package. The packaging change
+does not establish the cause of the earlier Defender alert.
+
 ## Windows frame time
 
 The [numeric code](../../../src/game/services/numeric/renderer_numeric.c)

@@ -1,0 +1,50 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package Name="SS3X-Recomp" Manufacturer="SS3X-Recomp" Version="$(var.Version)"
+           UpgradeCode="EC367BD7-ED34-4A17-8D4F-066860B70093" Scope="perUser"
+           InstallerVersion="500" Compressed="yes" Language="1033">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of SS3X-Recomp is installed."
+                  AllowSameVersionUpgrades="yes" Schedule="afterInstallInitialize" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="mszip" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/integerQuant/ss3x-recomp" />
+    <Property Id="ARPURLUPDATEINFO" Value="https://github.com/integerQuant/ss3x-recomp/releases/latest" />
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="INSTALLFOLDER" Name="ss3x-recomp" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="StartFolder" Name="SS3X-Recomp">
+        <Component Id="StartLinks" Guid="06A230A5-2EDE-4B96-A551-F6B2DA38C814">
+          <Shortcut Id="Play" Name="SS3X-Recomp" Target="[#Manager]" Arguments="--play" WorkingDirectory="INSTALLFOLDER" />
+          <Shortcut Id="Portable" Name="Create portable copy" Target="[#Manager]" Arguments="--portable" WorkingDirectory="INSTALLFOLDER" />
+          <Shortcut Id="Update" Name="Update portable copy" Target="[#Manager]" Arguments="--update" WorkingDirectory="INSTALLFOLDER" />
+          <RemoveFolder Id="RemoveStartFolder" On="uninstall" />
+          <RegistryValue Root="HKCU" Key="Software\SS3X-Recomp\Setup" Name="StartLinks" Type="integer" Value="1" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="DesktopFolder">
+      <Component Id="DesktopLink" Guid="B7D63C41-A78A-4A9B-94DE-0ADB384B20EA">
+        <Shortcut Id="DesktopPlay" Name="SS3X-Recomp" Target="[#Manager]" Arguments="--play" WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU" Key="Software\SS3X-Recomp\Setup" Name="DesktopLink" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+    <Feature Id="Game" Title="SS3X-Recomp" Level="1" AllowAbsent="no" Display="expand"
+             Description="Install the game for this user. Import your USA Xbox ISO after setup or on first launch. Portable copy tools are available from Start.">
+      <ComponentGroupRef Id="Runtime" />
+      <ComponentRef Id="StartLinks" />
+      <Feature Id="Desktop" Title="Desktop shortcut" Level="2" Description="Also add a shortcut to this user's desktop.">
+        <ComponentRef Id="DesktopLink" />
+      </Feature>
+    </Feature>
+    <ui:WixUI Id="WixUI_FeatureTree" />
+    <WixVariable Id="WixUILicenseRtf" Value="license.rtf" />
+    <WixVariable Id="WixUIDialogBmp" Value="dialog.bmp" />
+    <WixVariable Id="WixUIBannerBmp" Value="banner.bmp" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Import my Xbox ISO for this PC" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <CustomAction Id="ImportISO" FileRef="Manager" ExeCommand="--setup" Execute="immediate" Return="asyncNoWait" />
+    <UI>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="ImportISO"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed AND NOT WIX_UPGRADE_DETECTED" Order="1" />
+    </UI>
+  </Package>
+</Wix>
