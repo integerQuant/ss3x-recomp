@@ -1,5 +1,22 @@
 # Patch notes
 
+## v0.3.9
+
+### Windows setup
+
+- Windows x64 now uses a per-user MSI. It adds a Start menu folder, an optional desktop shortcut, repair and uninstall. The game and its save formats are unchanged.
+- **New installation** — Run `ss3x-recomp-Setup-Windows-x64.msi`. Import your USA retail Xbox ISO at Finish or open **SS3X-Recomp** later from Start. Allow about 2.2 GiB of free space.
+- **Existing portable installation** — Close the game and back up `userdata`. Download the MSI manually. The earlier Windows updater expects an EXE. Clear **Import my Xbox ISO for this PC** at Finish, then choose **Update portable copy** from Start and select the folder containing `portable.txt`. Your data, saves, settings and artwork stay in place.
+- **Portable installation on a new drive** — Choose **Create portable copy** from Start and select your ISO and a destination. The copy works independently after MSI removal.
+
+### Security and testing
+
+Microsoft Defender flagged the v0.3.8 Windows setup EXE during download. Leave it blocked. The cause remains unresolved. The Windows build now requires Defender scans of the unpacked runtime and the finished MSI, plus silent installation, repair and removal checks. Both Classic installers are unsigned. Interactive Windows setup and gameplay remain unverified for this release.
+
+### Linux and SteamOS
+
+The Linux installer and update process are unchanged. Existing v0.3.8 Linux players can skip this release.
+
 ## v0.3.8
 
 ### Conquer the Mountain

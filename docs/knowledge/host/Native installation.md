@@ -4,7 +4,7 @@ A new installation requires a USA retail Xbox ISO. Updates reuse the installed d
 
 ## Windows Installer
 
-**Unreleased.** Microsoft Defender reported a severe Trojan detection during a
+Microsoft Defender reported a severe Trojan detection during a
 download of the v0.3.8 Windows setup EXE. Leave the file blocked. The cause
 is still under investigation. The new [WiX package](../../../packaging/windows/msi/Package.wxs)
 is unsigned and awaits [native Windows qualification](../Port%20backlog.md#windows-release).
@@ -32,12 +32,12 @@ folder containing `portable.txt`. This reuses its game data and preserves
 Silent installation, upgrade from an older test MSI, repair, removal and
 both ISO import paths passed under Wine. The portable update retained
 the imported package and settings. [CI](../../build.md#windows-msi) checks
-the installer without media. Interactive import and cancellation, Defender
-results and native Windows lifecycle checks remain open.
+the installer without media, including Defender scans and silent maintenance
+on Windows. Interactive import, cancellation and hardware checks remain open.
 
 ## Portable setup
 
-The [v0.3.8 installers](https://github.com/integerQuant/ss3x-recomp/releases/tag/v0.3.8)
+The [v0.3.9 installers](https://github.com/integerQuant/ss3x-recomp/releases/tag/v0.3.9)
 are unsigned Classic builds. They contain no game package, Remix art or
 remastered font. Keep [custom builds](../../build.md#portable-setup-previews)
 with private artwork local. Check your download against `SHA256SUMS` with
