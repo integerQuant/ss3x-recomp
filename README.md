@@ -13,6 +13,9 @@ Use your own USA retail Xbox ISO at Finish or on first launch. Allow about
 **Update portable copy** from Start. See [Windows setup](docs/knowledge/host/Native%20installation.md#windows-installer)
 for the full steps.
 
+The v0.3.10 installer requires manual updates. In newer builds, choose
+**SS3X-Recomp → Check for updates** from Start to get a verified MSI.
+
 Microsoft Defender flagged the v0.3.8 Windows setup EXE during download.
 Leave that EXE blocked. The cause remains unresolved.
 

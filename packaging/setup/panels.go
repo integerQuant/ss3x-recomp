@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/draw"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -195,6 +196,9 @@ func (c *canvas) button(s *setup, b button, active bool) {
 	case next:
 		if s.page == setupUpdate {
 			label = "Update Setup"
+			if runtime.GOOS == "windows" {
+				label = "Open MSI"
+			}
 		}
 	case retrySteam:
 		label = "Retry Steam"
@@ -276,8 +280,13 @@ func (c *canvas) paint(s *setup) {
 				if s.bundle.remix {
 					note = "Classic opens separately. Your Remix installer stays."
 				}
+				detail := "To update your game, choose Update existing game."
+				if runtime.GOOS == "windows" {
+					note = "Download and open the verified Windows MSI."
+					detail = "Use Update portable copy in Start for portable installs."
+				}
 				c.text(400, 400, 16, navy, note)
-				c.text(400, 428, 16, muted, "To update your game, choose Update existing game.")
+				c.text(400, 428, 16, muted, detail)
 			}
 		}
 	case folder:

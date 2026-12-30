@@ -29,8 +29,9 @@ def digest(path):
 
 
 def inspect_binary(path):
-    pe = subprocess.check_output(['objdump', '-p', '-h', path], text=True, env={**os.environ, 'LC_ALL': 'C'})
-    if 'file format pei-x86-64' not in pe or re.search(r'\s\.z?debug', pe):
+    tool, expected = ('llvm-objdump', 'coff-x86-64') if os.name == 'nt' else ('objdump', 'pei-x86-64')
+    pe = subprocess.check_output([tool, '-p', '-h', path], text=True, env={**os.environ, 'LC_ALL': 'C'})
+    if f'file format {expected}' not in pe or re.search(r'\s\.z?debug', pe):
         raise ValueError(f'Expected stripped Windows x64 binary: {path.name}')
     imports = set(re.findall(r'dll name:\s+(\S+)', pe.lower()))
     if not imports:

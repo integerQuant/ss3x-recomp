@@ -83,6 +83,16 @@ jobs:
       - name: Build per-user WiX installer
         run: |
           ./packaging/windows/msi/Build.ps1 -Stage "$env:RUNNER_TEMP/msi" -Output "$env:RUNNER_TEMP/out" -Tools "$env:RUNNER_TEMP/wix-tools"
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - name: Verify Windows update handling against the built MSI
+        working-directory: packaging/setup
+        run: |
+          $env:SS3X_TEST_MSI = "$env:RUNNER_TEMP/out/ss3x-recomp-Setup-Windows-x64.msi"
+          $version = (Get-Content -Raw "$env:RUNNER_TEMP/msi/version.txt").Trim()
+          go test -ldflags "-X main.release=$version" -count=1 -run 'TestWindows|TestStableSetup' ./...
       - name: Scan with Microsoft Defender and check install, repair and removal
         run: |
           ./packaging/windows/msi/Verify.ps1 -Stage "$env:RUNNER_TEMP/msi" -Output "$env:RUNNER_TEMP/out"

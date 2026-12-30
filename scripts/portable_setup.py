@@ -91,6 +91,14 @@ def linux_files(build, cache, ffmpeg, crypto, archive, stage):
     return files
 
 
+def windows_resources(builder):
+    shutil.copyfile(SETUP / 'app.manifest', builder / 'app.manifest')
+    shutil.copyfile(ROOT / 'packaging/windows/ss3x.ico', builder / 'ss3x.ico')
+    (builder / 'manifest.rc').write_text('1 24 "app.manifest"\n1 ICON "ss3x.ico"\n')
+    subprocess.run(['llvm-windres', '-i', 'manifest.rc', '-o', 'app_windows_amd64.syso',
+                    '-O', 'coff', '--target=pe-x86-64'], cwd=builder, check=True)
+
+
 def windows_files(build, archive, stage):
     preview = stage / 'preview.zip'
     windows_package.package(build, preview, archive)
@@ -155,10 +163,7 @@ def package(args):
                 shutil.copyfile(path, builder / path.name)
         if windows:
             flags += ' -H=windowsgui'
-            shutil.copyfile(SETUP / 'app.manifest', builder / 'app.manifest')
-            (builder / 'manifest.rc').write_text('1 24 "app.manifest"\n')
-            subprocess.run(['llvm-windres', '-i', 'manifest.rc', '-o', 'app_windows_amd64.syso',
-                            '-O', 'coff', '--target=pe-x86-64'], cwd=builder, check=True)
+            windows_resources(builder)
         binary = stage / name
         subprocess.run(['go', 'build', '-mod=readonly', '-trimpath', '-buildvcs=false', '-ldflags', flags,
                         '-o', binary, '.'], cwd=builder, check=True, env=go_env)

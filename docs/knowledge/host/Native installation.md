@@ -21,7 +21,16 @@ Cancelling the import leaves setup installed. Open the shortcut to try again.
 Close the game before maintenance. Run a newer MSI to upgrade, or use
 Windows Installer to repair or uninstall. Imported data, optional artwork
 and the saves, replays and settings under `%LOCALAPPDATA%\SSX3` stay on disk.
-Download MSI updates manually. The earlier Windows setup updater expects an EXE.
+In builds with **Check for updates**, open that shortcut in the SS3X-Recomp
+Start menu folder. Setup displays both versions and the download size.
+Confirm to download the MSI and open Windows Installer. You can cancel
+before installation. The game does not check for updates at launch.
+
+Setup keeps verified installers in `%LOCALAPPDATA%\SS3X-Recomp Updates`.
+It rechecks the file before reuse. If a cached file has changed, move it
+aside and retry. For v0.3.10 or older, download a newer MSI manually.
+The Windows portable wizard's **Open MSI** button leaves the original
+wizard in place.
 
 For a standalone folder, use **Create portable copy** in the Start menu
 and select the ISO and parent folder. To keep an existing portable install,
@@ -33,7 +42,10 @@ Silent installation, upgrade from an older test MSI, repair, removal and
 both ISO import paths passed under Wine. The portable update retained
 the imported package and settings. [CI](../../build.md#windows-msi) checks
 the installer without media, including Defender scans and silent maintenance
-on Windows. Interactive import, cancellation and hardware checks remain open.
+on Windows. The updated MSI also passed a silent upgrade from v0.3.9 under Wine
+with the desktop shortcut both enabled and disabled. Repair restored a
+missing file and removal preserved sample data, saves and mods.
+Interactive import, cancellation and native hardware checks remain open.
 
 ## Portable setup
 
@@ -50,7 +62,7 @@ with private artwork local. Check your download against `SHA256SUMS` with
 
 ### Update Setup
 
-In builds with **Check for updates**, keep Setup in a writable folder.
+On Linux, keep Setup in a writable folder.
 Use that button on the welcome screen to see the latest stable Classic
 release for your platform. Confirm **Update Setup** to download it.
 The wizard replaces itself and reopens. Select **Update existing game**
@@ -71,14 +83,13 @@ over HTTPS. It accepts only a newer stable `vX.Y.Z` tag and the exact
 platform asset. The download must match the length and SHA-256 digest
 in GitHub's [release metadata](https://docs.github.com/en/rest/releases/assets).
 Only GitHub's release asset host can receive a download redirect.
-Setup checks the archive before replacement. These checks rely on GitHub
+Linux checks the archive before replacement. The [Windows updater](../../../packaging/setup/msi_windows.go)
+also checks the MSI product name, upgrade code and product version.
+These checks rely on GitHub
 and the repository's release permissions. There is no independent publisher
 signature.
 
-On Linux, Setup renames the verified file into place. If Windows locks the
-running image, Setup moves the old file aside and restores it on failure.
-If deletion stays blocked, a copy with an `.old-` suffix can remain beside
-the installer.
+On Linux, Setup renames the verified file into place.
 
 ### Update an existing game
 

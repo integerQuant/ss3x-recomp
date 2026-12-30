@@ -1,0 +1,11 @@
+<WixLocalization xmlns="http://wixtoolset.org/schemas/v4/wxl" Culture="en-US">
+  <String Id="WelcomeDlgTitle" Value="{\WixUI_Font_Bigger}Install [ProductName] [ProductVersion]" />
+  <String Id="WelcomeDlgDescription" Value="Setup installs the game and update tools for your Windows account. Close the game before upgrading. New players need a USA retail Xbox disc image and 2.2 GiB of free space." />
+  <String Id="CustomizeDlgTitle" Value="{\WixUI_Font_Title}Shortcuts" />
+  <String Id="CustomizeDlgDescription" Value="The game and setup tools will appear in your Start menu." />
+  <String Id="CustomizeDlgText" Value="To add a desktop shortcut, select the icon beside Desktop shortcut and choose the local hard drive option." />
+  <String Id="MaintenanceWelcomeDlgTitle" Value="{\WixUI_Font_Bigger}Manage [ProductName] [ProductVersion]" />
+  <String Id="MaintenanceWelcomeDlgDescription" Value="Change shortcuts, repair the installation or remove the game. Your imported game data, saves, settings and portable copies stay on this PC." />
+  <String Id="ExitDialogTitle" Value="{\WixUI_Font_Bigger}[ProductName] setup complete" />
+  <String Id="ExitDialogDescription" Value="Choose Finish to close setup." />
+</WixLocalization>
