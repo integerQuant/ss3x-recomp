@@ -37,6 +37,12 @@ still need a SteamOS check.
 
 ## Rendering performance
 
+[Windows HUD flicker](knowledge/presentation/Frame%20pacing.md#missing-hud-on-windows)
+reproduced on Snow Jam. The focused offscreen redraw and SSAA checks passed
+after the command buffer fix. Check the HUD and color on consecutive frames
+when another run is authorized. The broader renderer check hit a separate
+BC2 color difference of three against a tolerance of two before the fix.
+
 [Opponent recovery](knowledge/behavior/Course%20entry%20and%20rider%20timing.md#opponent-recovery)
 keeps the single-player chase view moving on Snow Jam at 90 Hz.
 [Chase camera pacing](knowledge/presentation/Frame%20pacing.md#chase-camera-between-updates)

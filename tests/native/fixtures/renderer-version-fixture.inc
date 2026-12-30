@@ -300,7 +300,9 @@ static void check_shadow_passes(struct ssx3_vk_context *context,ssx3_gpu_gl_surf
  struct ssx3_vk_runtime_draw_request sample=*plain;
  sample.vertex_layout=SSX3_VK_VERTEX_BLIT;sample.fragment_kind=SSX3_VK_FRAGMENT_TEXTURE_OPAQUE;
  sample.vertices=quad;sample.vertex_count=4;sample.topology=VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
- const struct ssx3_vk_runtime_draw_request *scene[]={query,&sample};
+ struct ssx3_vk_runtime_draw_request left=sample,right=sample;
+ left.scissor_width=2;right.scissor_x=2;right.scissor_width=2;
+ const struct ssx3_vk_runtime_draw_request *scene[]={query,&sample},*late[]={&right};
  struct ssx3_native_texture *inputs[2][3]={{NULL},{textures[0]}};
  struct ssx3_native_batch_visibility results[2]={0};
  for(unsigned run=0;run<3;run++){
@@ -308,6 +310,7 @@ static void check_shadow_passes(struct ssx3_vk_context *context,ssx3_gpu_gl_surf
    assert(!ssx3_native_surface_retain(targets[i]));passes[i].surface=targets[i];
    passes[i].rgba[1]=(uint8_t)(77+run+i);
   }
+  scene[1]=run?&left:&sample;
   uint64_t before=context->submitted;
   struct ssx3_native_image_call draw={.operation=SSX3_IMAGE_BATCH_DRAW,.color_surface=front,.depth_surface=zs,
    .batch_count=2,.batch_requests=scene,.batch_visibility=results,.batch_textures=inputs,
@@ -330,7 +333,7 @@ static void check_shadow_passes(struct ssx3_vk_context *context,ssx3_gpu_gl_surf
    assert(context->completed==before+1);
   }else{
    struct ssx3_native_image_call next={.operation=SSX3_IMAGE_BATCH_DRAW,.color_surface=front,.depth_surface=zs,
-    .batch_count=1,.batch_requests=scene+1,.draw_texture=textures[0],.previous=&previous};
+    .batch_count=1,.batch_requests=late,.draw_texture=textures[0],.previous=&previous};
    assert(!ssx3_gpu_gl_surface_native_image(surface,NULL,&next));
    assert(next.recorded_tail&&!next.batch_active&&!next.batch_pending&&context->completed==before+2);
   }

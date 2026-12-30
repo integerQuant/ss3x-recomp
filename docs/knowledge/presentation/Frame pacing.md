@@ -678,10 +678,23 @@ and issues barriers before executing that recording. Query-bearing late
 draws, multisampled targets and insufficient storage keep the ordered
 path. Queue access stays on Main. No extra frame is queued.
 
+### Missing HUD on Windows
+
+Starting a primary command buffer used to [reset the shared pool](https://docs.vulkan.org/refpages/latest/refpages/source/vkResetCommandPool.html).
+This erased the secondary recording before the primary executed it.
+In a Windows Snow Jam capture with a 180 FPS cap and SSAA 2×, the race timer
+was missing on all 176 frames with a separately recorded batch and
+visible on all 375 frames without one. Both regular and extra frames
+were affected. The [device](../../../src/runtime/vulkan/device.c) now
+[resets only the primary command buffer](https://docs.vulkan.org/refpages/latest/refpages/source/vkResetCommandBuffer.html)
+on begin and discard. The secondary recording survives until execution.
+
 The [offscreen check](../../../tests/native/fixtures/renderer-version-fixture.inc)
 groups three shadow targets with a scene, checks one submission and the
-visibility count, then reuses a shadow in later draws. It checks the
-sampled colors, release counts and command buffer reuse.
+visibility count, then reuses a shadow in later draws. The early draw
+covers the left half and only the late draw supplies the expected green
+pixels on the right. The pixel check failed before the change and passed
+after it, including reuse. Live verification of the fix remains open.
 
 The [input owner](../../../src/game/input/main_input_session.c) also
 checks for pending captures after every 128 draws prepared and at the

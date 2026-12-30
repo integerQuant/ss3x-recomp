@@ -580,8 +580,8 @@ enum ssx3_vk_status ssx3_vk_command_begin(struct ssx3_vk_context *c){
  enum ssx3_vk_status s=usable(c);if(s)return s;
  if(c->submission_in_use||c->command_state!=SSX3_VK_IDLE)return refuse(c,SSX3_VK_BUSY,"command-begin","Required IDLE and no unretired submission");
  if(!c->command_pool||!c->command||!c->fence)return refuse(c,SSX3_VK_NOT_READY,"command-begin","Required complete command-pool/buffer/fence lifecycle");
- accepted(c);VkResult r=vkResetCommandPool(c->device,c->command_pool,0);
- if(r!=VK_SUCCESS){c->command_state=SSX3_VK_POISONED;return ssx3_vk_native_error(c,r,"vkResetCommandPool/begin",NULL);}
+ accepted(c);VkResult r=vkResetCommandBuffer(c->command,0);
+ if(r!=VK_SUCCESS){c->command_state=SSX3_VK_POISONED;return ssx3_vk_native_error(c,r,"vkResetCommandBuffer/begin",NULL);}
  VkCommandBufferBeginInfo info={.sType=VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,.flags=VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
  r=vkBeginCommandBuffer(c->command,&info);
  if(r!=VK_SUCCESS){c->command_state=SSX3_VK_EXECUTABLE;return ssx3_vk_native_error(c,r,"vkBeginCommandBuffer",NULL);}
@@ -754,8 +754,8 @@ enum ssx3_vk_status ssx3_vk_command_discard(struct ssx3_vk_context *c){
  if(c->device_lost)return SSX3_VK_DEVICE_LOST;
  if(c->submission_in_use||c->command_state==SSX3_VK_PENDING||c->command_state==SSX3_VK_POISONED)return refuse(c,SSX3_VK_BUSY,"command-discard","Pending/uncertain native work cannot be discarded");
  if(c->command_state==SSX3_VK_IDLE)return SSX3_VK_OK;
- VkResult r=vkResetCommandPool(c->device,c->command_pool,0);
- if(r!=VK_SUCCESS){c->command_state=SSX3_VK_POISONED;return ssx3_vk_native_error(c,r,"vkResetCommandPool/discard",NULL);}
+ VkResult r=vkResetCommandBuffer(c->command,0);
+ if(r!=VK_SUCCESS){c->command_state=SSX3_VK_POISONED;return ssx3_vk_native_error(c,r,"vkResetCommandBuffer/discard",NULL);}
  c->command_state=SSX3_VK_IDLE;return SSX3_VK_OK;
 }
 enum ssx3_vk_status ssx3_vk_retire_for_cleanup(struct ssx3_vk_context *c){
