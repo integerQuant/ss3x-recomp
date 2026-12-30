@@ -678,6 +678,21 @@ and issues barriers before executing that recording. Query-bearing late
 draws, multisampled targets and insufficient storage keep the ordered
 path. Queue access stays on Main. No extra frame is queued.
 
+### Windows profiler overhead
+
+With frame tracing enabled, the [Windows trace writer](../../../src/platform/common/frame_profile.h)
+used a 1,024-byte buffer. Snow Jam graphics records took 1,062–1,093 bytes,
+so each frame fell back to a synchronous write on the calling thread.
+A 2,048-byte buffer keeps these records on the background writer. Larger
+records still have a full-length fallback.
+
+Replaying the same 1,087-byte record in two trials per size produced
+byte-identical output. Mean caller time fell from 2.67–2.72 ms to under
+0.005 ms. In two Windows Snow Jam runs the time from the graphics counter
+stamp to the end of the draw averaged 2.76 ms before and 0.015 ms after.
+The runs used different frame limits and presentation modes. The isolated
+writer test measures the logging change directly.
+
 ### Missing HUD on Windows
 
 Starting a primary command buffer used to [reset the shared pool](https://docs.vulkan.org/refpages/latest/refpages/source/vkResetCommandPool.html).
@@ -694,7 +709,7 @@ groups three shadow targets with a scene, checks one submission and the
 visibility count, then reuses a shadow in later draws. The early draw
 covers the left half and only the late draw supplies the expected green
 pixels on the right. The pixel check failed before the change and passed
-after it, including reuse. Live verification of the fix remains open.
+after it, including reuse. Snow Jam ran after the fix. A consecutive-frame HUD check remains open.
 
 The [input owner](../../../src/game/input/main_input_session.c) also
 checks for pending captures after every 128 draws prepared and at the

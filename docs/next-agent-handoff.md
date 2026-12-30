@@ -39,7 +39,9 @@ still need a SteamOS check.
 
 [Windows HUD flicker](knowledge/presentation/Frame%20pacing.md#missing-hud-on-windows)
 reproduced on Snow Jam. The focused offscreen redraw and SSAA checks passed
-after the command buffer fix. Check the HUD and color on consecutive frames
+after the command buffer fix. Windows Snow Jam also ran with the
+[profiler correction](knowledge/presentation/Frame%20pacing.md#windows-profiler-overhead).
+Check the HUD and color on consecutive frames
 when another run is authorized. The broader renderer check hit a separate
 BC2 color difference of three against a tolerance of two before the fix.
 

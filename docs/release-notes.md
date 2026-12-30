@@ -1,5 +1,17 @@
 # Patch notes
 
+## v0.3.10
+
+### HUD and Windows profiling
+
+- Fixed a Vulkan command buffer reset that could make the race timer and other HUD elements flicker or disappear. The fix preserves draws recorded earlier in the same frame.
+- Fixed a Windows profiling slowdown. Large graphics records now use the background writer without forcing a synchronous write on every frame. This affects runs with frame tracing enabled.
+- Frame limits, graphics defaults and save formats are unchanged.
+
+### Updating
+
+Close the game and back up your saves first. On Windows, run the new MSI. For a portable copy, skip ISO import and choose **Update portable copy** from the Start menu. On Linux or SteamOS, run the new installer and choose **Update existing game**. Existing game data can be reused.
+
 ## v0.3.9
 
 ### Windows setup

@@ -120,6 +120,7 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] N5k — Prepare [v0.3.7](../release-notes.md#v037) Classic installer versions, patch notes and update links for Linux and Windows.
 - [x] N5l — Prepare [v0.3.8](../release-notes.md#v038) Classic installer versions, patch notes and update links for Linux and Windows.
 - [x] N5m — Implement the [Windows x64 WiX package](host/Native%20installation.md#windows-installer), check silent maintenance, ISO import and portable updates under Wine and add the [Defender gate](../build.md#windows-msi). Native acceptance remains under [WL2a](Port%20backlog.md#windows-release).
+- [x] N5o — Prepare [v0.3.10](../release-notes.md#v0310) Classic installers with the HUD and Windows profiler fixes.
 - [x] N5n — Prepare [v0.3.9](../release-notes.md#v039) Classic installer versions, Windows migration steps and download links. Keep gameplay and the Linux installation process unchanged.
 - [ ] N5a — **Open.** Qualify desktop dialogs, cancellation, Play and offline relocation on Windows and SteamOS. Check updates and repair separately under [L2](Port%20backlog.md#release-preparation).
 
@@ -168,7 +169,8 @@ See [native installation](host/Native%20installation.md) for usage and evidence 
 - [x] W7o — Check [camera recovery](gameplay/Airborne%20motion.md#camera-recovery), fixed clocks and [shader uniform reuse and Windows polling](presentation/Frame%20pacing.md#windows-geometry-uploads-and-waits) offline. All three Windows builds passed. See W7f for the gameplay comparison.
 - [x] W7p — Check [render deadlines](presentation/Frame%20pacing.md#game-loop-scheduling) across early wakes, physics boundaries, pause and reuse. Fixed clock, poses and scheduler input passed offline. See W7f for the measured change.
 - [x] W7q — Cap [gameplay rendering](gameplay/Gameplay%20frames.md#high-refresh-rendering-and-90-hz-physics) at 240 FPS across resolutions. Verify version 11 migration, camera history on busy resets and controller changes, fixed clocks and all three Windows builds offline.
-- [x] W7r — Preserve [late HUD draws](presentation/Frame%20pacing.md#missing-hud-on-windows) during primary command buffer reset. Verify split draw pixels, repeated use and SSAA targets offscreen. A post-fix Windows race remains open.
+- [x] W7r — Preserve [late HUD draws](presentation/Frame%20pacing.md#missing-hud-on-windows) during primary command buffer reset. Verify split draw pixels, repeated use and SSAA targets offscreen. Snow Jam ran after the fix. A consecutive-frame visual check remains open.
+- [x] W7s — Keep [Windows graphics counters](presentation/Frame%20pacing.md#windows-profiler-overhead) on the background writer. Verify identical trace output and measure time after the graphics snapshot.
 - [ ] W8 — **Partial.** Qualify a clean Windows install, user flows and safe updates under the [release backlog](Port%20backlog.md#windows-release).
 - [x] W8a — Stage a [private media-free ZIP](host/Windows%20deployment.md#distribution), verify file digests and check the extracted importer and offline checker under Wine.
 - [x] W8b — Package the optional [diagnostics build](../build.md#windows-lifecycle-diagnostics). Verify its extracted manifest, offline device, executable hash and monitored run under Wine.
