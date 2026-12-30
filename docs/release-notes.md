@@ -1,5 +1,19 @@
 # Patch notes
 
+## v0.3.11
+
+### Windows installer and updates
+
+- Choose **SS3X-Recomp → Check for updates** in Start to see the latest stable release and download size. Setup asks before downloading, checks the file size, SHA-256, MSI product and version, then opens Windows Installer.
+- Upgrades preserve the desktop shortcut choice and skip the first-install ISO prompt. The setup screens explain how to play, update portable copies and repair an installation.
+- Windows executables and the Installed apps entry now use a new multi-resolution icon.
+
+### Upgrading
+
+Close the game and back up your saves first. On Windows, download the MSI manually if you have v0.3.10 or earlier. Run it to upgrade your installation. For a portable game, choose **Update portable copy** in Start and select the folder containing `portable.txt`. Existing game data, settings, saves and artwork stay in place.
+
+On Linux or SteamOS, use **Update Setup** and **Update existing game** as before. This release focuses on Windows installation and leaves gameplay unchanged.
+
 ## v0.3.10
 
 ### HUD and Windows profiling

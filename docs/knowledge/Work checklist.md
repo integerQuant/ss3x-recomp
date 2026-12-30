@@ -120,6 +120,7 @@ Keep detailed behavior and evidence limits in the linked system notes.
 - [x] N5k — Prepare [v0.3.7](../release-notes.md#v037) Classic installer versions, patch notes and update links for Linux and Windows.
 - [x] N5l — Prepare [v0.3.8](../release-notes.md#v038) Classic installer versions, patch notes and update links for Linux and Windows.
 - [x] N5m — Implement the [Windows x64 WiX package](host/Native%20installation.md#windows-installer), check silent maintenance, ISO import and portable updates under Wine and add the [Defender gate](../build.md#windows-msi). Native acceptance remains under [WL2a](Port%20backlog.md#windows-release).
+- [x] N5q — Prepare [v0.3.11](../release-notes.md#v0311) Classic installers with Windows update checks and shortcut migration.
 - [x] N5p — Add [Windows MSI updates](host/Native%20installation.md#windows-installer), installation and maintenance guidance, and embedded Windows icons. Check the downloaded MSI and preserve the original portable wizard. Interactive upgrade remains under WL2a.
 - [x] N5o — Prepare [v0.3.10](../release-notes.md#v0310) Classic installers with the HUD and Windows profiler fixes.
 - [x] N5n — Prepare [v0.3.9](../release-notes.md#v039) Classic installer versions, Windows migration steps and download links. Keep gameplay and the Linux installation process unchanged.

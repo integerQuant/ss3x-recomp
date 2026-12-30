@@ -45,11 +45,14 @@ the installer without media, including Defender scans and silent maintenance
 on Windows. The updated MSI also passed a silent upgrade from v0.3.9 under Wine
 with the desktop shortcut both enabled and disabled. Repair restored a
 missing file and removal preserved sample data, saves and mods.
-Interactive import, cancellation and native hardware checks remain open.
+A silent native Windows upgrade from v0.3.9 to a local v0.3.11 build
+preserved the package, settings and disabled desktop shortcut. All four
+Start menu shortcuts and the installed update check passed. The profile
+had no existing saves. Interactive import and cancellation remain open.
 
 ## Portable setup
 
-The [v0.3.10 installers](https://github.com/integerQuant/ss3x-recomp/releases/tag/v0.3.10)
+The [v0.3.11 installers](https://github.com/integerQuant/ss3x-recomp/releases/tag/v0.3.11)
 are unsigned Classic builds. They contain no game package, Remix art or
 remastered font. Keep [custom builds](../../build.md#portable-setup-previews)
 with private artwork local. Check your download against `SHA256SUMS` with
