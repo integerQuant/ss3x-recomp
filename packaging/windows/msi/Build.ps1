@@ -32,7 +32,7 @@ New-Item -ItemType Directory -Path $Output | Out-Null
 $name = 'ss3x-recomp-Setup-Windows-x64.msi'
 Push-Location -LiteralPath $Stage
 try {
-    dotnet $wix build -arch x64 -culture en-US -ext $ui -d "Version=$version" -pdbtype none `
+    dotnet $wix build -arch x64 -culture en-US -loc "$PSScriptRoot/Setup.en-us.wxl" -ext $ui -d "Version=$version" -pdbtype none `
         "$PSScriptRoot/Package.wxs" Runtime.wxs -o "$Output/$name"
     if ($LASTEXITCODE -ne 0) { throw "WiX build failed ($LASTEXITCODE)" }
     $hash = (Get-FileHash -LiteralPath "$Output/$name" -Algorithm SHA256).Hash.ToLowerInvariant()

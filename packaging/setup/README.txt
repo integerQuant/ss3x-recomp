@@ -15,11 +15,11 @@ If you installed Remix, use --classic for one launch with original art.
 To change the default, close the game and set interface_style under [video]
 in userdata/settings.toml to "classic" or "remix". Remix needs mods/remix.
 
-Keep the installer if you want to check for new versions. Choose Check for
-updates, then Update Setup to get the latest stable Classic installer from
-github.com/integerQuant/ss3x-recomp. Setup checks the download and reopens.
-A private Remix installer saves Classic beside itself. Neither changes your
-game until you select the game folder and confirm Update.
+Choose Check for updates to find the latest stable Classic installer from
+github.com/integerQuant/ss3x-recomp. On Linux choose Update Setup. Setup
+checks the download and reopens. A private Remix installer saves Classic
+beside itself. On Windows choose Open MSI, complete the installation and
+use Update portable copy from Start. Your original Setup stays in place.
 
 To update your game, close it and choose Update existing game in Setup.
 Select this folder and confirm Update. Keep the installed game data in place.

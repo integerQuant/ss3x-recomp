@@ -272,16 +272,11 @@ func (s *setup) update() bool {
 				}
 			} else if result.installed != "" {
 				s.done = true
-				cmd := exec.Command(result.installed)
-				cmd.Dir = filepath.Dir(result.installed)
-				hideConsole(cmd)
-				if err := cmd.Start(); err != nil {
+				if err := launchSetup(result.installed); err != nil {
 					s.done = false
 					s.available = availableSetup{}
 					s.move(disc)
-					s.message = "Updated Setup. Close this window and reopen the installer."
-				} else {
-					cmd.Process.Release()
+					s.message = "Open the verified installer manually: " + result.installed
 				}
 			} else {
 				s.available = result.available

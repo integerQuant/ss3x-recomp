@@ -6,7 +6,11 @@ Keep your original media for recovery.
 
 The Windows installer manages the game, tools, notices and shortcuts.
 Use a newer MSI to upgrade or Windows Installed apps to repair or remove.
-Download updates from https://github.com/integerQuant/ss3x-recomp/releases
+Choose Check for updates from the SS3X-Recomp folder in Start. After
+confirmation, Setup downloads the latest stable Windows MSI and checks
+its size, SHA-256, product and version before opening Windows Installer.
+Verified installers are kept in %LOCALAPPDATA%\SS3X-Recomp Updates.
+You can also download the MSI from https://github.com/integerQuant/ss3x-recomp/releases
 The game package in data, optional artwork in mods and game settings,
 saves and replays in %LOCALAPPDATA%\SSX3 are separate from the MSI.
 

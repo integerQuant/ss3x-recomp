@@ -27,9 +27,14 @@ with earned progress.
 
 ## Windows Installer
 
-Qualify the [per-user MSI](knowledge/host/Native%20installation.md#windows-installer)
-on native Windows. Check the [Defender job](build.md#windows-msi), Finish
-and first-launch ISO selection, cancellation, repair, upgrade and removal
+The [per-user MSI](knowledge/host/Native%20installation.md#windows-installer)
+now includes a Start menu update check. The Windows updater verified
+the published MSI and a new local package. Native Windows passed the
+silent v0.3.9 to v0.3.11 upgrade and the installed update check.
+Silent upgrades under Wine preserved both desktop shortcut choices.
+Check the [Defender job](build.md#windows-msi),
+interactive upgrade, Finish and first-launch ISO selection, cancellation,
+portable refresh, repair and removal on a disposable Windows account
 under [WL2a](knowledge/Port%20backlog.md#windows-release). Keep the v0.3.8
 EXE detection open. No game launch or publication is authorized by this note.
 Linux [Setup updates](knowledge/host/Native%20installation.md#update-setup)

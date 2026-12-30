@@ -263,7 +263,10 @@ flock "$SSX3_NATIVE_VALIDATION_LOCK" python3 -B scripts/windows_msi.py \
 
 The [staging script](../scripts/windows_msi.py) verifies the Windows runtime
 dependencies, builds the setup manager, draws Classic artwork and generates
-the file inventory and WiX components. Pass `--release-tag vX.Y.Z` to stamp
+the file inventory and WiX components. Native Windows executables and both
+Go setup programs embed the [same icon](../packaging/windows/ss3x.ico).
+The Windows job checks the staged MSI with the updater before installation.
+Pass `--release-tag vX.Y.Z` to stamp
 a release. Untagged builds use the current setup version.
 
 Copy the entire `msi` folder to the project working directory on a disposable

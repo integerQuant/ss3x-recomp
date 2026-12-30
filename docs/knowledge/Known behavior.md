@@ -7,6 +7,7 @@ still requires investigation before removing its guard.
 
 ## Corrections by subject
 
+- [Windows MSI update checks](host/Native%20installation.md#windows-installer) now use the MSI release asset. The old Windows wizard looked for an EXE and could not apply MSI releases.
 - [Windows profiler overhead](presentation/Frame%20pacing.md#windows-profiler-overhead)
 - [Missing HUD and late draws on Windows](presentation/Frame%20pacing.md#missing-hud-on-windows)
 - [Command bank timing and uncapped rider motion](presentation/Frame%20pacing.md#uncapped-gpu-gaps-and-input-timing)

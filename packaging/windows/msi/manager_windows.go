@@ -116,7 +116,7 @@ func message(text string, flags uintptr) uintptr {
 	return result
 }
 
-func progress(op func(context.Context, func(phase)) error, labels [3]string) error {
+func progress(initial string, op func(context.Context, func(phase)) error, labels [3]string) error {
 	dialog, err := create(syscall.GUID{Data1: 0xf8383852, Data2: 0xfcd3, Data3: 0x11d1, Data4: [8]byte{0xa6, 0xb9, 0, 0x60, 0x97, 0xdf, 0x5b, 0xd4}},
 		syscall.GUID{Data1: 0xebbc7c04, Data2: 0x315e, Data3: 0x11d2, Data4: [8]byte{0xb6, 0x2f, 0, 0x60, 0x97, 0xdf, 0x5b, 0xd4}})
 	if err != nil {
@@ -135,7 +135,7 @@ func progress(op func(context.Context, func(phase)) error, labels [3]string) err
 		dialog.call(10, 1, uintptr(unsafe.Pointer(line)), 0, 0)
 		runtime.KeepAlive(line)
 	}
-	setLine("Checking installed files")
+	setLine(initial)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan error, 1)
@@ -155,6 +155,37 @@ func progress(op func(context.Context, func(phase)) error, labels [3]string) err
 			}
 		}
 	}
+}
+
+func checkUpdates() error {
+	client := releaseClient{}
+	var next availableSetup
+	err := progress("Checking GitHub for a newer version", func(ctx context.Context, _ func(phase)) error {
+		var err error
+		next, err = client.check(ctx)
+		return err
+	}, [3]string{})
+	if err != nil {
+		return err
+	}
+	if next.tag == "" {
+		message("SS3X-Recomp v"+release+" is up to date.", 0x40)
+		return nil
+	}
+	prompt := fmt.Sprintf("Update SS3X-Recomp from v%s to %s?\n\nDownload the %.1f MiB MSI from GitHub and open Windows Installer. Close the game first. Your saves and imported game data stay in place.\n\nPortable copies can be updated separately from Start.", release, next.tag, float64(next.asset.Size)/(1<<20))
+	if message(prompt, 0x124) != 6 {
+		return context.Canceled
+	}
+	var path string
+	err = progress("Downloading and verifying "+next.tag, func(ctx context.Context, _ func(phase)) error {
+		var err error
+		path, err = client.stageMSI(ctx, next)
+		return err
+	}, [3]string{})
+	if err != nil {
+		return err
+	}
+	return launchSetup(path)
 }
 
 func run(root string, args []string) error {
@@ -192,6 +223,9 @@ func run(root string, args []string) error {
 		return err
 	}
 	defer ole.NewProc("CoUninitialize").Call()
+	if action == "--check-for-updates" {
+		return checkUpdates()
+	}
 	if action == "--portable" || action == "--update" {
 		c := choices{update: action == "--update"}
 		var err error
@@ -209,7 +243,7 @@ func run(root string, args []string) error {
 		if err != nil {
 			return err
 		}
-		verb := "Update this portable copy and keep its game data, saves and artwork?"
+		verb := "Apply version v" + release + " to this portable copy? Your saves, game data and artwork stay in place."
 		if !c.update {
 			c.dest = filepath.Join(c.dest, product)
 			verb = "Create a new portable copy here?"
@@ -217,7 +251,7 @@ func run(root string, args []string) error {
 		if message(verb+"\n\n"+c.dest, 0x124) != 6 {
 			return context.Canceled
 		}
-		err = progress(func(ctx context.Context, notify func(phase)) error {
+		err = progress("Checking installed files", func(ctx context.Context, notify func(phase)) error {
 			b, err := installed(ctx, root)
 			if err != nil {
 				return err
@@ -241,7 +275,7 @@ func run(root string, args []string) error {
 		if err != nil {
 			return err
 		}
-		err = progress(func(ctx context.Context, notify func(phase)) error {
+		err = progress("Checking installed files", func(ctx context.Context, notify func(phase)) error {
 			if _, err := installed(ctx, root); err != nil {
 				return err
 			}

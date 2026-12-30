@@ -10,7 +10,7 @@ import tempfile
 import uuid
 import xml.etree.ElementTree as ET
 
-from portable_setup import PRODUCT, ROOT, SETUP, windows_files
+from portable_setup import PRODUCT, ROOT, SETUP, windows_files, windows_resources
 from windows_package import digest, inspect_binary
 
 MSI = ROOT / 'packaging/windows/msi'
@@ -71,19 +71,19 @@ def write_components(names, output):
 
 
 def build_tools(work, runtime, output, version, files, env):
-    for name in ('go.mod', 'go.sum', 'app.manifest', 'archive.go', 'artwork.go', 'install.go',
+    for name in ('go.mod', 'go.sum', 'releases.go', 'msi_windows.go', 'archive.go', 'artwork.go', 'install.go',
                  'update.go', 'desktop_linux.go', 'lock_linux.go', 'desktop_windows.go', 'lock_windows.go'):
         shutil.copyfile(SETUP / name, work / name)
     for name in ('branding.go', 'manager_windows.go'):
         shutil.copyfile(MSI / name, work / name)
+    host = 'windows' if os.name == 'nt' else 'linux'
     subprocess.run(['go', 'run', '-mod=readonly', 'branding.go', 'archive.go', 'artwork.go',
-                    'install.go', 'update.go', 'desktop_linux.go', 'lock_linux.go'],
+                    'install.go', 'update.go', f'desktop_{host}.go', f'lock_{host}.go', version],
                    cwd=work, env=env, check=True)
     for name in ('dialog.bmp', 'banner.bmp'):
         shutil.copyfile(work / name, output / name)
-    (work / 'manifest.rc').write_text('1 24 "app.manifest"\n')
-    subprocess.run(['llvm-windres', '-i', 'manifest.rc', '-o', 'app_windows_amd64.syso',
-                    '-O', 'coff', '--target=pe-x86-64'], cwd=work, check=True)
+    windows_resources(work)
+    shutil.copyfile(work / 'ss3x.ico', output / 'ss3x.ico')
     rows = ['package main', 'func runtimeFiles() []installedFile { return []installedFile{']
     for name, path in sorted(files.items()):
         rows.append(f'{{Name:{json.dumps(name)},UncompressedSize64:{path.stat().st_size},digest:"{digest(path)}"}},')

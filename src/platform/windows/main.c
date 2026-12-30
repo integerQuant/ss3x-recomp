@@ -18,6 +18,8 @@ int wmain(int argc, wchar_t **wide) {
   if (error) fprintf(stderr, "Cannot convert command line to UTF-8 (error %d).\n", error);
   else {
     SDL_SetMainReady();
+    SDL_SetHint(SDL_HINT_WINDOWS_INTRESOURCE_ICON, "1");
+    SDL_SetHint(SDL_HINT_WINDOWS_INTRESOURCE_ICON_SMALL, "1");
     SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
     SDL_SetHint(SDL_HINT_WINDOWS_DPI_SCALING, "0");
     int tracing = ssx3_frame_profile_enabled() && ssx3_windows_frame_trace_start(stderr);

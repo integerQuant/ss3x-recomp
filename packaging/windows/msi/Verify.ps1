@@ -5,6 +5,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+Add-Type -AssemblyName System.Drawing
 $Stage = (Resolve-Path -LiteralPath $Stage).Path
 $Output = (Resolve-Path -LiteralPath $Output).Path
 $msi = Join-Path $Output 'ss3x-recomp-Setup-Windows-x64.msi'
@@ -23,6 +24,11 @@ function Assert-Runtime([string]$Root) {
     if ($files.Count -ne $expected.Count) { throw "Unexpected file count in $Root" }
     foreach ($name in $required) {
         if (!$expected.ContainsKey($name)) { throw "Missing $name" }
+    }
+    foreach ($exe in $required | Where-Object { $_ -like '*.exe' }) {
+        $icon = [System.Drawing.Icon]::ExtractAssociatedIcon((Join-Path $Root $exe))
+        if (!$icon) { throw "Missing application icon in $exe" }
+        $icon.Dispose()
     }
     foreach ($file in $files) {
         $key = [IO.Path]::GetRelativePath($Root, $file.FullName).Replace('\','/')
@@ -79,8 +85,13 @@ Assert-Output
 Invoke-Installer "/i `"$msi`" ADDLOCAL=Game,Desktop" 'install'
 try {
     Assert-Runtime $installed
-    foreach ($link in @($desktop, "$links/SS3X-Recomp.lnk", "$links/Create portable copy.lnk", "$links/Update portable copy.lnk")) {
+    foreach ($link in @($desktop, "$links/SS3X-Recomp.lnk", "$links/Check for updates.lnk", "$links/Create portable copy.lnk", "$links/Update portable copy.lnk")) {
         if (!(Test-Path -LiteralPath $link -PathType Leaf)) { throw "Missing $link" }
+    }
+    $shell = New-Object -ComObject WScript.Shell
+    $shortcut = $shell.CreateShortcut("$links/Check for updates.lnk")
+    if ($shortcut.Arguments -ne '--check-for-updates' -or $shortcut.TargetPath -ne (Join-Path $installed 'ss3x-setup.exe')) {
+        throw 'Invalid update shortcut'
     }
     $result = Start-Process -FilePath "$installed/ss3x-setup.exe" -ArgumentList '--verify' -PassThru -Wait
     if ($result.ExitCode -ne 0) { throw 'Installed file verification failed' }

@@ -36,7 +36,7 @@ func main() {
 	const caption = "WINDOWS SETUP   /   x64"
 	c.text((352-c.measure(15, caption))/2, 136, 15, white, caption)
 	c.box(65, 561, 287, 39, 0x092b4e)
-	c.text(73, 577, 13, 0xa4dff6, "CLASSIC")
+	c.text(73, 577, 13, 0xa4dff6, "CLASSIC   /   v"+os.Args[1])
 	dialog := image.NewRGBA(image.Rect(0, 0, 493, 312))
 	draw.Draw(dialog, dialog.Bounds(), ink(white), image.Point{}, draw.Src)
 	scale.CatmullRom.Scale(dialog, image.Rect(0, 0, 160, 312), c.image, image.Rect(0, 0, 352, 600), draw.Src, nil)
