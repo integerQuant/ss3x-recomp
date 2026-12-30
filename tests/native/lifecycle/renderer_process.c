@@ -1925,6 +1925,16 @@ int main(int argc,char **argv)
  if(argc==2&&!strcmp(argv[1],"--ssaa-targets-only")){
   check_ssaa_targets();fprintf(stderr,"NATIVE_SSAA_TARGETS_PASS 5120x2880 7680x4320\n");return 0;
  }
+ if(argc==2&&!strcmp(argv[1],"--render-redraw-only")){
+  struct ssx3_vk_context context={0};
+  assert(ssx3_vk_instance_open(&context,0,NULL)==SSX3_VK_OK);
+  assert(ssx3_vk_device_open(&context,VK_NULL_HANDLE)==SSX3_VK_OK);
+  check_render_redraw(&context);
+  assert(!context.child_count&&!context.memory_reserved_bytes&&!context.submission_in_use);
+  assert(ssx3_vk_device_close(&context)==SSX3_VK_OK);
+  assert(ssx3_vk_instance_close(&context)==SSX3_VK_OK);
+  fprintf(stderr,"NATIVE_RENDER_REDRAW_PASS offscreen_shadow_tail_pixels_and_reuse\n");return 0;
+ }
  if(argc==2&&!strcmp(argv[1],"--render-versions-only")){
   check_render_versions();fprintf(stderr,"NATIVE_RENDER_VERSIONS_PASS offscreen_queries_prefix_replay_retirement\n");return 0;
  }

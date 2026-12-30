@@ -7,7 +7,7 @@ The port is incomplete. A full game session remains unverified.
 
 ### Windows x64
 
-Download the [v0.3.9 Windows MSI](https://github.com/integerQuant/ss3x-recomp/releases/download/v0.3.9/ss3x-recomp-Setup-Windows-x64.msi).
+Download the [v0.3.10 Windows MSI](https://github.com/integerQuant/ss3x-recomp/releases/download/v0.3.10/ss3x-recomp-Setup-Windows-x64.msi).
 Use your own USA retail Xbox ISO at Finish or on first launch. Allow about
 2.2 GiB free. For an existing portable game, skip import and choose
 **Update portable copy** from Start. See [Windows setup](docs/knowledge/host/Native%20installation.md#windows-installer)
@@ -18,13 +18,13 @@ Leave that EXE blocked. The cause remains unresolved.
 
 ### Arch Linux and SteamOS x64
 
-**Already installed?** Close the game, back up `userdata`, open the [v0.3.9 Linux installer](https://github.com/integerQuant/ss3x-recomp/releases/tag/v0.3.9)
+**Already installed?** Close the game, back up `userdata`, open the [v0.3.10 Linux installer](https://github.com/integerQuant/ss3x-recomp/releases/tag/v0.3.10)
 and choose **Update existing game**. Pick the folder containing `portable.txt`
 and confirm **Update**. Your game data, saves, settings, artwork and shortcuts
-stay in place. No ISO is needed for [updates](docs/release-notes.md#v039).
+stay in place. No ISO is needed for [updates](docs/release-notes.md#v0310).
 
 Setup v0.3.5 and later can get new releases through **Check for updates**
-and **Update Setup**. If you have v0.3.4 or earlier, download v0.3.9 manually
+and **Update Setup**. If you have v0.3.4 or earlier, download v0.3.10 manually
 to get [installer updates](docs/knowledge/host/Native%20installation.md#update-setup).
 
 Download the [ss3x-recomp Linux installer](https://github.com/integerQuant/ss3x-recomp/releases/latest).

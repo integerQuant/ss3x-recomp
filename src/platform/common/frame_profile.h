@@ -43,7 +43,7 @@ static inline void ssx3_frame_profile_write(const char *format,...)
  /* MinGW vfprintf can issue one Windows write per character on stderr.
   * Send a complete trace row through stdio in one call. Keep the original
   * arguments available for unbounded output if a future row grows. */
- char row[1024];
+ char row[2048];
  va_list copy;
  va_copy(copy,args);
  int n=vsnprintf(row,sizeof row,format,copy);

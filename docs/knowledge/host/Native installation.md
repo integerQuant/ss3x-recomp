@@ -37,7 +37,7 @@ on Windows. Interactive import, cancellation and hardware checks remain open.
 
 ## Portable setup
 
-The [v0.3.9 installers](https://github.com/integerQuant/ss3x-recomp/releases/tag/v0.3.9)
+The [v0.3.10 installers](https://github.com/integerQuant/ss3x-recomp/releases/tag/v0.3.10)
 are unsigned Classic builds. They contain no game package, Remix art or
 remastered font. Keep [custom builds](../../build.md#portable-setup-previews)
 with private artwork local. Check your download against `SHA256SUMS` with

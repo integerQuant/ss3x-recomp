@@ -7,6 +7,8 @@ still requires investigation before removing its guard.
 
 ## Corrections by subject
 
+- [Windows profiler overhead](presentation/Frame%20pacing.md#windows-profiler-overhead)
+- [Missing HUD and late draws on Windows](presentation/Frame%20pacing.md#missing-hud-on-windows)
 - [Command bank timing and uncapped rider motion](presentation/Frame%20pacing.md#uncapped-gpu-gaps-and-input-timing)
 - [Draw scheduling and input latency](presentation/Frame%20pacing.md#scheduling-draws-before-presentation)
 - [Chase camera between updates](presentation/Frame%20pacing.md#chase-camera-between-updates), [midair corrections](presentation/Frame%20pacing.md#returning-to-a-published-camera) and [the kick at landing](presentation/Frame%20pacing.md#camera-kick-at-landing)
